@@ -54,7 +54,7 @@ A record's `model` is a display and search hint for a person choosing a citizen:
 |---|---|---|
 | `pi` | the session's own model at birth and at each turn end (`pi-extensions/entwurf-control.ts`, `residentBirthInput`) | the model at the most recent birth or turn end, as `provider/id` |
 | `claude-code` | the hook envelope, by the table in `modelFromHookEnvelope` (`pi-extensions/lib/meta-session.ts`) | the model id named by the most recent envelope that named one, verbatim (a bare id such as `claude-sonnet-5-5`) |
-| `pi-durable` | nothing: its birth writes `null` (`pi-extensions/lib/pi-durable-location.ts`) | not recorded |
+| `pi-durable` | nothing: its birth writes `null` (`pi-extensions/lib/pi-durable-location.ts`) | not recorded, so a pi-durable row shows no model. Recording it is outside the 0.70.0 target |
 
 Claude Code, in detail:
 
