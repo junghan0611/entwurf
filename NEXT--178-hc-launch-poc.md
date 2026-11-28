@@ -12,12 +12,12 @@ Branch `178-hc-launch-poc`. Delete this file before any merge. The direction and
 
 ## Active stage
 
-Target 0.70.0; backends Pi, pi-durable and Claude Code only. Checkpoint 12 is `c286382a` (FULL green there, inherited from 885314). Checkpoint 13 is docs only: the direction page and its links. Not main, not a release preparation, and no "release ready" call.
+Target 0.70.0; backends Pi, pi-durable and Claude Code only. Checkpoint 12 is `c286382a` (FULL green there, inherited from 885314). Checkpoint 13 is docs only: the direction page and its links. Checkpoint 14 is `95662727`: the tmux foreground join (G4) and the unseen failed run's status, both measured live at that commit (`live14/`, n=1). Not main, not a release preparation, and no "release ready" call.
 
 ## Next executable gap
 
 1. **Placement rows on the branch tip (no decision needed).** From a tmux shell, run `entwurf peer-facts` for one Claude Code and one pi-durable citizen that are their pane's direct process, then again with `ENTWURF_HC_PLACEMENT_SOCKET` set for one target in a Herdr Core terminal. Test citizens only. This moves the Table 2 cells from an earlier candidate to the tip.
-2. **Core status handshake, on a test core only.** One `events.subscribe` while a scratch pi-durable runs idle → working → done, aborts to idle, and exits to clear. Any hc call can start a core: use the isolation in the earlier body of this file, never the operating core.
+2. **Core status handshake, on a test core only.** `idle`, `error` and clear are measured (`live12/`, `live14/`). Left: one `events.subscribe` while a scratch pi-durable runs idle → working → done and aborts to idle, which needs a model or a stand-in provider. Any hc call can start a core: use the isolation in the earlier body of this file, never the operating core.
 
 Waiting for GLG, nothing to start meanwhile:
 - G1: one current lister, MCP against CLI for the same rows.

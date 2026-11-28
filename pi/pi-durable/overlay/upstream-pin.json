@@ -112,8 +112,8 @@
 			{
 				"name": "program-status.js",
 				"source": "pi/pi-durable/src/experimental/durable/program-status.ts",
-				"blob": "a8bab8c61c3926466888edbf2b8e4743e500a666",
-				"sha256": "3cd75d9b900094cf330f05062c407c501a3aa22cfb58fe4dd6ab42a39116beff"
+				"blob": "89bd9d7d24e83cbb477d487532414694ba044ada",
+				"sha256": "6a03d1a67d8d46e1f45e19787e92e9862dedc2daf6c894afddc4113efaa08c19"
 			}
 		],
 		"distTargets": [

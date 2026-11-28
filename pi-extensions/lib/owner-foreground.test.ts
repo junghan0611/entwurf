@@ -11,7 +11,8 @@
  *   TMP-FG-RACED-START              the process is read twice and must not have changed between
  *   TMP-FG-START-KEY                the process must be the one the receiver marker names
  *   TMP-FG-DEVICE-IDENTITY          a tty is compared as a whole device number
- *   TMP-FG-SIGNED-TTY               a tty number is read as the kernel prints it, signed; one that is no device is no answer
+ *   TMP-FG-SIGNED-TTY               a tty number is read as the kernel prints it, signed: a negative one is a device
+ *   TMP-FG-TTY-RANGE                a tty number outside the signed 32-bit range is no answer, and never read as no tty
  *   TMP-FG-NO-TTY                   an owner with no controlling tty is on no pane's tty: none, unless its session is a pane's
  *   TMP-FG-NAMESPACE                the lister, the owner and the server must share their mount and pid namespaces
  *   TMP-FG-UNREAD-NOT-NONE          none needs every pane's tty read
@@ -253,7 +254,7 @@ describe("the tmux owner: a citizen started by hand behind a pane's shell", () =
 		ok("a device number this cannot unpack is no device", deviceKey(0) === null && deviceKey(2 ** 32) === null);
 	});
 
-	test("[QK:TMP-FG-SIGNED-TTY] a tty number is read as the kernel prints it, signed; a nonzero one that is no device is unobserved, never none", () => {
+	test("[QK:TMP-FG-SIGNED-TTY] a tty number is read as the kernel prints it, signed: a negative one is a device, compared like any other", () => {
 		// pts minor 524297 has bit 19 set, so its packed number has bit 31 set and /proc prints it negative.
 		const high = dev(136, 524297);
 		ok("the fixture's number is negative as printed", high < 0 && deviceKey(high + 2 ** 32) === "136:524297");
@@ -266,13 +267,22 @@ describe("the tmux owner: a citizen started by hand behind a pane's shell", () =
 			"the same device, in no pane's session, every tty read: unobserved (tty alone)",
 			kind(answer(there, 200, reads({ 200: { ...LEADER, session: 999, tty: high } }).reads)) === "unobserved",
 		);
-		for (const tty of [2 ** 33, -(2 ** 33)]) {
-			const r = reads({ 200: { ...LEADER, session: 999, tty } });
+	});
+
+	test("[QK:TMP-FG-TTY-RANGE] a tty number outside the signed 32-bit range is not one the kernel prints: unobserved, never folded onto no tty", () => {
+		// -(2 ** 32) would wrap onto 0, the number that means no controlling tty; 2 ** 32 is past the range on the other side.
+		for (const tty of [-(2 ** 32), 2 ** 32, 2 ** 31, -(2 ** 31) - 1]) {
+			const r = reads({ 200: { ...LEADER, session: 999, tty, tpgid: -1 } });
 			ok(
-				`${tty} is no device: unobserved, with every pane read and an unrelated session`,
+				`${tty}, in no pane's session, every tty read: unobserved`,
 				kind(answer(ONE(), 200, r.reads)) === "unobserved",
 			);
 		}
+		const edge = reads({ 200: { ...LEADER, session: 999, tty: -(2 ** 31), tpgid: -1 } });
+		ok(
+			"the lowest number in range is a device, and it is no pane's: none",
+			kind(answer(ONE(), 200, edge.reads)) === "none",
+		);
 	});
 
 	test("[QK:TMP-FG-NO-TTY] an owner with no controlling tty is on no pane's tty: none when its session is no pane's either, unobserved when its session is a pane's", () => {

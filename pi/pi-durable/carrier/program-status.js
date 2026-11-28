@@ -30,7 +30,8 @@
  *   than the last value carried                    the same three lines: a run started and failed between two values
  *   no run seen live, and the failure the last
  *   value carried is gone                          done (the SDK removes a failure when a later commit starts a run, so
- *                                                  a run started, answered and ended between two values)
+ *                                                  a run started, answered and ended between two values; the rule is
+ *                                                  `runFailure` in the SDK's harness/live.d.ts:177-181)
  *   no run seen ending since this TUI started      idle (a past run's failure is not announced again)
  *   no root fact yet                               nothing
  *

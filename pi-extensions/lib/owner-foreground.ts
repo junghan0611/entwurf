@@ -145,9 +145,10 @@ export function foregroundPane(
 	if (read2 === null || JSON.stringify(read2) !== JSON.stringify(read1)) return UNOBSERVED_PLACEMENT;
 
 	// `tty_nr` is printed as a signed 32-bit number: a device whose packed number has its top bit set reads negative.
+	// A number outside that range is not one the kernel prints, and is no tty answer at all.
+	if (read1.ttyNr < -(2 ** 31) || read1.ttyNr >= 2 ** 31) return UNOBSERVED_PLACEMENT;
 	const ttyNr = read1.ttyNr < 0 ? read1.ttyNr + 2 ** 32 : read1.ttyNr;
 	const device = ttyNr === 0 ? null : deviceKey(ttyNr);
-	if (ttyNr !== 0 && device === null) return UNOBSERVED_PLACEMENT;
 	const ttyShared = device !== null && index.ttyAmbiguous.has(device);
 	const ttyPane = device === null ? undefined : index.byTtyDev.get(device);
 	const sessionShared = index.ambiguous.has(read1.session);
