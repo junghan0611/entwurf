@@ -97,7 +97,7 @@ describe("placement: the owner fold", () => {
 		ok("the input rows are not rewritten", rows[0]?.placement.kind === "hc-terminal");
 	});
 
-	test("[QK:PLC-OWNER-PID-RULE] Claude Code and pi-durable only, active owner only, ambiguous pid, miss is none", () => {
+	test("[QK:PLC-OWNER-PID-RULE] the three backends with an owner source only, active owner only, ambiguous pid, miss is none", () => {
 		const index = { byPid: new Map([[500, "x"]]), ambiguous: new Set([600]) };
 		const place = (hit: string): PlacementObservation => ({ kind: "herdr-pane", paneId: hit });
 		ok("a hit is placed", say(resolveOwnerPidPlacement(index, "claude-code", 500, place)) === "herdr x");
@@ -117,8 +117,13 @@ describe("placement: the owner fold", () => {
 			"pi-durable with no active owner: unobserved",
 			resolveOwnerPidPlacement(index, "pi-durable", null, place).kind === "unobserved",
 		);
-		ok("the claimed set is exactly two backends", OWNER_PID_PLACEMENT_BACKENDS.join() === "claude-code,pi-durable");
-		for (const backend of ["pi", "codex", "copilot", "agy", "omp"]) {
+		ok(
+			"the claimed set is exactly three backends",
+			OWNER_PID_PLACEMENT_BACKENDS.join() === "claude-code,pi-durable,pi",
+		);
+		ok("pi joins by the same rule", say(resolveOwnerPidPlacement(index, "pi", 500, place)) === "herdr x");
+		ok("pi with no owner: unobserved", resolveOwnerPidPlacement(index, "pi", null, place).kind === "unobserved");
+		for (const backend of ["codex", "copilot", "agy", "omp"]) {
 			ok(`${backend} is never claimed`, resolveOwnerPidPlacement(index, backend, 500, place).kind === "unobserved");
 		}
 	});

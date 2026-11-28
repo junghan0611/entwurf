@@ -48,6 +48,7 @@ import {
 	requireBackend,
 } from "./meta-session.ts";
 import { type OwnerProcReads, procOwnerReads, resolveTmuxOwnerPlacement } from "./owner-foreground.ts";
+import { NO_PI_OWNERS, type PiOwners } from "./pi-owner-pass.ts";
 import { composePlacement } from "./placement-compose.ts";
 import type { TmuxPlacementIndex } from "./tmux-placement.ts";
 
@@ -164,16 +165,24 @@ export function readHerdrPlacementIndex(env: NodeJS.ProcessEnv = process.env): H
  * `null` means no placement owner was read on this host — every citizen then reads
  * `unobserved`, which is the only honest answer when nobody looked. It is NOT `none`:
  * that word is reserved for a herdr that WAS read and does not have this citizen.
+ *
+ * `piOwners` is one listing's accepted Pi owners (#178 G3). A Pi that is not in it has no owner for
+ * the two pid-joined owners, which then answer `unobserved`; what herdr saw of it is still its place.
  */
 export function makeObservePeerFacts(
 	placementIndex: HerdrPlacementIndex | null,
 	hcPlacementIndex: HcPlacementIndex | null = null,
 	tmuxPlacementIndex: TmuxPlacementIndex | null = null,
 	ownerReads: OwnerProcReads = procOwnerReads,
+	piOwners: PiOwners = NO_PI_OWNERS,
 ) {
 	return (identity: MetaIdentity): PeerObservations => {
 		const { receiver, activeOwnerPid, activeOwnerStartKey } = observeReceiver(identity);
-		const tmuxOwner = activeOwnerPid === null ? null : { pid: activeOwnerPid, startKey: activeOwnerStartKey };
+		const markerOwner = activeOwnerPid === null ? null : { pid: activeOwnerPid, startKey: activeOwnerStartKey };
+		// Pi has no receiver marker. Its owner is the one this listing's witness pass accepted, or nobody.
+		const piOwner = piOwners.get(identity.gardenId) ?? null;
+		const tmuxOwner = identity.backend === "pi" ? piOwner : markerOwner;
+		const hcOwnerPid = tmuxOwner === null ? null : tmuxOwner.pid;
 		return {
 			receiver,
 			transcript: observeTranscript(identity),
@@ -181,7 +190,7 @@ export function makeObservePeerFacts(
 			placement: composePlacement([
 				resolvePlacement(placementIndex, identity),
 				resolveTmuxOwnerPlacement(tmuxPlacementIndex, identity.backend, tmuxOwner, ownerReads),
-				resolveHcPlacement(hcPlacementIndex, identity.backend, activeOwnerPid),
+				resolveHcPlacement(hcPlacementIndex, identity.backend, hcOwnerPid),
 			]),
 		};
 	};

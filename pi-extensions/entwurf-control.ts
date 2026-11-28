@@ -112,6 +112,7 @@ import {
 	ENTWURF_MCP_SERVER_NAME,
 	entwurfBridgeCompiledEntry,
 } from "./lib/entwurf-mcp-server.js";
+import { readProcWitness } from "./lib/proc-witness.js";
 import { probeSocketLiveness, shouldUnlinkOnGc } from "./lib/socket-probe.js";
 
 // The `--entwurf-control` socket protocol (wire types + the newline-JSON client) now lives
@@ -596,6 +597,9 @@ async function handleCommand(
 			nativeSessionId: serverBinding?.nativeSessionId ?? null,
 			pid: process.pid,
 			listenerIncarnation,
+			// #178 G3: this process's own procfs coordinates, for a placement view to join. Omitted
+			// when they cannot be read; nothing here reads them back.
+			procWitness: readProcWitness(),
 		});
 		return;
 	}

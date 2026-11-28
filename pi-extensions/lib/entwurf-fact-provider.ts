@@ -47,6 +47,14 @@ import {
 	type MetaIdentity,
 } from "./meta-session.ts";
 import type { OwnerProcReads } from "./owner-foreground.ts";
+import {
+	NO_PI_OWNERS,
+	type PiOwnerAsk,
+	type PiOwners,
+	piOwnerAsks,
+	productionPiOwnerPassDeps,
+	readPiOwners,
+} from "./pi-owner-pass.ts";
 import { ambiguateSharedOwnerPlacements } from "./placement-compose.ts";
 import { type SocketScanDeps, scanSocketProbes } from "./socket-discovery.ts";
 import type { SocketLiveness } from "./socket-probe.ts";
@@ -144,6 +152,10 @@ export interface EntwurfFactsDeps<T = undefined> {
 	readTmuxPlacementIndex?: () => TmuxPlacementIndex | null;
 	/** The reads of an owner's process the tmux owner's foreground join makes (#178 G4). `undefined` reads procfs. */
 	ownerProcReads?: OwnerProcReads;
+	/** Pi's owner axis (#178 G3): the ONE witness pass this listing is allowed, over the Pis it observes
+	 * and the directory its own socket scan read. `undefined` asks each of them once inside one expiry.
+	 * Not called when no pid-joined owner holds a seat, nor when the caller brought its own observer. */
+	readPiOwners?: (asks: readonly PiOwnerAsk[], dir: string) => Promise<PiOwners>;
 	/** Optional presentation budget. Undefined preserves the generic fact provider's full
 	 * observation contract; peers surfaces pass their shared render limit. Older machine
 	 * payload rows then say `unobserved` rather than fabricating `active` / `exists`. */
@@ -171,13 +183,30 @@ function diagnosticSortKey(d: EntwurfDiagnostic): string {
 	}
 }
 
+/** The newest `limit` garden ids a bounded surface observes; null when nothing rations observation. */
+function rationedGardenIds(identities: readonly MetaIdentity[], limit: number | undefined): ReadonlySet<string> | null {
+	if (limit === undefined) return null;
+	if (!Number.isSafeInteger(limit) || limit < 0) {
+		throw new Error("listEntwurfFacts: observationLimit must be a non-negative safe integer");
+	}
+	return new Set(
+		[...identities]
+			.sort((a, b) => (a.gardenId < b.gardenId ? -1 : a.gardenId > b.gardenId ? 1 : 0))
+			.slice(Math.max(0, identities.length - limit))
+			.map((identity) => identity.gardenId),
+	);
+}
+
 /**
  * Assemble the facts-only listing. Driven entirely through injected deps, so the gate
  * runs it without a filesystem; slice 4c supplies the real readdir / readFile / probe.
  * The one dep with a REAL default is `observe` (#101) — see its comment: a per-citizen
  * measurement both wiring sites must make identically is safer as one default than as two
  * call-site arguments. Probes are gid + liveness only (#50 C4 — the per-socket get_info
- * enrich left with the socket-only quasi-citizen listing).
+ * enrich left with the socket-only quasi-citizen listing). One per-socket get_info is back for
+ * placement alone (#178 G3, `pi-owner-pass.ts`): it reads a live Pi's own process witness and
+ * nothing else. `cwd` and `model` still come from the record; receiver, liveness and transcript are
+ * their own observations; no column is populated from `get_info`.
  */
 export async function listEntwurfFacts<T = undefined>(deps: EntwurfFactsDeps<T>): Promise<EntwurfFactsResult<T>> {
 	const diagnostics: EntwurfDiagnostic[] = [];
@@ -260,24 +289,25 @@ export async function listEntwurfFacts<T = undefined>(deps: EntwurfFactsDeps<T>)
 	const hcIndex = deps.observe ? null : await (deps.readHcPlacementIndex ?? readHcPlacementIndex)();
 	const tmuxIndex = deps.observe ? null : (deps.readTmuxPlacementIndex ?? readTmuxPlacementIndex)();
 	const herdrIndex = deps.observe ? null : (deps.readPlacementIndex ?? readHerdrPlacementIndex)();
-	const observe = deps.observe ?? makeObservePeerFacts(herdrIndex, hcIndex, tmuxIndex, deps.ownerProcReads);
-	let selectedObserve = observe;
-	if (deps.observationLimit !== undefined) {
-		if (!Number.isSafeInteger(deps.observationLimit) || deps.observationLimit < 0) {
-			throw new Error("listEntwurfFacts: observationLimit must be a non-negative safe integer");
-		}
-		const observedGardenIds = new Set(
-			[...cleanIdentities]
-				.sort((a, b) => (a.gardenId < b.gardenId ? -1 : a.gardenId > b.gardenId ? 1 : 0))
-				.slice(Math.max(0, cleanIdentities.length - deps.observationLimit))
-				.map((identity) => identity.gardenId),
-		);
-		selectedObserve = (identity) => (observedGardenIds.has(identity.gardenId) ? observe(identity) : UNOBSERVED_PEER);
-	}
+	// Who is observed at all is settled before any observation is made: Pi's owner pass asks those rows only.
+	const observedGardenIds = rationedGardenIds(cleanIdentities, deps.observationLimit);
 	if (deps.presentation !== undefined && deps.observationLimit !== undefined) {
 		throw new Error("listEntwurfFacts: presentation and observationLimit both ration observation; give one");
 	}
 	const selection = deps.presentation?.select(cleanIdentities);
+	// Pi's owner (#178 G3): one bounded pass, and only when a pid-joined owner holds a seat to join it to.
+	const seats = (tmuxIndex?.panes ?? 0) + (hcIndex === null ? 0 : hcIndex.byPid.size + hcIndex.ambiguous.size);
+	const piOwners =
+		deps.observe || seats === 0
+			? NO_PI_OWNERS
+			: await (
+					deps.readPiOwners ?? ((asks, dir) => readPiOwners(asks, dir, productionPiOwnerPassDeps(deps.ownerProcReads)))
+				)(piOwnerAsks(cleanIdentities, cleanProbes, selection?.observe ?? observedGardenIds), scan.dir);
+	const observe = deps.observe ?? makeObservePeerFacts(herdrIndex, hcIndex, tmuxIndex, deps.ownerProcReads, piOwners);
+	let selectedObserve = observe;
+	if (observedGardenIds !== null) {
+		selectedObserve = (identity) => (observedGardenIds.has(identity.gardenId) ? observe(identity) : UNOBSERVED_PEER);
+	}
 	if (selection !== undefined) {
 		selectedObserve = (identity) => (selection.observe.has(identity.gardenId) ? observe(identity) : UNOBSERVED_PEER);
 	}

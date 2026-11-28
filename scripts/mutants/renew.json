@@ -1913,6 +1913,19 @@
 			"timeoutSeconds": 600,
 			"signature": "[QK:RENEW-CMD-TRANSITION-RECHECK]",
 			"signatureSource": "pi-extensions/lib/renew-command.test.ts"
+		},
+		{
+			"claim": "PIOWN-RENEW-TOLERANT",
+			"title": "the renew transition's listener reader requires the process witness, so a listener that reports none is no longer identified",
+			"subject": "pi-extensions/lib/renew-transition.ts",
+			"find": ["\t\tgardenId: typeof d.sessionId === \"string\" ? d.sessionId : null,"],
+			"replace": [
+				"\t\tgardenId: typeof d.sessionId === \"string\" && d.procWitness !== undefined ? d.sessionId : null,"
+			],
+			"gate": ["bash", "run.sh", "check-renew-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:PIOWN-RENEW-TOLERANT]",
+			"signatureSource": "pi-extensions/lib/renew-transition.test.ts"
 		}
 	]
 }

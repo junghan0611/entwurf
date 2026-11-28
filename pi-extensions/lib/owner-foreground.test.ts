@@ -71,6 +71,7 @@ function reads(procs: Record<number, Proc | (Proc | null)[]>, namespaces: Record
 	const seen = new Map<number, number>();
 	const r: OwnerProcReads = {
 		readStat(pid) {
+			if (pid === "self") return null;
 			calls.push(pid);
 			const entry = procs[pid];
 			if (entry === undefined) return null;
@@ -119,7 +120,13 @@ describe("the tmux owner: a citizen started by hand behind a pane's shell", () =
 				JSON.stringify(placed) === JSON.stringify({ kind: "tmux-pane", session: "entwurf", window: "1", paneId: "%6" }),
 			);
 		}
-		ok("Pi is never claimed, and nothing is read for it", answer(ONE(), 200, NEVER, "pi").kind === "unobserved");
+		ok("an ownerless Pi reads nothing", resolveTmuxOwnerPlacement(ONE(), "pi", null, NEVER).kind === "unobserved");
+		for (const backend of ["codex", "copilot", "agy"]) {
+			ok(
+				`${backend} is never claimed, and nothing is read for it`,
+				answer(ONE(), 200, NEVER, backend).kind === "unobserved",
+			);
+		}
 		ok("an unread server: unobserved, nothing read", answer(null, 200, NEVER).kind === "unobserved");
 		ok(
 			"no active owner: unobserved",

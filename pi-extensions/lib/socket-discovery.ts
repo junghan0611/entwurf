@@ -235,6 +235,8 @@ export interface SocketScanResult {
 	malformedNames: string[];
 	/** non-ENOENT readdir failure: socket axis lost, surfaced not swallowed (P2e②). */
 	dirError: string | null;
+	/** The directory this scan read and probed in. A value for the caller of this one scan, never stored on a probe. */
+	dir: string;
 }
 
 /**
@@ -319,5 +321,5 @@ export async function scanSocketProbes(
 	}
 	symlinkedGardenIds.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 	malformedNames.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
-	return { probes, symlinkedGardenIds, malformedNames, dirError };
+	return { probes, symlinkedGardenIds, malformedNames, dirError, dir };
 }

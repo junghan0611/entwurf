@@ -171,6 +171,9 @@ export function attachAcceptedSocketDisconnectPolicy(
 
 export interface RpcClientOptions {
 	timeout?: number;
+	/** Aborting closes this client's socket and rejects the call. It retracts nothing: a command already
+	 * written may have been received. An already-aborted signal connects to nothing. Not read on Windows. */
+	signal?: AbortSignal;
 }
 
 export interface ControlSocketRuntimeInfo {
@@ -226,8 +229,10 @@ export async function sendRpcCommand(
 	command: RpcCommand,
 	options: RpcClientOptions = {},
 ): Promise<{ response: RpcResponse }> {
-	const { timeout = CONTROL_RPC_DEFAULT_TIMEOUT_MS } = options;
+	const { timeout = CONTROL_RPC_DEFAULT_TIMEOUT_MS, signal } = options;
 	if (process.platform === "win32") return await sendPipeRpcCommand(socketPath, command, timeout);
+	// A call that was already given up on connects to nothing.
+	if (signal?.aborted) throw new Error("aborted");
 
 	return new Promise((resolve, reject) => {
 		const socket = net.createConnection(socketPath);
@@ -246,11 +251,15 @@ export async function sendRpcCommand(
 		// reject a settled promise (silent under V8) or — worse — duplicate
 		// listeners would attempt to write on a destroyed socket.
 		let settled = false;
+		// The abort handler is taken off the signal on every terminal path: a signal that outlives
+		// this call must not keep the call.
+		const onAbort = (): void => doReject(new Error("aborted"));
 
 		const doResolve = (value: { response: RpcResponse }) => {
 			if (settled) return;
 			settled = true;
 			clearTimeout(timeoutHandle);
+			signal?.removeEventListener("abort", onAbort);
 			socket.removeAllListeners();
 			socket.end();
 			resolve(value);
@@ -260,10 +269,12 @@ export async function sendRpcCommand(
 			if (settled) return;
 			settled = true;
 			clearTimeout(timeoutHandle);
+			signal?.removeEventListener("abort", onAbort);
 			socket.removeAllListeners();
 			socket.destroy();
 			reject(error);
 		};
+		signal?.addEventListener("abort", onAbort);
 
 		socket.on("connect", () => {
 			socket.write(`${JSON.stringify(command)}\n`);

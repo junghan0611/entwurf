@@ -58,6 +58,10 @@ interface HarnessOut {
 	execPath: string;
 	deliveries: Array<{ message: { customType: string; content: string }; options: { triggerTurn: boolean } }>;
 	sendResults: Array<{ success: boolean }>;
+	getInfo: { success: boolean; data?: Record<string, unknown> };
+	nativeSessionId: string;
+	pid: number;
+	selfProc: { pid: number; tick: string; pidNs: string; mntNs: string } | null;
 }
 
 const roots: string[] = [];
@@ -116,6 +120,27 @@ describe("entwurf-control registers the compiled bridge with the born identity",
 		expect(throwing.records).toHaveLength(1);
 		expect(throwing.afterStart[0]?.config.env?.PI_SESSION_ID).toBe(throwing.records[0]?.gardenId);
 		expect(throwing.envAfterStart.PI_SESSION_ID).toBe(throwing.records[0]?.gardenId);
+	});
+
+	it("[QK:PIOWN-GETINFO-WITNESS] the real listener's get_info names its garden, its chapter, its pid and, on Linux, its own process witness", () => {
+		expect(ok.getInfo.success).toBe(true);
+		const data = ok.getInfo.data ?? {};
+		expect(data.sessionId).toBe(ok.records[0]?.gardenId);
+		expect(data.nativeSessionId).toBe(ok.nativeSessionId);
+		expect(data.pid).toBe(ok.pid);
+		if (ok.selfProc === null) {
+			// No such procfs here: the field is omitted, and the rest of the reply is as before.
+			expect(data.procWitness).toBeUndefined();
+			return;
+		}
+		// The oracle is the harness's own read of /proc/self in that same process.
+		expect(ok.selfProc.pid).toBe(ok.pid);
+		expect(data.procWitness).toEqual({
+			pid: ok.pid,
+			startKey: `linux:${ok.selfProc.tick}`,
+			pidNs: ok.selfProc.pidNs,
+			mntNs: ok.selfProc.mntNs,
+		});
 	});
 
 	it("[QK:ACP-D18-FLAG-REVOKED-AT-SHUTDOWN] the control flag is reported at session_start and taken back at session_shutdown, so a reload without this extension leaves no resident behind", () => {

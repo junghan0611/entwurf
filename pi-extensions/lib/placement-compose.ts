@@ -50,17 +50,18 @@ export function composePlacement(owners: readonly PlacementObservation[]): Place
 
 /**
  * The owner-process join both tmux and hc use: a citizen is where the terminal whose own process is
- * its ACTIVE receiver owner is. Claude Code and pi-durable: the two backends whose receiver owner is
+ * its ACTIVE owner is. Claude Code and pi-durable: the two backends whose receiver owner is
  * the citizen's own process, so the pid a terminal or pane reports IS that owner (measured for both on
- * both owners, #178 L-3 and L-9: `claude` and the pi-durable host are each the direct program). No
- * other backend has a verified owner-pid source — Pi answers on a control socket and its rows carry
- * no owner pid — so those rows are never claimed and are not `none` either.
+ * both owners, #178 L-3 and L-9: `claude` and the pi-durable host are each the direct program). Pi has
+ * no marker: its owner is the process whose own witness one listing's pass accepted
+ * (`pi-owner-pass.ts`, #178 G3), and a Pi with no accepted witness has no owner here. No other
+ * backend has a verified owner-pid source, so those rows are never claimed and are not `none` either.
  *
  * `onMiss` is what the owner answers when it was read and no terminal's own process is that owner.
  * The default is `none`. The tmux owner looks once more there, for a citizen started by hand behind
  * the pane's shell (`owner-foreground.ts`); a pid hit is never handed to it.
  */
-export const OWNER_PID_PLACEMENT_BACKENDS: readonly string[] = ["claude-code", "pi-durable"];
+export const OWNER_PID_PLACEMENT_BACKENDS: readonly string[] = ["claude-code", "pi-durable", "pi"];
 
 export function resolveOwnerPidPlacement<T>(
 	index: { readonly byPid: ReadonlyMap<number, T>; readonly ambiguous: ReadonlySet<number> } | null,

@@ -51,8 +51,8 @@ import { deviceKey, type TmuxPaneRow, type TmuxPlacementIndex } from "./tmux-pla
 
 /** The reads of the owner's process this join needs; each is null when it could not be made. */
 export interface OwnerProcReads {
-	/** The whole text of `/proc/<pid>/stat`. */
-	readStat(pid: number): string | null;
+	/** The whole text of `/proc/<pid>/stat`; `self` is the reading process, by the kernel's own name for it. */
+	readStat(pid: number | "self"): string | null;
 	/** What `/proc/<pid>/ns/<name>` links to. */
 	readNamespace(pid: number | "self", name: "mnt" | "pid"): string | null;
 }

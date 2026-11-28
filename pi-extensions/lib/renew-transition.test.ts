@@ -207,6 +207,19 @@ describe("the transition's own conditions (#151 b3-2)", () => {
 		expect(record(fx).nativeSessionId).toBe(N0);
 	});
 
+	it("[QK:PIOWN-RENEW-TOLERANT] a listener's identity is read the same from a reply with no process witness", () => {
+		// #178 G3 added an optional `procWitness` to get_info. This reader neither needs it nor reads it.
+		const base = { sessionId: "g", nativeSessionId: N0, pid: 7, listenerIncarnation: "i1" };
+		const bare = { gardenId: "g", nativeSessionId: N0, pid: 7, listenerIncarnation: "i1" };
+		expect(listenerIdentityFrom(base)).toEqual(bare);
+		expect(
+			listenerIdentityFrom({
+				...base,
+				procWitness: { pid: 7, startKey: "linux:1", pidNs: "pid:[1]", mntNs: "mnt:[1]" },
+			}),
+		).toEqual(bare);
+	});
+
 	it("[QK:RENEW-B32U-DECODE-INCARNATION] get_info's data decodes an empty or non-string incarnation as not proven", () => {
 		const base = { sessionId: "g", nativeSessionId: N0, pid: 7 };
 		expect(listenerIdentityFrom({ ...base, listenerIncarnation: "" }).listenerIncarnation).toBeNull();

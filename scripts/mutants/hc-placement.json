@@ -513,12 +513,327 @@
 			"claim": "HCP-WIRED-DURABLE",
 			"title": "the owner-pid join claims Claude Code alone again, so a pi-durable citizen whose host a terminal or pane runs is never shown there",
 			"subject": "pi-extensions/lib/placement-compose.ts",
-			"find": ["export const OWNER_PID_PLACEMENT_BACKENDS: readonly string[] = [\"claude-code\", \"pi-durable\"];"],
-			"replace": ["export const OWNER_PID_PLACEMENT_BACKENDS: readonly string[] = [\"claude-code\"];"],
+			"find": [
+				"export const OWNER_PID_PLACEMENT_BACKENDS: readonly string[] = [\"claude-code\", \"pi-durable\", \"pi\"];"
+			],
+			"replace": ["export const OWNER_PID_PLACEMENT_BACKENDS: readonly string[] = [\"claude-code\", \"pi\"];"],
 			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
 			"timeoutSeconds": 120,
 			"signature": "[QK:HCP-WIRED-DURABLE]",
 			"signatureSource": "pi-extensions/lib/hc-placement-wiring.test.ts"
+		},
+		{
+			"claim": "PIOWN-WITNESS-PROCFS",
+			"title": "the witness is read from the numbered procfs path instead of the literal self, so a Pi can speak another process's start tick",
+			"subject": "pi-extensions/lib/proc-witness.ts",
+			"find": ["\t\tconst stat = deps.readFile(\"/proc/self/stat\");"],
+			"replace": ["\t\tconst stat = deps.readFile(`/proc/${deps.pid}/stat`);"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PIOWN-WITNESS-PROCFS]",
+			"signatureSource": "pi-extensions/lib/proc-witness.test.ts"
+		},
+		{
+			"claim": "PIOWN-FOREIGN-NS-DECOY",
+			"title": "the responder's pid namespace is not compared, so the same number and tick from another pid numbering claims a local pane's process",
+			"subject": "pi-extensions/lib/pi-owner-pass.ts",
+			"find": ["\tif (witness.pidNs !== lister.pidNs) return null;"],
+			"replace": ["\tif (false) return null;"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PIOWN-FOREIGN-NS-DECOY]",
+			"signatureSource": "pi-extensions/lib/pi-owner-pass.test.ts"
+		},
+		{
+			"claim": "PIOWN-MNT-NS",
+			"title": "the responder's mount namespace is not compared, so a Pi behind another procfs is joined to this lister's",
+			"subject": "pi-extensions/lib/pi-owner-pass.ts",
+			"find": ["\tif (witness.mntNs !== lister.mntNs) return null;"],
+			"replace": ["\tif (false) return null;"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PIOWN-MNT-NS]",
+			"signatureSource": "pi-extensions/lib/pi-owner-pass.test.ts"
+		},
+		{
+			"claim": "PIOWN-NS-UNREAD",
+			"title": "a lister whose own namespace link was not read still runs the pass, so two unread links agree with each other",
+			"subject": "pi-extensions/lib/pi-owner-pass.ts",
+			"find": ["\tif (pidNs === null || mntNs === null) return null;"],
+			"replace": ["\tif (false) return null;"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PIOWN-NS-UNREAD]",
+			"signatureSource": "pi-extensions/lib/pi-owner-pass.test.ts"
+		},
+		{
+			"claim": "PIOWN-OWN-COORDINATES",
+			"title": "the lister does not check that procfs names its own pid, so it joins from a procfs that is not speaking about it",
+			"subject": "pi-extensions/lib/pi-owner-pass.ts",
+			"find": ["\tif (statPid(deps.reads.readStat(\"self\")) !== deps.selfPid) return null;"],
+			"replace": ["\tif (false) return null;"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PIOWN-OWN-COORDINATES]",
+			"signatureSource": "pi-extensions/lib/pi-owner-pass.test.ts"
+		},
+		{
+			"claim": "PIOWN-SELF-LITERAL",
+			"title": "the lister reads its own stat by number instead of the literal self",
+			"subject": "pi-extensions/lib/pi-owner-pass.ts",
+			"find": ["\tif (statPid(deps.reads.readStat(\"self\")) !== deps.selfPid) return null;"],
+			"replace": ["\tif (statPid(deps.reads.readStat(deps.selfPid)) !== deps.selfPid) return null;"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PIOWN-SELF-LITERAL]",
+			"signatureSource": "pi-extensions/lib/pi-owner-pass.test.ts"
+		},
+		{
+			"claim": "PIOWN-LOCAL-PROCESS",
+			"title": "the local process under the witness pid is not re-read for its namespaces, so a process this lister sees elsewhere is accepted",
+			"subject": "pi-extensions/lib/pi-owner-pass.ts",
+			"find": ["\tif (localPidNs !== lister.pidNs || localMntNs !== lister.mntNs) return null;"],
+			"replace": ["\tif (false) return null;"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PIOWN-LOCAL-PROCESS]",
+			"signatureSource": "pi-extensions/lib/pi-owner-pass.test.ts"
+		},
+		{
+			"claim": "PIOWN-IDS-MATCH",
+			"title": "the reply's chapter is not compared with the record snapshot, so a listener still bound to an earlier chapter names this row's owner",
+			"subject": "pi-extensions/lib/pi-owner-pass.ts",
+			"find": ["\tif (data.nativeSessionId !== ask.nativeSessionId) return null;"],
+			"replace": ["\tif (false) return null;"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PIOWN-IDS-MATCH]",
+			"signatureSource": "pi-extensions/lib/pi-owner-pass.test.ts"
+		},
+		{
+			"claim": "PIOWN-NOT-ASKED",
+			"title": "a Pi in the middle of a renew is asked, so a view RPC reaches a listener whose chapter is in transition",
+			"subject": "pi-extensions/lib/pi-owner-pass.ts",
+			"find": ["\t\t.filter((i) => i.renewing === undefined)"],
+			"replace": ["\t\t.filter(() => true)"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PIOWN-NOT-ASKED]",
+			"signatureSource": "pi-extensions/lib/pi-owner-pass.test.ts"
+		},
+		{
+			"claim": "PIOWN-PATH-THREADED",
+			"title": "the scan hands back the default directory instead of the one it read, so the RPC leaves an injected directory for the operator's",
+			"subject": "pi-extensions/lib/socket-discovery.ts",
+			"find": ["\treturn { probes, symlinkedGardenIds, malformedNames, dirError, dir };"],
+			"replace": ["\treturn { probes, symlinkedGardenIds, malformedNames, dirError, dir: CONTROL_SOCKET_DIR };"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PIOWN-PATH-THREADED]",
+			"signatureSource": "pi-extensions/lib/pi-owner-pass.test.ts"
+		},
+		{
+			"claim": "PIOWN-PATH-DRIFT",
+			"title": "the path is not inspected again before the connect, so a symlink planted after the scan is connected to",
+			"subject": "pi-extensions/lib/pi-owner-pass.ts",
+			"find": ["\t\tif (inspection.kind !== \"socket-file\") return;"],
+			"replace": ["\t\tif (false) return;"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PIOWN-PATH-DRIFT]",
+			"signatureSource": "pi-extensions/lib/pi-owner-pass.test.ts"
+		},
+		{
+			"claim": "PIOWN-DEADLINE-PREFLIGHT",
+			"title": "a preflight that ends at the expiry still connects, with a timeout of zero",
+			"subject": "pi-extensions/lib/pi-owner-pass.ts",
+			"find": ["\t\tconst remaining = expiry - deps.now();\n\t\tif (remaining <= 0) return;"],
+			"replace": ["\t\tconst remaining = Math.max(0, expiry - deps.now());"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PIOWN-DEADLINE-PREFLIGHT]",
+			"signatureSource": "pi-extensions/lib/pi-owner-pass.test.ts"
+		},
+		{
+			"claim": "PIOWN-DEADLINE-LATE",
+			"title": "the clock is read before validation and the join, so an owner whose join ended after the expiry is published",
+			"subject": "pi-extensions/lib/pi-owner-pass.ts",
+			"find": [
+				"\t\tconst owner = ownerFrom(reply, ask, lister, deps.reads);\n\t\tif (owner === null) return;\n\t\t// The acceptance boundary: validated, joined, and only then timed.\n\t\tconst publishedAt = deps.now();"
+			],
+			"replace": [
+				"\t\tconst publishedAt = deps.now();\n\t\tconst owner = ownerFrom(reply, ask, lister, deps.reads);\n\t\tif (owner === null) return;"
+			],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PIOWN-DEADLINE-LATE]",
+			"signatureSource": "pi-extensions/lib/pi-owner-pass.test.ts"
+		},
+		{
+			"claim": "PIOWN-DEADLINE-REMAINING",
+			"title": "each call gets the whole window, so a call started late waits past the one expiry",
+			"subject": "pi-extensions/lib/pi-owner-pass.ts",
+			"find": ["\t\t\treply = await deps.getInfo(socketPath, remaining, abort.signal);"],
+			"replace": ["\t\t\treply = await deps.getInfo(socketPath, PI_OWNER_PASS_MS, abort.signal);"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PIOWN-DEADLINE-REMAINING]",
+			"signatureSource": "pi-extensions/lib/pi-owner-pass.test.ts"
+		},
+		{
+			"claim": "PIOWN-ELIGIBLE-NOT-RENDERED",
+			"title": "the asks are cut at the 32 rows a surface draws, so an observed Pi past that count is never asked",
+			"subject": "pi-extensions/lib/pi-owner-pass.ts",
+			"find": ["\t\t.filter((i) => observed === null || observed.has(i.gardenId))"],
+			"replace": ["\t\t.filter((i) => observed === null || observed.has(i.gardenId))\n\t\t.slice(0, 32)"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PIOWN-ELIGIBLE-NOT-RENDERED]",
+			"signatureSource": "pi-extensions/lib/pi-owner-pass.test.ts"
+		},
+		{
+			"claim": "PIOWN-NO-SEAT-NO-RPC",
+			"title": "the pass runs with no pid-joined seat to join to, so every listing pays one RPC per live Pi for nothing",
+			"subject": "pi-extensions/lib/entwurf-fact-provider.ts",
+			"find": ["\t\tdeps.observe || seats === 0"],
+			"replace": ["\t\tdeps.observe"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PIOWN-NO-SEAT-NO-RPC]",
+			"signatureSource": "pi-extensions/lib/pi-owner-pass.test.ts"
+		},
+		{
+			"claim": "PIOWN-HERDR-KEPT",
+			"title": "a Pi with no accepted owner short-circuits the whole fold, so a Herdr sighting of it is erased",
+			"subject": "pi-extensions/lib/entwurf-peer-observe.ts",
+			"find": ["\t\t\tplacement: composePlacement(["],
+			"replace": [
+				"\t\t\tplacement: (identity.backend === \"pi\" && piOwner === null ? () => ({ kind: \"unobserved\" as const }) : composePlacement)(["
+			],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PIOWN-HERDR-KEPT]",
+			"signatureSource": "pi-extensions/lib/pi-owner-pass.test.ts"
+		},
+		{
+			"claim": "PIOWN-MODEL-FROM-RECORD",
+			"title": "the reply's model and cwd ride out of the pass on the owner",
+			"subject": "pi-extensions/lib/pi-owner-pass.ts",
+			"find": ["\treturn { pid: witness.pid, startKey: witness.startKey };"],
+			"replace": [
+				"\treturn { pid: witness.pid, startKey: witness.startKey, model: data.model, cwd: data.cwd } as ActiveOwner;"
+			],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PIOWN-MODEL-FROM-RECORD]",
+			"signatureSource": "pi-extensions/lib/pi-owner-pass.test.ts"
+		},
+		{
+			"claim": "PIOWN-TMUX-DIRECT",
+			"title": "Pi leaves the owner-pid join again, so an accepted owner in a pane or terminal is never shown there",
+			"subject": "pi-extensions/lib/placement-compose.ts",
+			"find": ["\"claude-code\", \"pi-durable\", \"pi\"];"],
+			"replace": ["\"claude-code\", \"pi-durable\"];"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PIOWN-TMUX-DIRECT]",
+			"signatureSource": "pi-extensions/lib/pi-owner-pass.test.ts"
+		},
+		{
+			"claim": "PIOWN-TMUX-FOREGROUND",
+			"title": "the observer hands the tmux owner no start key for Pi, so a Pi typed at a pane's shell is never placed",
+			"subject": "pi-extensions/lib/entwurf-peer-observe.ts",
+			"find": ["\t\tconst tmuxOwner = identity.backend === \"pi\" ? piOwner : markerOwner;"],
+			"replace": [
+				"\t\tconst tmuxOwner = identity.backend === \"pi\" ? piOwner && { pid: piOwner.pid, startKey: null } : markerOwner;"
+			],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PIOWN-TMUX-FOREGROUND]",
+			"signatureSource": "pi-extensions/lib/pi-owner-pass.test.ts"
+		},
+		{
+			"claim": "PIOWN-HC-DIRECT",
+			"title": "the hc owner is given no owner pid for Pi, so a Pi a core terminal runs is never shown there",
+			"subject": "pi-extensions/lib/entwurf-peer-observe.ts",
+			"find": ["\t\t\t\tresolveHcPlacement(hcPlacementIndex, identity.backend, hcOwnerPid),"],
+			"replace": [
+				"\t\t\t\tresolveHcPlacement(hcPlacementIndex, identity.backend, identity.backend === \"pi\" ? null : hcOwnerPid),"
+			],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PIOWN-HC-DIRECT]",
+			"signatureSource": "pi-extensions/lib/pi-owner-pass.test.ts"
+		},
+		{
+			"claim": "PIOWN-DEADLINE-FROM-ENTRY",
+			"title": "the budget starts after the lister's own reads, so what they cost is added to the window instead of taken from it",
+			"subject": "pi-extensions/lib/pi-owner-pass.ts",
+			"find": [
+				"\tconst expiry = deps.now() + PI_OWNER_PASS_MS;\n\tconst lister = listerCoordinates(deps);\n\tif (lister === null) return NO_PI_OWNERS;"
+			],
+			"replace": [
+				"\tconst lister = listerCoordinates(deps);\n\tif (lister === null) return NO_PI_OWNERS;\n\tconst expiry = deps.now() + PI_OWNER_PASS_MS;"
+			],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PIOWN-DEADLINE-FROM-ENTRY]",
+			"signatureSource": "pi-extensions/lib/pi-owner-pass.test.ts"
+		},
+		{
+			"claim": "PIOWN-DEADLINE-TIMER-REMAINING",
+			"title": "the pass's own timer is given the whole window, so the pass waits past its expiry",
+			"subject": "pi-extensions/lib/pi-owner-pass.ts",
+			"find": ["\tconst timer = deps.timer(budget);"],
+			"replace": ["\tconst timer = deps.timer(PI_OWNER_PASS_MS);"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PIOWN-DEADLINE-TIMER-REMAINING]",
+			"signatureSource": "pi-extensions/lib/pi-owner-pass.test.ts"
+		},
+		{
+			"claim": "PIOWN-DEADLINE-NO-LATE-WORK",
+			"title": "a reply that is already late is still validated, so a batch of late replies costs procfs reads nothing can come of",
+			"subject": "pi-extensions/lib/pi-owner-pass.ts",
+			"find": ["\t\tif (closed || deps.now() >= expiry) return;"],
+			"replace": ["\t\tif (closed) return;"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PIOWN-DEADLINE-NO-LATE-WORK]",
+			"signatureSource": "pi-extensions/lib/pi-owner-pass.test.ts"
+		},
+		{
+			"claim": "PIOWN-PROD-SOCKET-PASS",
+			"title": "the production pass sends another command than get_info",
+			"subject": "pi-extensions/lib/pi-owner-pass.ts",
+			"find": ["sendRpcCommand(socketPath, { type: \"get_info\" },"],
+			"replace": ["sendRpcCommand(socketPath, { type: \"get_message\" },"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PIOWN-PROD-SOCKET-PASS]",
+			"signatureSource": "pi-extensions/lib/pi-owner-pass.test.ts"
+		},
+		{
+			"claim": "PIOWN-PROD-SIGNAL-CLOSES",
+			"title": "the production pass does not hand its abort signal to the client, so a held socket stays open until the call's own timeout",
+			"subject": "pi-extensions/lib/pi-owner-pass.ts",
+			"find": ["{ timeout: timeoutMs, signal }"],
+			"replace": ["{ timeout: timeoutMs }"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PIOWN-PROD-SIGNAL-CLOSES]",
+			"signatureSource": "pi-extensions/lib/pi-owner-pass.test.ts"
+		},
+		{
+			"claim": "PIOWN-RPC-SIGNAL-PREABORTED",
+			"title": "the client connects before it looks at an already-aborted signal, and that abort never arrives again",
+			"subject": "pi-extensions/lib/entwurf-control-rpc.ts",
+			"find": ["\tif (signal?.aborted) throw new Error(\"aborted\");"],
+			"replace": ["\tif (false) throw new Error(\"aborted\");"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PIOWN-RPC-SIGNAL-PREABORTED]",
+			"signatureSource": "pi-extensions/lib/pi-owner-pass.test.ts"
 		}
 	]
 }

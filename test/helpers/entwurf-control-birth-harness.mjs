@@ -11,7 +11,7 @@
 // worker shares the invoking operator's environment. The parent test sets that environment.
 //
 // Usage: node entwurf-control-birth-harness.mjs <extensionPath> <cwd> <ui: ok|throws>
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, readlinkSync } from "node:fs";
 import { createConnection } from "node:net";
 import { join } from "node:path";
 import { discoverAndLoadExtensions } from "@earendil-works/pi-coding-agent";
@@ -132,6 +132,26 @@ for (const command of [
 	{ type: "send", message: "anonymous" },
 ])
 	out.sendResults.push(await send(command));
+
+// #178 G3: the real listener's get_info reply, beside what THIS process reads about itself from
+// procfs with no help from the extension. `selfProc` is null where there is no such procfs.
+out.getInfo = await send({ type: "get_info" });
+out.nativeSessionId = nativeSessionId;
+out.pid = process.pid;
+try {
+	const stat = readFileSync("/proc/self/stat", "utf8");
+	out.selfProc = {
+		pid: Number(stat.slice(0, stat.indexOf(" "))),
+		tick: stat
+			.slice(stat.lastIndexOf(")") + 1)
+			.trim()
+			.split(/\s+/)[19],
+		pidNs: readlinkSync("/proc/self/ns/pid"),
+		mntNs: readlinkSync("/proc/self/ns/mnt"),
+	};
+} catch {
+	out.selfProc = null;
+}
 
 for (const handler of extension.handlers.get("session_shutdown") ?? []) {
 	try {

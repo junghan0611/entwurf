@@ -9,10 +9,11 @@
  * every citizen stays `unobserved` for this owner; so does a tmux that did not answer, exited
  * non-zero, or printed a line this cannot read. One listing, one read, no retry, nothing stored.
  *
- * THE JOIN IS A PROCESS ID, FOR CLAUDE CODE AND PI-DURABLE ONLY (decision G-P2, widened to
- * pi-durable after measurement): `pane_pid`, the process tmux
+ * THE JOIN IS A PROCESS ID, FOR CLAUDE CODE, PI-DURABLE AND PI (decision G-P2, widened to
+ * pi-durable after measurement, and to Pi by its own witness in #178 G3): `pane_pid`, the process tmux
  * started in the pane — the same pid the tmux Claude Code resume already joins on — against the
- * citizen's ACTIVE receiver owner. Pi is never claimed.
+ * citizen's ACTIVE receiver owner. Pi has no receiver marker: its owner is the process whose own
+ * witness one listing accepted (`pi-owner-pass.ts`), or nobody.
  *
  * A CITIZEN STARTED BY HAND BEHIND A SHELL misses that join: the pane's process is the shell. The
  * listing therefore also carries what `owner-foreground.ts` needs to find such a citizen as the

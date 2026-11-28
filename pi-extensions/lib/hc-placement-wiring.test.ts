@@ -364,7 +364,9 @@ describe("placement inside one listing", () => {
 				else if (/\.(ts|mts|mjs|js)$/.test(entry.name) && !/\.test\.ts$/.test(entry.name)) {
 					const src = fs.readFileSync(full, "utf8");
 					if (
-						/from\s+"[^"]*(hc-placement|tmux-placement|placement-compose|owner-foreground)(\.ts|\.js)?"/.test(src) ||
+						/from\s+"[^"]*(hc-placement|tmux-placement|placement-compose|owner-foreground|pi-owner-pass)(\.ts|\.js)?"/.test(
+							src,
+						) ||
 						src.includes("ENTWURF_HC_PLACEMENT_SOCKET")
 					) {
 						importers.push(path.relative(root, full));
@@ -384,6 +386,7 @@ describe("placement inside one listing", () => {
 					"pi-extensions/lib/entwurf-peer-observe.ts",
 					"pi-extensions/lib/hc-placement.ts",
 					"pi-extensions/lib/owner-foreground.ts",
+					"pi-extensions/lib/pi-owner-pass.ts",
 				].join(),
 		);
 		// Inside the view: hc-placement reads the variable and takes the shared owner rule from the fold.
