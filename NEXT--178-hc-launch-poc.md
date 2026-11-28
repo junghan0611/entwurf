@@ -23,6 +23,7 @@ Waiting for GLG, nothing to start meanwhile:
 - G1 for an operating lister (restart on current bytes, plus one stale negative); the test-lister half is measured (`live17/`).
 - G2: where the opt-in variable is deployed, and whether `HC_TERMINAL_SOCKET` may be borrowed.
 - G3 LIVE: the code is in (gate only, `PIOWN-*`). Each cell of `docs/workbench-rails.md` G3 "Next" needs GLG's approval and test-owned citizens and sockets.
+- Setup note LIVE: the note is in (gate only, `SETUP-NOTE-*`; `docs/mux-launch-rail.md` §12-a). No run is planned for it: the next approved run that ends `resume-unobserved` should show it, and the person reads the seat and answers nothing through Entwurf.
 - Whether pi-durable must report `blocked` and a session name as Pi does.
 - What "every sibling appears" means for the MCP view.
 

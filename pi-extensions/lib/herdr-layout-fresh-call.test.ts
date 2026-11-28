@@ -961,6 +961,41 @@ describe("herdr layout fresh call (#157 A-L1)", () => {
 		);
 	});
 
+	it("[QK:SETUP-NOTE-FRESH-HERDR] an agent-start launch receipt (pi, Claude Code) ends with the setup note, naming the tab and pane this receipt names and the start directory it sent; the pi-durable layout receipt carries none", async () => {
+		for (const backend of ["pi", "claude-code"] as const) {
+			const text = renderHerdrFreshCall({
+				ok: true,
+				receipt: {
+					backend,
+					requestedKind: HERDR_AGENT_KIND[backend],
+					model: "entwurf/claude-sonnet-5",
+					cwd: "/repos/other-project",
+					cwdSource: "requested",
+					herdrAgentName: "entwurf-0123456789abcdef",
+					herdrWorkspaceId: "w3",
+					herdrTabId: "w3:t7",
+					herdrPaneId: "w3:p9",
+					herdrTerminalId: "term_9",
+					nonce: NONCE,
+					witness: { state: "reported", reads: 1, settleMs: 40 },
+				},
+			}).text;
+			ok(
+				`${backend}: the receipt ends with the note for tab w3:t7 pane w3:p9 and its cwd, once`,
+				text.endsWith(
+					"pane is visible and can be read directly.\n" +
+						"  setup:    unknown — if nothing arrives, a first-run or setup question may be waiting in tab w3:t7 pane w3:p9 (cwd /repos/other-project).\n" +
+						"            Read its actual text there before choosing; Entwurf read no vendor settings and answered nothing.",
+				) && text.split("setup:").length === 2,
+			);
+		}
+		const layout = renderHerdrFreshCall((await launch()).result).text;
+		ok(
+			"the pi-durable layout receipt has no note and still ends on its own closing sentence",
+			!layout.includes("setup:") && layout.endsWith("pane is visible and can be read directly."),
+		);
+	});
+
 	it("[QK:HLFC-DIAGNOSTIC-BOUND] every reported herdr string is cut at 256 characters for DISPLAY only, never splitting a surrogate pair, and rendered JSON-quoted so it cannot pose as another line of the receipt", async () => {
 		const exact = "a".repeat(256);
 		const long = "b".repeat(1000);

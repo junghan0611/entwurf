@@ -3514,7 +3514,7 @@ let manifestCount: number;
 		"herdr-dev-checkout": 4,
 		"herdr-operator-link": 19,
 		"herdr-runtime-bootstrap": 35,
-		"herdr-fresh-call": 61,
+		"herdr-fresh-call": 62,
 		"herdr-resume-call": 24,
 		"hc-launch": 14,
 		"hc-placement": 73,
@@ -3525,7 +3525,7 @@ let manifestCount: number;
 		"meta-identity": 9,
 		"meta-retire": 4,
 		"mux-boundary": 16,
-		"mux-fresh-call": 69,
+		"mux-fresh-call": 71,
 		"mux-launcher-fence": 8,
 		"landlord-home": 5,
 		"mux-parent-artifact": 3,
@@ -3555,7 +3555,7 @@ let manifestCount: number;
 		"source-install": 11,
 		"typing-call-fence": 1,
 		"v2-surface": 16,
-		"v2-visible-resume": 67,
+		"v2-visible-resume": 77,
 		"win32-preview": 19,
 	};
 	const laneTally: Record<string, number> = {};

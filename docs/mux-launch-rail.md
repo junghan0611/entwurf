@@ -818,6 +818,44 @@ composition이고, 각각 source-adjacent gate가 argv 경계를 진다. 출하 
 
 CC의 [arm binding](./adding-a-harness.md#arm-binding-within-v3)은 garden/native identity가 아니다. Dead-owner 판정 뒤 다시 읽은 record의 birth tuple과 non-null marker binding이 일치해야 launch한다. Observation은 그 호출이 연 pane의 새 live owner, 이전과 다른 fresh binding, 현재 record와 같은 binding을 함께 요구한다. 두 파일 전체를 원자적으로 갱신하거나 미관측 프로세스의 부재를 증명한다는 뜻이 아니다.
 
+### 12-a. The setup note `[#178, 2026-11-29]`
+
+A first-run or setup question in the sibling's own seat is one possible reason for silence. Entwurf cannot see such a question. For Claude Code only the external-import dialog is measured (n=1, L19); the other kinds are not. A receipt on which the caller would otherwise wait on silence therefore ends with two lines that say where to look:
+
+```
+  setup:    unknown — if nothing arrives, a first-run or setup question may be waiting in <seat> (cwd <cwd>).
+            Read its actual text there before choosing; Entwurf read no vendor settings and answered nothing.
+```
+
+This section owns that contract. The herdr and Herdr Core rail documents point here.
+
+**Where it appears.** Backends `pi` and `claude-code` only.
+
+| verb | rail | receipt | `<seat>` |
+|---|---|---|---|
+| `entwurf_fresh_call` | tmux | every launch receipt | `window @N pane %M` |
+| `entwurf_fresh_call` | herdr (agent start) | every launch receipt | `tab T pane P` |
+| `entwurf_resume_call` | tmux | the `resume-unobserved` observation only | `window @N pane %M` |
+| `entwurf_resume_call` | herdr | the `resume-unobserved` observation only | `tab T pane P` |
+| `entwurf_resume_call` | Herdr Core | the `resume-unobserved` observation only | `terminal X` |
+
+**Where it does not appear.**
+
+- A refusal, or a launch that failed. Their text is unchanged.
+- An observed resume (the socket answered, or the receiver re-armed). It keeps its existing receipt; no setup state is inferred from the observation.
+- The Claude Code observations `record-unreadable` and `pane-process-unread`. They are also silent arms, and they are outside this note's scope.
+- Any pi-durable receipt, fresh or resume. They are outside this note's scope; that says nothing about a pi-durable first turn.
+- A Codex, Copilot or OMP launch receipt.
+- A fresh call from inside a Herdr Core terminal, which is refused by name with nothing opened.
+
+**Inputs.** The seat coordinate and the requested start directory that the same receipt already prints, and nothing else. A tmux launch receipt that prints no directory names the seat alone; no directory is derived. On a Pi resume the directory is the launch receipt's requested start cwd, which is the matched transcript header's. A line break or another control character in the seat or the directory is printed as a visible escape in the note, so the note stays two lines; the receipt's own fields and the launch are unchanged.
+
+**It is inert and reads nothing.** `pi-extensions/lib/setup-note.ts` imports nothing. It reads no vendor setting, trust store or account file, and it does not read the screen, a pane or a core's status. It is computed while the receipt is rendered, after the launch and its observation are over, so it changes no argv, environment, cwd, model or permission.
+
+**What it says and does not say.** `unknown` is the only state: Entwurf holds no evidence that a question is waiting, and none that it is not. The text names no kind of question, never says one is waiting, and offers no flag, key or second process to open. Whether a question is there is something a person reads in that seat.
+
+Proof: `SETUP-NOTE-*` (13 mutants) beside the renderers, in `pi-extensions/lib/setup-note.test.ts`, `pi-extensions/lib/entwurf-v2-visible-resume.test.ts`, `test/mux-fresh-call.test.ts` and `pi-extensions/lib/herdr-layout-fresh-call.test.ts`. Gate level only: no LIVE run has shown the note on a real receipt.
+
 ## 13. 영속 경계
 
 - mux는 launch/visibility이지 delivery transport가 아니다.

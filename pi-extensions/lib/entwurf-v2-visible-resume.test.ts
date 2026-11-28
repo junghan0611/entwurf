@@ -2560,6 +2560,50 @@ describe("a pi citizen on the hc rail (#178)", () => {
 	});
 });
 
+// ── #178 checkpoint 25: the setup note changes nothing about the launch it is printed after ──
+describe("the setup note is inert", () => {
+	it("[QK:SETUP-NOTE-INERT] a resume that ends unobserved hands the launch seam the same input it always did: the note's text is in no argv, cwd or env the seam received, it is written only inside a render function, and rendering leaves the result as it was", async () => {
+		const h = harness({ livenessSequence: ["dead"] });
+		const result = await visibleResume(GID, h.deps);
+		const before = JSON.stringify(result);
+		const first = renderVisibleResume(result).text;
+		const second = renderVisibleResume(result).text;
+		ok(
+			"the receipt carries the note, twice the same, and the result object is untouched by rendering",
+			result.ok &&
+				(result.observation as { kind: string }).kind === "resume-unobserved" &&
+				first.includes("\n  setup:    unknown — ") &&
+				first === second &&
+				JSON.stringify(result) === before,
+		);
+		ok(
+			"the one launch input is the pi resume's own: its backend, the transcript header cwd and the resume argv, with no note text in any of it",
+			h.launches === 1 &&
+				h.inputs.length === 1 &&
+				h.inputs[0]?.backend === "pi" &&
+				h.inputs[0]?.cwd === IDENTITY.cwd &&
+				!/setup|first-run|question|vendor settings/.test(JSON.stringify(h.inputs)),
+		);
+		// Where the note may be written at all: after a module's first render function, never in the code that launches.
+		const outside = [
+			["pi-extensions/lib/entwurf-v2-visible-resume.ts", "export function renderVisibleResume("],
+			["pi-extensions/lib/mux-fresh-call.ts", "export function renderFreshCall("],
+			["pi-extensions/lib/herdr-fresh-call.ts", "function renderLayoutReceipt("],
+		].filter(([file, firstRenderer]) => {
+			const src = read(file as string);
+			const launchHalf = src.slice(0, src.indexOf(firstRenderer as string));
+			return (
+				!src.includes(firstRenderer as string) ||
+				launchHalf.replace('import { setupNote } from "./setup-note.ts";', "").includes("setupNote")
+			);
+		});
+		ok(
+			`no module names the note before its first render function (found in: ${outside.map(([f]) => f).join(", ") || "none"})`,
+			outside.length === 0,
+		);
+	});
+});
+
 // ── #154 C1-C: the static rejection hints come from the root file ─────────────────
 describe("the visible-resume rejection hints", () => {
 	it("[QK:V2RESUME-REJECT-HINTS-FROM-ROOT] each static record/liveness rejection renders exactly its root ENTWURF.json hint, and the shared ACP hint is not taken from the root file", () => {

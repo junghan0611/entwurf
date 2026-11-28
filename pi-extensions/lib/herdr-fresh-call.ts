@@ -76,6 +76,7 @@ import {
 	type PiDurableRuntimeRejectReason,
 	piDurablePackageLayout,
 } from "./pi-durable-runtime.ts";
+import { setupNote } from "./setup-note.ts";
 
 /**
  * Three closed sets, one leaf. `[#116 decision]` herdr's own `--kind` enum is much larger, and that
@@ -2118,7 +2119,9 @@ export function renderHerdrFreshCall(result: HerdrFreshCallResult): { text: stri
 			`the sender envelope of THAT message is the address. The nonce above is the correlation tag it carries; ` +
 			`the sibling reads it from its own launch env, never from this receipt. Nothing is polling for it; if it ` +
 			`never comes — not started, stuck, or held back after its check; this receipt cannot tell which — the ` +
-			`pane is visible and can be read directly.`,
+			`pane is visible and can be read directly.` +
+			// The setup note (docs/mux-launch-rail.md). This arm is the agent-start domain: pi and Claude Code.
+			setupNote({ seat: `tab ${r.herdrTabId} pane ${r.herdrPaneId}`, cwd: r.cwd }),
 		isError: false,
 	};
 }

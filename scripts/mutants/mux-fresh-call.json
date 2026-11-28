@@ -814,6 +814,28 @@
 			"timeoutSeconds": 120,
 			"signature": "[QK:FRESHCOMP-ACP-AGY-TOOL-DIALECT]",
 			"signatureSource": "test/fresh-call-composition.contract.test.ts"
+		},
+		{
+			"claim": "SETUP-NOTE-FRESH",
+			"title": "the tmux launch receipt for pi and Claude Code drops the setup note, so a caller whose sibling never calls back is told nothing about a question waiting in that window",
+			"subject": "pi-extensions/lib/mux-fresh-call.ts",
+			"find": ["\t\t\t\t? setupNote({ seat: `window ${r.windowId} pane ${r.paneId}`, cwd: r.cwd })\n"],
+			"replace": ["\t\t\t\t? \"\"\n"],
+			"gate": ["bash", "run.sh", "check-mux-fresh-call"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:SETUP-NOTE-FRESH]",
+			"signatureSource": "test/mux-fresh-call.test.ts"
+		},
+		{
+			"claim": "SETUP-NOTE-FRESH-BACKENDS",
+			"title": "the backend condition is dropped, so a Codex, Copilot, OMP or pi-durable launch receipt gains a note about a vendor question outside the note's scope",
+			"subject": "pi-extensions/lib/mux-fresh-call.ts",
+			"find": ["\t\t\t(r.backend === \"pi\" || r.backend === \"claude-code\"\n\t\t\t\t? setupNote("],
+			"replace": ["\t\t\t(r.backend !== undefined\n\t\t\t\t? setupNote("],
+			"gate": ["bash", "run.sh", "check-mux-fresh-call"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:SETUP-NOTE-FRESH-BACKENDS]",
+			"signatureSource": "test/mux-fresh-call.test.ts"
 		}
 	]
 }

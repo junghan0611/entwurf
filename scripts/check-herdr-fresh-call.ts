@@ -367,8 +367,12 @@ async function main(): Promise<void> {
 					// #157 A-L1 — the herdr layout branch runs pi-durable's own unit/carrier/SDK
 					// preflight and package-layout probe. Admitted as LEAVES only: their own imports
 					// are checked below, so neither can carry a mux or entwurf import in transitively.
-					PI_DURABLE_LEAVES.includes(s),
+					PI_DURABLE_LEAVES.includes(s) ||
+					// #178 — the setup note a launch receipt ends with. Admitted as a leaf that imports
+					// NOTHING (checked below), so it couples this rail to two lines of text and to no rail.
+					s === "./setup-note.ts",
 			) &&
+			!/^import\s/m.test(fs.readFileSync(path.join(REPO_DIR, "pi-extensions/lib/setup-note.ts"), "utf8")) &&
 			PI_DURABLE_LEAVES.every((leaf) =>
 				[
 					...fs

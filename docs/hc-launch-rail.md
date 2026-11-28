@@ -57,6 +57,8 @@ What a failed launch may claim (`recovery`):
 
 After the launch the existing same-id observation runs unchanged: pi — the control socket answers under the same id; pi-durable — a child adopted this call's reservation; Claude Code — a NEW live process re-armed the receiver marker, and that process is the terminal's own (the pid `terminal.run` reported). A core that reports no pid yields `pane-process-unread`. The core's own status for a terminal is not consulted.
 
+A pi or Claude Code resume that ends `resume-unobserved` closes with the setup note, naming `terminal X` and the requested cwd: [mux-launch-rail.md §12-a](./mux-launch-rail.md#12-a-the-setup-note-178-2026-11-29) owns it.
+
 Keep these apart; one does not imply the next: launch receipt, observation receipt, recall of earlier conversation, a real `entwurf_v2` round trip, and visibility in the Herdr App.
 
 ## 5. The placement view

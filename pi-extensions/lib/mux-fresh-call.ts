@@ -155,6 +155,7 @@ import {
 } from "./pi-durable-fresh-preflight.ts";
 import { checkPiDurableRuntime, PI_DURABLE_RUNTIME_HINT, piDurablePackageLayout } from "./pi-durable-runtime.ts";
 import { classifyTmuxSessionName, resolveTmuxSessionId, type TmuxSessionRejectReason } from "./resolve-tmux-session.ts";
+import { setupNote } from "./setup-note.ts";
 
 /**
  * THE COMPOSITION MOVED, THE RAIL DID NOT (#116 S2-a). Backend argv, the first-turn framing and
@@ -714,7 +715,11 @@ export function renderFreshCall(result: FreshCallResult): { text: string; isErro
 			`message is the address. The nonce above is the correlation tag it carries; the sibling reads it ` +
 			`from its own launch env, never from this receipt. Nothing is polling for it; if it never comes — ` +
 			`not started, stuck, or held back after its check; this receipt cannot tell which — the window is visible ` +
-			`and can be read directly.`,
+			`and can be read directly.` +
+			// The setup note (docs/mux-launch-rail.md): pi and Claude Code only, from this receipt's own seat and cwd.
+			(r.backend === "pi" || r.backend === "claude-code"
+				? setupNote({ seat: `window ${r.windowId} pane ${r.paneId}`, cwd: r.cwd })
+				: ""),
 		isError: false,
 	};
 }

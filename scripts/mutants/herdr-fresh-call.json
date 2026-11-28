@@ -727,6 +727,19 @@
 			"timeoutSeconds": 120,
 			"signature": "[QK:HLFC-READ-DIAGNOSTICS]",
 			"signatureSource": "pi-extensions/lib/herdr-layout-fresh-call.test.ts"
+		},
+		{
+			"claim": "SETUP-NOTE-FRESH-HERDR",
+			"title": "the herdr agent-start launch receipt drops the setup note, so a caller whose sibling never calls back is told nothing about a question waiting in that tab",
+			"subject": "pi-extensions/lib/herdr-fresh-call.ts",
+			"find": [
+				"\t\t\t`pane is visible and can be read directly.` +\n\t\t\t// The setup note (docs/mux-launch-rail.md). This arm is the agent-start domain: pi and Claude Code.\n\t\t\tsetupNote({ seat: `tab ${r.herdrTabId} pane ${r.herdrPaneId}`, cwd: r.cwd }),\n"
+			],
+			"replace": ["\t\t\t`pane is visible and can be read directly.`,\n"],
+			"gate": ["bash", "run.sh", "check-herdr-fresh-call"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:SETUP-NOTE-FRESH-HERDR]",
+			"signatureSource": "pi-extensions/lib/herdr-layout-fresh-call.test.ts"
 		}
 	]
 }

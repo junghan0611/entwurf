@@ -134,6 +134,7 @@ import {
 	resolveResumeLaunchIdentity,
 } from "./resume-launch-identity.ts";
 import { isValidSessionId } from "./session-id.js";
+import { setupNote } from "./setup-note.ts";
 import {
 	CONTROL_SOCKET_DIR,
 	inspectTargetControlSocket,
@@ -1222,6 +1223,8 @@ export function renderVisibleResume(
 		`  runtime:  ${h.runtimePath} (requested start cwd ${h.cwd})\n` +
 		`  window:   ${h.windowId} (index ${h.windowIndex}) in session ${h.sessionId}\n` +
 		`  pane:     ${h.paneId} pid ${h.panePid}\n`;
+	// The setup note (docs/mux-launch-rail.md): on the unobserved arms only, from this receipt's own seat and cwd.
+	const setup = setupNote({ seat: `window ${h.windowId} pane ${h.paneId}`, cwd: h.cwd });
 	if (result.launch.backend === "claude-code") {
 		const observation = result.observation as ReceiverObservationReceipt;
 		return {
@@ -1246,7 +1249,8 @@ export function renderVisibleResume(
 							`lock was released, nothing was retried, and nothing was killed.`
 						: `OBSERVATION receipt: resume-unobserved — no new live receiver marker from the window this call ` +
 							`opened, bound to the record, appeared within ${observation.waitedMs}ms. The window is open and ` +
-							`visible; read it directly. The lock was released, nothing was retried, and nothing was killed.`),
+							`visible; read it directly. The lock was released, nothing was retried, and nothing was killed.` +
+							setup),
 			isError: false,
 		};
 	}
@@ -1267,7 +1271,8 @@ export function renderVisibleResume(
 					`now reaches it. No turn was run by this call.`
 				: `OBSERVATION receipt: resume-unobserved — the control socket did not answer within ` +
 					`${observation.waitedMs}ms. The window is open and visible; read it directly. The lock was ` +
-					`released, nothing was retried, and nothing was killed.`),
+					`released, nothing was retried, and nothing was killed.` +
+					setup),
 		isError: false,
 	};
 }
@@ -1370,7 +1375,8 @@ function renderHerdrPiResume(
 					`now reaches it. No turn was run by this call. herdr's own agent status was not consulted.`
 				: `OBSERVATION receipt: resume-unobserved — the control socket did not answer within ` +
 					`${observation.waitedMs}ms. The tab is open and visible; read it directly. The lock was ` +
-					`released, nothing was retried, and nothing was closed.`),
+					`released, nothing was retried, and nothing was closed.` +
+					setupNote({ seat: `tab ${h.herdrTabId} pane ${h.herdrPaneId}`, cwd: h.cwd })),
 		isError: false,
 	};
 }
@@ -1397,6 +1403,8 @@ function renderHcResume(
 	const target = result.launch.targetGardenId;
 	const left =
 		"The terminal exists on that core; read it directly. The lock was released, nothing was retried, and nothing was closed.";
+	// The setup note (docs/mux-launch-rail.md): on the unobserved arms only.
+	const setup = setupNote({ seat: `terminal ${h.terminal}`, cwd: h.cwd });
 	if (result.launch.backend === "claude-code") {
 		const observation = result.observation as ReceiverObservationReceipt;
 		return {
@@ -1423,7 +1431,7 @@ function renderHcResume(
 							? `OBSERVATION receipt: record-unreadable — the record of ${target} could not be read after ` +
 								`${observation.waitedMs}ms: ${observation.cause}. ${left}`
 							: `OBSERVATION receipt: resume-unobserved — no new live receiver marker from the terminal's own ` +
-								`process, bound to the record, appeared within ${observation.waitedMs}ms. ${left}`),
+								`process, bound to the record, appeared within ${observation.waitedMs}ms. ${left}${setup}`),
 			isError: false,
 		};
 	}
@@ -1446,7 +1454,7 @@ function renderHcResume(
 					`citizen is addressable again, and entwurf_v2 fire-and-forget now reaches it. No turn was run by this ` +
 					`call. The core's own status for the terminal was not consulted.`
 				: `OBSERVATION receipt: resume-unobserved — the control socket did not answer within ` +
-					`${observation.waitedMs}ms. ${left}`),
+					`${observation.waitedMs}ms. ${left}${setup}`),
 		isError: false,
 	};
 }
@@ -1498,7 +1506,8 @@ function renderHerdrClaudeResume(
 						? `OBSERVATION receipt: record-unreadable — the record of ${target} could not be read after ` +
 							`${observation.waitedMs}ms: ${observation.cause}. ${left}`
 						: `OBSERVATION receipt: resume-unobserved — no new live receiver marker from the direct child of the pane ` +
-							`this call opened, bound to the record, appeared within ${observation.waitedMs}ms. ${left}`),
+							`this call opened, bound to the record, appeared within ${observation.waitedMs}ms. ${left}` +
+							setupNote({ seat: `tab ${h.herdrTabId} pane ${h.herdrPaneId}`, cwd: h.cwd })),
 		isError: false,
 	};
 }

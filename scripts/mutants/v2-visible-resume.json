@@ -812,6 +812,131 @@
 			"timeoutSeconds": 60,
 			"signature": "[QK:V2RESUME-PI-HC-RENDER]",
 			"signatureSource": "pi-extensions/lib/entwurf-v2-visible-resume.test.ts"
+		},
+		{
+			"claim": "SETUP-NOTE-RESUME-UNOBSERVED",
+			"title": "the Claude Code hc receipt drops the setup note from its resume-unobserved arm, so a caller waiting on silence is no longer told which terminal to read",
+			"subject": "pi-extensions/lib/entwurf-v2-visible-resume.ts",
+			"find": ["`process, bound to the record, appeared within ${observation.waitedMs}ms. ${left}${setup}`),"],
+			"replace": ["`process, bound to the record, appeared within ${observation.waitedMs}ms. ${left}`),"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:SETUP-NOTE-RESUME-UNOBSERVED]",
+			"signatureSource": "pi-extensions/lib/setup-note.test.ts"
+		},
+		{
+			"claim": "SETUP-NOTE-RESUME-OBSERVED-CLEAN",
+			"title": "the tmux pi receipt prints the setup note after a socket that answered, adding a setup state to an observation that infers none",
+			"subject": "pi-extensions/lib/entwurf-v2-visible-resume.ts",
+			"find": ["\t\t\t\t\t`now reaches it. No turn was run by this call.`\n"],
+			"replace": ["\t\t\t\t\t`now reaches it. No turn was run by this call.` +\n\t\t\t\t\tsetup\n"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:SETUP-NOTE-RESUME-OBSERVED-CLEAN]",
+			"signatureSource": "pi-extensions/lib/setup-note.test.ts"
+		},
+		{
+			"claim": "SETUP-NOTE-NOT-PI-DURABLE",
+			"title": "the pi-durable resume receipt gains the setup note, which is outside the note's scope",
+			"subject": "pi-extensions/lib/entwurf-v2-visible-resume.ts",
+			"find": ["\t\t\t`in the record's cwd.\\n` +\n\t\t\tobserved,\n"],
+			"replace": [
+				"\t\t\t`in the record's cwd.\\n` +\n\t\t\tobserved +\n\t\t\tsetupNote({ seat: place, cwd: h.cwd }),\n"
+			],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:SETUP-NOTE-NOT-PI-DURABLE]",
+			"signatureSource": "pi-extensions/lib/setup-note.test.ts"
+		},
+		{
+			"claim": "SETUP-NOTE-REFUSALS-UNCHANGED",
+			"title": "a resume refusal that opened nothing gains the setup note, pointing the caller at a seat that does not exist",
+			"subject": "pi-extensions/lib/entwurf-v2-visible-resume.ts",
+			"find": ["\t\t\t\t`${result.detail}. No window was opened.`,\n"],
+			"replace": [
+				"\t\t\t\t`${result.detail}. No window was opened.` +\n\t\t\t\tsetupNote({ seat: \"the window\" }),\n"
+			],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:SETUP-NOTE-REFUSALS-UNCHANGED]",
+			"signatureSource": "pi-extensions/lib/setup-note.test.ts"
+		},
+		{
+			"claim": "SETUP-NOTE-INERT",
+			"title": "the note is computed before the launch and threaded into the pi resume argv, so the text a receipt prints becomes something the runtime is started with",
+			"subject": "pi-extensions/lib/entwurf-v2-visible-resume.ts",
+			"find": ["\t\tconst launched = await deps.launch({ backend: \"pi\", cwd: identity.cwd, runtimeArgs });\n"],
+			"replace": [
+				"\t\tconst launched = await deps.launch({\n\t\t\tbackend: \"pi\",\n\t\t\tcwd: identity.cwd,\n\t\t\truntimeArgs: [...runtimeArgs, setupNote({ seat: \"the window\", cwd: identity.cwd })],\n\t\t});\n"
+			],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:SETUP-NOTE-INERT]",
+			"signatureSource": "pi-extensions/lib/entwurf-v2-visible-resume.test.ts"
+		},
+		{
+			"claim": "SETUP-NOTE-SAYS-MAY",
+			"title": "the note asserts a kind and a fact Entwurf never observed: it says a trust prompt is waiting",
+			"subject": "pi-extensions/lib/setup-note.ts",
+			"find": ["a first-run or setup question may be waiting in ${where}"],
+			"replace": ["a trust prompt is waiting in ${where}"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:SETUP-NOTE-SAYS-MAY]",
+			"signatureSource": "pi-extensions/lib/setup-note.test.ts"
+		},
+		{
+			"claim": "SETUP-NOTE-NO-ANSWER-SHAPE",
+			"title": "the note regains the withdrawn hint: it tells the caller to open the runtime there once or pass --approve, an answer and a second process over a live resume",
+			"subject": "pi-extensions/lib/setup-note.ts",
+			"find": ["Entwurf read no vendor settings and answered nothing.`"],
+			"replace": ["Entwurf read no vendor settings and answered nothing. Open pi there once, or pass --approve.`"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:SETUP-NOTE-NO-ANSWER-SHAPE]",
+			"signatureSource": "pi-extensions/lib/setup-note.test.ts"
+		},
+		{
+			"claim": "SETUP-NOTE-NO-CWD",
+			"title": "a receipt with no start directory renders a cwd clause anyway, printing a directory nobody named",
+			"subject": "pi-extensions/lib/setup-note.ts",
+			"find": ["\tconst where = at.cwd === undefined ? shown(at.seat) : `${shown(at.seat)} (cwd ${shown(at.cwd)})`;"],
+			"replace": ["\tconst where = `${shown(at.seat)} (cwd ${shown(at.cwd)})`;"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:SETUP-NOTE-NO-CWD]",
+			"signatureSource": "pi-extensions/lib/setup-note.test.ts"
+		},
+		{
+			"claim": "SETUP-NOTE-NO-IO",
+			"title": "the leaf gains a file read of Pi's trust store while it renders, the lookup that takes a lock and can create the agent directory",
+			"subject": "pi-extensions/lib/setup-note.ts",
+			"find": ["export function setupNote(at: SetupNoteAt): string {"],
+			"replace": [
+				"import * as fs from \"node:fs\";",
+				"",
+				"export function setupNote(at: SetupNoteAt): string {",
+				"\ttry {",
+				"\t\tfs.readFileSync(`${at.cwd}/.pi/agent/trust.json`, \"utf8\");",
+				"\t} catch {",
+				"\t\t// absent",
+				"\t}"
+			],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:SETUP-NOTE-NO-IO]",
+			"signatureSource": "pi-extensions/lib/setup-note.test.ts"
+		},
+		{
+			"claim": "SETUP-NOTE-TWO-LINES",
+			"title": "the note prints the seat and cwd raw, so a directory name holding a line break splits the two-line note and a carriage return can hide its instruction",
+			"subject": "pi-extensions/lib/setup-note.ts",
+			"find": ["function shown(value: string): string {"],
+			"replace": ["function shown(value: string): string {", "\tif (value !== \"\") return value;"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:SETUP-NOTE-TWO-LINES]",
+			"signatureSource": "pi-extensions/lib/setup-note.test.ts"
 		}
 	]
 }

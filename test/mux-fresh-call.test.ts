@@ -14,6 +14,7 @@
  * the schema/host/provider axes live in the two contract test files beside this one.
  */
 
+import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -48,6 +49,7 @@ import {
 	classifyTmuxSessionName,
 	resolveTmuxSessionId,
 } from "../pi-extensions/lib/resolve-tmux-session.ts";
+import { setupNote } from "../pi-extensions/lib/setup-note.ts";
 
 const REPO_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -884,6 +886,79 @@ describe("optional cwd — cross-repo fresh placement (#73)", () => {
 		// ...and the inherited case stays absent rather than being invented into a field: no
 		// directory was named, so the receipt reports none even though codex's argv carries one.
 		expect(renderFreshCall({ ok: true, receipt }).text).not.toMatch(/cwd:/);
+	});
+
+	const SETUP_RECEIPT: FreshCallReceipt = {
+		serverPid: "1",
+		sessionId: "$1",
+		windowId: "@4",
+		windowIndex: "2",
+		paneId: "%9",
+		panePid: "3",
+		backend: "pi",
+		model: PI_MODEL,
+		runtimePath: "/usr/bin/pi",
+		nonce: NONCE,
+	};
+
+	it("[QK:SETUP-NOTE-FRESH] a pi or Claude Code launch receipt ends with the setup note, naming the window and pane this receipt names and the start directory it prints — and the seat alone when it prints none", () => {
+		for (const [backend, model] of [
+			["pi", PI_MODEL],
+			["claude-code", CLAUDE_MODEL],
+		] as const) {
+			const withCwd = renderFreshCall({
+				ok: true,
+				receipt: { ...SETUP_RECEIPT, backend, model, cwd: "/repos/other-project", cwdSource: "requested" },
+			}).text;
+			expect(
+				withCwd.endsWith(
+					"and can be read directly.\n" +
+						"  setup:    unknown — if nothing arrives, a first-run or setup question may be waiting in window @4 pane %9 (cwd /repos/other-project).\n" +
+						"            Read its actual text there before choosing; Entwurf read no vendor settings and answered nothing.",
+				),
+				backend,
+			).toBe(true);
+			expect(withCwd.endsWith(setupNote({ seat: "window @4 pane %9", cwd: "/repos/other-project" })), backend).toBe(
+				true,
+			);
+			const without = renderFreshCall({ ok: true, receipt: { ...SETUP_RECEIPT, backend, model } }).text;
+			expect(without.endsWith(setupNote({ seat: "window @4 pane %9" })), backend).toBe(true);
+			expect(without, backend).not.toMatch(/cwd/);
+			expect(without.split("setup:").length, backend).toBe(2);
+		}
+		// A refusal opened nothing, so it has no seat to point at.
+		for (const reason of Object.keys(
+			ENTWURF_FRESH_LAUNCH_REJECT_HINTS,
+		) as (keyof typeof ENTWURF_FRESH_LAUNCH_REJECT_HINTS)[]) {
+			expect(renderFreshCall({ ok: false, reason }).text, reason).not.toContain("setup:");
+		}
+	});
+
+	it("[QK:SETUP-NOTE-FRESH-BACKENDS] only pi and Claude Code receipts carry the note: a Codex, Copilot, OMP or pi-durable receipt is the bytes it was before the note existed", () => {
+		const others = (
+			[
+				["codex", CODEX_MODEL, "/usr/bin/codex"],
+				["copilot", COPILOT_MODEL, "/usr/bin/entwurf"],
+				["omp", OMP_MODEL, "/usr/bin/omp"],
+				["pi-durable", PI_DURABLE_MODEL, "/usr/bin/entwurf"],
+			] as const
+		).flatMap(([backend, model, runtimePath]) => {
+			const receipt: FreshCallReceipt = { ...SETUP_RECEIPT, backend, model, runtimePath };
+			return [
+				renderFreshCall({ ok: true, receipt }).text,
+				renderFreshCall({ ok: true, receipt: { ...receipt, cwd: "/repos/other-project", cwdSource: "requested" } })
+					.text,
+			];
+		});
+		expect(others.length).toBe(8);
+		for (const text of others) {
+			expect(text).not.toContain("setup:");
+			expect(text.endsWith("the window is visible and can be read directly.")).toBe(true);
+		}
+		// sha256 of those eight texts, joined, as renderFreshCall wrote them at bc772e22.
+		expect(createHash("sha256").update(others.join("\n\u0000\n")).digest("hex")).toBe(
+			"b5a81012e4da1036ca5e2a27016d3e04160b6bfa6d2e472616dc6369024ec21e",
+		);
 	});
 
 	it("[QK:FRESHCALL-CALLER-CWD-CODEX] a codex caller's record directory is consulted ONLY when the call requested none, and an explicit request always wins — the record cwd is a more precise name for the SAME caller, never a second authority", () => {

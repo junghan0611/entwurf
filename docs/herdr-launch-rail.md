@@ -198,6 +198,8 @@ tab 좌표는 **그것을 만든 응답**에서 온다(`agent start`의 echo가 
 | `agent_session` | 조인 키다. receipt에 넣는 순간 pane이 주소로 승격되기 시작한다 |
 | 화면 텍스트 · `agent_status` · `interactive_ready` | herdr의 화면 판정이다. 배달 증거가 아니다 |
 
+A pi or Claude Code agent-start launch receipt, and a `resume-unobserved` observation on this rail, close with the setup note naming `tab T pane P`: [mux-launch-rail.md §12-a](./mux-launch-rail.md#12-a-the-setup-note-178-2026-11-29) owns it.
+
 ## 10. 거절 어휘
 
 **공유 입력 계약**(tmux 레일과 **같은 낱말**, 같은 순서, 같은 trim): `caller-identity-unavailable` · `model-empty` · `model-invalid` · `task-empty` · `task-too-long`. 이 다섯은 공개 verb의 caller-facing 계약이라 herdr 안이라고 다른 단어를 배우면 안 된다. `cwd`의 생략 규칙도 같이 온다 — **`undefined`와 정확히 빈 문자열만** "cwd 없음"이고, 나머지는 리터럴 경로다(untrimmed). "cwd 없음"은 caller의 디렉터리를 뜻하고 `--cwd`로 명시해 보낸다(#157 A-L1x, §16과 같은 선택): 일반 caller는 이 프로세스 cwd, 알려진 Codex caller는 record cwd이며, 그 record에 cwd가 없으면 아무것도 만들기 전에 `codex-caller-cwd-unavailable`로 거절한다.
