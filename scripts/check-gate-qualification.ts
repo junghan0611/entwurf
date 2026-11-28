@@ -3358,18 +3358,29 @@ const refuseArgs = (argv: string[], naming: string): void =>
 		);
 		const tamper = commitAll(synth, "stub that writes the origin (test data)");
 		fs.writeFileSync(path.join(synth, "dirty-untracked.txt"), "operator's uncommitted work\n");
-		const cloneDirs = () => fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith("entwurf-oracle-clone-")).length;
+		// The launcher makes its clone under os.tmpdir(), which another run of this self-test shares. Each launch here gets
+		// a temp root of its own, so the count below sees this run's clones and no other's.
+		const cloneRoot = path.join(tmpRoot, "clone-root");
+		fs.mkdirSync(cloneRoot);
+		const cloneDirs = () => fs.readdirSync(cloneRoot).filter((f) => f.startsWith("entwurf-oracle-clone-")).length;
 		const run = (sha: string, extra: string[] = []) => {
 			const out: string[] = [];
 			const err: string[] = [];
-			const code = launch(
-				["--sha", sha, "--repo", "o/r", "--final-run", "1", "--origin", synth, ...extra],
-				(l) => out.push(l),
-				(l) => err.push(l),
-			);
+			const ambientTmp = process.env.TMPDIR;
+			process.env.TMPDIR = cloneRoot;
+			let code: number;
+			try {
+				code = launch(
+					["--sha", sha, "--repo", "o/r", "--final-run", "1", "--origin", synth, ...extra],
+					(l) => out.push(l),
+					(l) => err.push(l),
+				);
+			} finally {
+				if (ambientTmp === undefined) delete process.env.TMPDIR;
+				else process.env.TMPDIR = ambientTmp;
+			}
 			return { code, out: out.join("\n"), err: err.join("\n") };
 		};
-		const clonesBefore = cloneDirs();
 		const missing = run(noCore);
 		ok(
 			"[QK:ORACLE-SOURCE-MISSING] launcher: a SHA that does not carry the oracle core → ABORT oracle-source-missing (the 8d508d3 shape), exit 2",
@@ -3386,7 +3397,8 @@ const refuseArgs = (argv: string[], naming: string): void =>
 				path.resolve(marker[1]) !== path.resolve(synth) &&
 				!fs.existsSync(marker[1]) &&
 				gitAt(synth, "status", "--porcelain") === porcelainBefore &&
-				cloneDirs() === clonesBefore,
+				path.dirname(path.dirname(path.resolve(marker[1]))) === fs.realpathSync(cloneRoot) &&
+				cloneDirs() === 0,
 		);
 		const moved = run(tamper);
 		ok(
