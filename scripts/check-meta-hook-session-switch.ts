@@ -148,7 +148,14 @@ process.env.ENTWURF_META_RECEIVERS_DIR = ROOTS.receiversDir;
 process.env.ENTWURF_META_MAILBOX_DIR = ROOTS.mailboxDir;
 
 /** Drive the shipped hook once, through the shipped launcher, as Claude would. */
-function driveHook(opts: { event: string; nativeSessionId: string; source: string; transcriptPath: string }): void {
+function driveHook(opts: {
+	event: string;
+	nativeSessionId: string;
+	source: string;
+	transcriptPath: string;
+	/** Further envelope fields, e.g. the `model` a SessionStart may carry (#178 checkpoint 26a). */
+	extra?: Record<string, unknown>;
+}): void {
 	const exe = resolveEl(sessionStartLeaf.command ?? "", PLUGIN_ROOT);
 	const argv = (sessionStartLeaf.args ?? []).map((a) => resolveEl(a, PLUGIN_ROOT));
 	const result = spawnSync(exe, argv, {
@@ -159,6 +166,7 @@ function driveHook(opts: { event: string; nativeSessionId: string; source: strin
 			transcript_path: opts.transcriptPath,
 			cwd: CWD,
 			source: opts.source,
+			...opts.extra,
 		}),
 		env: hookEnv(),
 	});
@@ -748,6 +756,60 @@ ok(
 		armLocks === path.join(AGENT_ROOT, "meta-record-arm-locks") &&
 			armLocks !== ROOTS.locksDir &&
 			!/ENTWURF_V2_LOCK_DIR/.test(readFileSync(path.join(REPO_DIR, "pi-extensions", "meta-bridge-hook.ts"), "utf8")),
+	);
+}
+
+// ── M. the model a SessionStart envelope names reaches the record (#178 checkpoint 26a) ─────
+// The envelope shapes are the measured ones (Claude Code 2.1.332, n=1 per case): a `startup` and a
+// `compact` SessionStart carried `model` as a string; a process-start `resume` carried none. Driven
+// through the SHIPPED hook, so this is the hook → record half the table's unit test cannot reach.
+// Placed after every switch cell: each new native id here is one more switch under this pid.
+{
+	const MODEL = "claude-sonnet-5-5";
+	const BORN_NATIVE = "5d1c0a2e-born-with-a-model";
+	const before = listAllMetaIdentitiesDir(ROOTS.sessionsDir).identities.some((i) => i.nativeSessionId === BORN_NATIVE);
+	driveHook({
+		event: "SessionStart",
+		nativeSessionId: BORN_NATIVE,
+		source: "startup",
+		transcriptPath: path.join(CWD, `${BORN_NATIVE}.jsonl`),
+		extra: { model: MODEL },
+	});
+	ok(
+		"a startup SessionStart whose envelope names a model CREATES the record with that model, verbatim [QK:CCMODEL-HOOK-STARTUP-CREATE]",
+		!before && identityFor(gardenIdFor(BORN_NATIVE)).model === MODEL,
+	);
+
+	// A session born with no model in its envelope, then compacted, then reopened.
+	const KEPT_NATIVE = "8a44e7b1-compacted-then-resumed";
+	const KEPT_TRANSCRIPT = path.join(CWD, `${KEPT_NATIVE}.jsonl`);
+	driveHook({
+		event: "SessionStart",
+		nativeSessionId: KEPT_NATIVE,
+		source: "startup",
+		transcriptPath: KEPT_TRANSCRIPT,
+	});
+	const KEPT_GID = gardenIdFor(KEPT_NATIVE);
+	const born = identityFor(KEPT_GID);
+	driveHook({
+		event: "SessionStart",
+		nativeSessionId: KEPT_NATIVE,
+		source: "compact",
+		transcriptPath: KEPT_TRANSCRIPT,
+		extra: { model: MODEL },
+	});
+	const compacted = identityFor(KEPT_GID);
+	driveHook({ event: "SessionStart", nativeSessionId: KEPT_NATIVE, source: "resume", transcriptPath: KEPT_TRANSCRIPT });
+	const resumed = identityFor(KEPT_GID);
+	ok(
+		"a compact SessionStart attaches its model to the existing record, and a resume envelope that names none re-arms the record and KEEPS that model [QK:CCMODEL-HOOK-COMPACT-THEN-RESUME-KEEPS]",
+		born.model === null &&
+			compacted.model === MODEL &&
+			compacted.gardenId === born.gardenId &&
+			resumed.model === MODEL &&
+			typeof resumed.attachIncarnation === "string" &&
+			resumed.attachIncarnation !== compacted.attachIncarnation &&
+			gardenIdFor(KEPT_NATIVE) === KEPT_GID,
 	);
 }
 

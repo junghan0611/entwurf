@@ -82,6 +82,7 @@ import {
 	type MetaIdentityMintInput,
 	type MetaReceiverArmProvenance,
 	mintAttachIncarnation,
+	modelFromHookEnvelope,
 	readMetaSenderMarker,
 	removeMetaReceiverMarker,
 	UpsertActionMismatchError,
@@ -322,15 +323,8 @@ function main(): void {
 	const transcriptPath = typeof env.transcript_path === "string" ? env.transcript_path : "";
 	// cwd: prefer the envelope's, fall back to the process cwd (the hook runs in the session's cwd).
 	const cwd = typeof env.cwd === "string" && env.cwd.length > 0 ? env.cwd : process.cwd();
-	const modelEnvelope = env.model;
-	const model =
-		typeof modelEnvelope === "object" &&
-		modelEnvelope !== null &&
-		typeof (modelEnvelope as { id?: unknown }).id === "string"
-			? (modelEnvelope as { id: string }).id
-			: typeof env.model_id === "string"
-				? env.model_id
-				: undefined;
+	// Which model the envelope names, if any (lib/meta-session.ts owns the table). Undefined keeps the record's.
+	const model = modelFromHookEnvelope(env);
 	const eventName = typeof env.hook_event_name === "string" ? env.hook_event_name : "SessionStart";
 	// `source` (startup | resume | clear | compact) is Claude's own word for WHY this
 	// SessionStart fired. It is logged on every line below and decides nothing: a session

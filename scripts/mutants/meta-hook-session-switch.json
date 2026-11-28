@@ -308,6 +308,28 @@
 			"timeoutSeconds": 300,
 			"signature": "[QK:MHSS-BUNDLE-CLOSURE-INSTALLED]",
 			"signatureSource": "scripts/check-meta-hook-session-switch.ts"
+		},
+		{
+			"claim": "CCMODEL-HOOK-STARTUP-CREATE",
+			"title": "the hook stops asking which model the envelope names, so a session born from a startup envelope that names one gets a record with no model",
+			"subject": "pi-extensions/meta-bridge-hook.ts",
+			"find": ["\tconst model = modelFromHookEnvelope(env);"],
+			"replace": ["\tconst model = undefined as string | undefined;"],
+			"gate": ["bash", "run.sh", "check-meta-hook-session-switch"],
+			"timeoutSeconds": 300,
+			"signature": "[QK:CCMODEL-HOOK-STARTUP-CREATE]",
+			"signatureSource": "scripts/check-meta-hook-session-switch.ts"
+		},
+		{
+			"claim": "CCMODEL-HOOK-COMPACT-THEN-RESUME-KEEPS",
+			"title": "an envelope that names no model writes null, so a later SessionStart envelope with no model erases the model an earlier one recorded",
+			"subject": "pi-extensions/meta-bridge-hook.ts",
+			"find": ["\tconst model = modelFromHookEnvelope(env);"],
+			"replace": ["\tconst model = modelFromHookEnvelope(env) ?? null;"],
+			"gate": ["bash", "run.sh", "check-meta-hook-session-switch"],
+			"timeoutSeconds": 300,
+			"signature": "[QK:CCMODEL-HOOK-COMPACT-THEN-RESUME-KEEPS]",
+			"signatureSource": "scripts/check-meta-hook-session-switch.ts"
 		}
 	]
 }

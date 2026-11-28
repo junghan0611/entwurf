@@ -46,6 +46,24 @@ eats the digit, so its delivery verb is `mcp__entwurf_bridge_entwurf_v` — `ent
 digit to lose. The Copilot (2026-08-25) and omp (2026-08-30) worked examples below predate
 `entwurf_callback` (0.24.0) and keep the `entwurf_v2` spellings their sessions actually called.
 
+### What the record's `model` means, per backend
+
+A record's `model` is a display and search hint for a person choosing a citizen: the resume list draws it when it fits and narrows by it when typed. It is not an identity, a dispatch selector, a permission to resume, or a promise about what a reopened process will use. This section covers the three backends of #178; it says nothing about the others.
+
+| backend | where the value comes from | what the record's `model` means |
+|---|---|---|
+| `pi` | the session's own model at birth and at each turn end (`pi-extensions/entwurf-control.ts`, `residentBirthInput`) | the model at the most recent birth or turn end, as `provider/id` |
+| `claude-code` | the hook envelope, by the table in `modelFromHookEnvelope` (`pi-extensions/lib/meta-session.ts`) | the model id named by the most recent envelope that named one, verbatim (a bare id such as `claude-sonnet-5-5`) |
+| `pi-durable` | nothing: its birth writes `null` (`pi-extensions/lib/pi-durable-location.ts`) | not recorded |
+
+Claude Code, in detail:
+
+- A `SessionStart` envelope whose `model` is a non-empty string names that string. The string shape is read only on an event that literally says `SessionStart`. The two earlier shapes (`model.id`, `model_id`) are still read on any event.
+- An envelope that names no model keeps the record's model. It never clears it. An empty value is no model.
+- Measured, Claude Code 2.1.332, n=1 per case (lab receipt `live20/`, L20 and L20b): a `startup` and a `compact` SessionStart carried the string; a process-start `claude --resume <id> --model …` carried none. That resume launch included `--model`; the envelope of a real `entwurf resume`, whose argv passes no model flag, is not measured. The startup case measured the envelope only, with no citizen minted. No run has measured the hook writing a model after this change: that half is gate level (`CCMODEL-*`).
+- So a citizen born after this change should carry its startup model. A later envelope that names no valid model keeps the recorded one, and one that names a model replaces it. A record that has none stays blank until that session's next envelope that names one; measured, that is a compact. A model switched with `/model` is not seen until such an envelope. Not measured: `/clear`, an in-session `/resume`, and other versions.
+- Transcript content is not read for it, and no existing record is backfilled.
+
 Two facts this table exists to make obvious:
 
 - **Lineage does not choose the rail.** omp is pi underneath and rides Claude's mailbox shape,

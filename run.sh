@@ -1342,6 +1342,18 @@ check_entwurf_resume_args() {
   run_vitest pi-extensions/lib/entwurf-resume-args.test.ts
 }
 
+check_hook_model() {
+  # NOT a discovery path — check-tests-beside-behavior finds the test by glob. This case is the
+  # MUTANT EXECUTION COORDINATE for scripts/mutants/hook-model.json (same reasoning as
+  # check_entwurf_resume_args above), with a file filter narrow on purpose: the four mutants sit
+  # in pi-extensions/lib/meta-session.ts, and the glob shim would re-run every beside-behaviour
+  # test once per mutant. It is its own case, not a line in check-meta-hook-session-switch: that
+  # arm runs a script first, and a leaf mutant that also breaks the script would be attributed to
+  # the script's failure line instead of this file's test titles.
+  section "hook envelope model table (mutant execution coordinate)"
+  run_vitest pi-extensions/lib/hook-model.test.ts
+}
+
 check_acp_foreground_only() {
   # NOT a discovery path — check-tests-beside-behavior finds the test by glob. This case is the
   # MUTANT EXECUTION COORDINATE for scripts/mutants/acp-foreground-only.json (same reasoning as

@@ -1,0 +1,52 @@
+{
+	"schemaVersion": 1,
+	"lane": "hook-model",
+	"mutants": [
+		{
+			"claim": "CCMODEL-TABLE",
+			"title": "the string shape is believed on any event and on none: a keystroke envelope or one with no event name can now set the record's model",
+			"subject": "pi-extensions/lib/meta-session.ts",
+			"find": ["\tif (env.hook_event_name === \"SessionStart\" && nonEmpty(model)) return model;"],
+			"replace": ["\tif (nonEmpty(model)) return model;"],
+			"gate": ["bash", "run.sh", "check-hook-model"],
+			"timeoutSeconds": 60,
+			"signature": "[QK:CCMODEL-TABLE]",
+			"signatureSource": "pi-extensions/lib/hook-model.test.ts"
+		},
+		{
+			"claim": "CCMODEL-STRING",
+			"title": "the string shape is dropped again, so the model a startup or compact SessionStart names never reaches the record",
+			"subject": "pi-extensions/lib/meta-session.ts",
+			"find": ["\tif (env.hook_event_name === \"SessionStart\" && nonEmpty(model)) return model;"],
+			"replace": ["\t// the string shape is not read"],
+			"gate": ["bash", "run.sh", "check-hook-model"],
+			"timeoutSeconds": 60,
+			"signature": "[QK:CCMODEL-STRING]",
+			"signatureSource": "pi-extensions/lib/hook-model.test.ts"
+		},
+		{
+			"claim": "CCMODEL-LEGACY-KEPT",
+			"title": "the flat `model_id` shape is dropped, retiring an input form no measurement retired",
+			"subject": "pi-extensions/lib/meta-session.ts",
+			"find": ["\tif (nonEmpty(env.model_id)) return env.model_id;"],
+			"replace": ["\t// the flat shape is not read"],
+			"gate": ["bash", "run.sh", "check-hook-model"],
+			"timeoutSeconds": 60,
+			"signature": "[QK:CCMODEL-LEGACY-KEPT]",
+			"signatureSource": "pi-extensions/lib/hook-model.test.ts"
+		},
+		{
+			"claim": "CCMODEL-EMPTY-KEEPS",
+			"title": "an empty string counts as a model again, so an envelope that names none writes an empty model instead of keeping the record's",
+			"subject": "pi-extensions/lib/meta-session.ts",
+			"find": [
+				"\tconst nonEmpty = (value: unknown): value is string => typeof value === \"string\" && value !== \"\";"
+			],
+			"replace": ["\tconst nonEmpty = (value: unknown): value is string => typeof value === \"string\";"],
+			"gate": ["bash", "run.sh", "check-hook-model"],
+			"timeoutSeconds": 60,
+			"signature": "[QK:CCMODEL-EMPTY-KEEPS]",
+			"signatureSource": "pi-extensions/lib/hook-model.test.ts"
+		}
+	]
+}

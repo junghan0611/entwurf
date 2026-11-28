@@ -1007,6 +1007,60 @@ describe("the entwurf resume picker", () => {
 		);
 	});
 
+	it("[QK:PICK-MODEL-DRAW-AND-SEARCH] two Claude Code rows that differ only in their model: where the row has room each model is drawn whole in its own row, typing one model leaves only its row, and where a model does not fit it is not drawn and typing it still finds the row", () => {
+		const SONNET = "claude-sonnet-5-5";
+		const OPUS = "claude-opus-5-5";
+		const twins = buildResumeListing(
+			[
+				fact(1, { backend: "claude-code", model: SONNET, receiver: "none", liveness: "unsupported" }),
+				fact(2, { backend: "claude-code", model: OPUS, receiver: "none", liveness: "unsupported" }),
+			],
+			HERE,
+			[],
+		);
+		const [opusRow, sonnetRow] = visibleResumeRows(twins, INITIAL_PICKER_STATE);
+		ok("the fixture is two rows, newest first", opusRow?.model === OPUS && sonnetRow?.model === SONNET);
+		/** The model pieces drawn at this width, by garden id — read from the frame's spans, not its text. */
+		const drawn = (columns: number, query = ""): Map<string, string[]> => {
+			const frame = renderPickerFrame(twins, { ...INITIAL_PICKER_STATE, query }, { columns, rows: 20 }, "tmux");
+			const byRow = new Map<string, string[]>();
+			for (const spans of frame.spans) {
+				// A body row starts with its cursor cell; the selected line below the list repeats an id and is not one.
+				if (spans[0]?.role !== "cursor") continue;
+				const id = spans.find((s) => s.role === "id")?.text.trim();
+				if (id !== undefined)
+					byRow.set(
+						id,
+						spans.filter((s) => s.role === "model").map((s) => s.text),
+					);
+			}
+			return byRow;
+		};
+		const wide = drawn(140);
+		ok(
+			"at 140 columns each row draws its own model, whole and once",
+			JSON.stringify(wide.get(opusRow?.gardenId ?? "")) === JSON.stringify([OPUS]) &&
+				JSON.stringify(wide.get(sonnetRow?.gardenId ?? "")) === JSON.stringify([SONNET]),
+		);
+		const narrowed = drawn(140, "sonnet");
+		ok(
+			"typing part of one model leaves only its row, with its model still drawn",
+			narrowed.size === 1 && JSON.stringify(narrowed.get(sonnetRow?.gardenId ?? "")) === JSON.stringify([SONNET]),
+		);
+		// A width where both rows are drawn and neither model is: found by looking, so the test does not
+		// restate the column arithmetic it is checking.
+		const tight = WIDTHS.find((columns) => {
+			const at = drawn(columns);
+			return at.size === 2 && [...at.values()].every((models) => models.length === 0);
+		});
+		ok(`some width draws both rows without a model (found: ${tight})`, tight !== undefined);
+		const found = drawn(tight ?? 0, "opus");
+		ok(
+			"at that width typing a model still finds its row, and the model is still not drawn",
+			found.size === 1 && JSON.stringify(found.get(opusRow?.gardenId ?? "")) === JSON.stringify([]),
+		);
+	});
+
 	/** One citizen in each place a placement owner can report, plus the three blank words (#178): a
 	 * bookmarked Claude Code in a long wide-character tmux session from a wide-character directory, a
 	 * pi-durable in a Herdr Core terminal, a herdr pane, and `none`, `ambiguous` and `unobserved`. The

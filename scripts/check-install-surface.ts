@@ -711,6 +711,12 @@ const operatorCmds = [...targets].filter(([cmd, ts]) => !isDevGate(cmd) && ts.le
 			receipt:
 				"run.sh check_peer_presentation -> run_vitest over pi-extensions/lib/peer-presentation.test.ts (#173 P2)",
 		},
+		// #178 checkpoint 26a: the hook-model mutant execution coordinate, right after the presentation one.
+		{
+			after: "  entwurf check-peer-presentation     # ",
+			line: "  entwurf check-hook-model            # #178 mutant execution coordinate (VERIFY rule 3): run_vitest over the hook-model beside test alone (which model a Claude Code hook envelope names) — the gate argv of the four CCMODEL table claims. Same file check-tests-beside-behavior already runs.",
+			receipt: "run.sh check_hook_model -> run_vitest over pi-extensions/lib/hook-model.test.ts (#178 checkpoint 26a)",
+		},
 		{
 			after: "  entwurf openclaw-send               # ",
 			line: "  entwurf openclaw-birth              # #160: the one writer of `openclaw` records. Checks the key against this host's openclaw-citizens.json, requires the declared Gateway's sessions.describe to answer alive, then upserts openclaw:<scope>:<sessionKey> idempotently (a re-birth attaches to the same garden id). --cwd is explicit, absolute and normalized; the directory's existence is not checked (no OpenClaw read RPC returns a session root). Prints one JSON line {action,gardenId,nativeSessionId,cwd}; any refusal throws (exit 1); wrong argv exit 2 (--scope <s> --session-key <agent:<id>:<key>> --cwd <absolute normalized path>)",

@@ -835,6 +835,21 @@
 			"timeoutSeconds": 120,
 			"signature": "[QK:RESUMECLI-CONTEXT-AMBIGUOUS]",
 			"signatureSource": "pi-extensions/lib/resume-cli.test.ts"
+		},
+		{
+			"claim": "PICK-MODEL-DRAW-AND-SEARCH",
+			"title": "the model leaves the text a row is found by, so typing a model no longer narrows the list to the citizens that run it",
+			"subject": "pi-extensions/lib/resume-picker-rows.ts",
+			"find": [
+				"\treturn [row.gardenId, row.backend, row.model ?? \"\", row.facts, row.cwd, row.pin ?? \"\"].join(\" \").toLowerCase();"
+			],
+			"replace": [
+				"\treturn [row.gardenId, row.backend, row.facts, row.cwd, row.pin ?? \"\"].join(\" \").toLowerCase();"
+			],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PICK-MODEL-DRAW-AND-SEARCH]",
+			"signatureSource": "pi-extensions/lib/resume-picker.test.ts"
 		}
 	]
 }

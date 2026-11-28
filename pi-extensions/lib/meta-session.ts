@@ -978,6 +978,42 @@ export interface MetaIdentityMintInput {
 }
 
 /**
+ * Which model a Claude Code hook envelope names, if it names one (#178 checkpoint 26a). The record's
+ * `model` is a display and search hint for a person choosing a citizen: not an identity, a dispatch
+ * selector, a permission, or a promise about what a reopened process will use.
+ *
+ * It lives in this module because the hook's installed closure is a fixed, hashed set of files and
+ * this one is already in it; the executable hook itself runs `main()` on import and cannot be tested.
+ *
+ * THE TABLE, top down, first match wins:
+ *
+ *   1. `hook_event_name` is LITERALLY "SessionStart" and `model` is a non-empty string
+ *        → that string, verbatim. (Measured, Claude Code 2.1.332, n=1 per case: a `startup` and a
+ *          `compact` SessionStart carried it; a process-start `resume` did not.)
+ *   2. `model` is an object whose `id` is a non-empty string   → `model.id`   (earlier shape, any event)
+ *   3. `model_id` is a non-empty string                        → `model_id`   (earlier shape, any event)
+ *   4. anything else                                           → undefined
+ *
+ * UNDEFINED MEANS KEEP: passed to the upsert as `MetaIdentityMintInput.model`, it leaves the record's
+ * model as it was. It never becomes null, so an envelope that names no model cannot erase one.
+ *
+ * A missing event name is still dispatched as SessionStart by the hook, but it does not admit row 1:
+ * the string shape is believed only on an event that says what it is. An empty value is no model. It
+ * used to reach `requireNullableString`, which throws, and that cost the session its registration.
+ */
+export function modelFromHookEnvelope(env: Readonly<Record<string, unknown>>): string | undefined {
+	const nonEmpty = (value: unknown): value is string => typeof value === "string" && value !== "";
+	const model = env.model;
+	if (env.hook_event_name === "SessionStart" && nonEmpty(model)) return model;
+	if (typeof model === "object" && model !== null) {
+		const id = (model as { id?: unknown }).id;
+		if (nonEmpty(id)) return id;
+	}
+	if (nonEmpty(env.model_id)) return env.model_id;
+	return undefined;
+}
+
+/**
  * Mint a brand-new v3 identity at the session's true birth (3D-4). Generates the
  * garden id, stamps createdAt == recordUpdatedAt, and carries identity only (no
  * delivery; the receipt lives in mailbox state). Omitted nullable axes

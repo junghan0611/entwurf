@@ -112,6 +112,7 @@ The question is where a sibling is, asked from each lister seat. CLI `peer-facts
 - It draws nothing for an unobserved row and never prints that word (`pi-extensions/lib/resume-picker.ts:623`, `:787`). Every GAP cell above is therefore an empty place in the picker.
 - The column appears only on a wide terminal, and only when a row in the directory scope shown has a real place (`:539`, `:585-586`).
 - A dormant sibling is unobserved by structure. The picker shows a place only for a sibling that is open now; it does not say where a sibling to resume was, or will reopen.
+- The list also shows the record's model, drawn whole only when it fits after the activity time, and typing narrows by it even when it is not drawn (gate `PICK-MODEL-DRAW-AND-SEARCH`). What that value means for each backend, and how much of it is measured: [adding-a-harness.md](./adding-a-harness.md#what-the-records-model-means-per-backend).
 
 ## Table 3 — what the operator sees, and the conversation itself
 
