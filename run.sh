@@ -1237,9 +1237,9 @@ check_backend_retired() {
 }
 
 check_omp_uninstall_transition() {
-  # The proof behind the four kept `uninstall-omp-*` arms. The installers are gone, so the
+  # The proof behind the two kept `uninstall-omp-*` arms. The installers are gone, so the
   # subject is a host CAPTURED from the last ones (scripts/fixtures/omp-uninstall-transition),
-  # planted in a sandbox. A shell gate because its subject is four shell entry points.
+  # planted in a sandbox. A shell gate because its subject is two shell entry points.
   section "OMP uninstall transition: a captured install is taken back, nothing else moves"
   (cd "$REPO_DIR" && bash scripts/check-omp-uninstall-transition.sh)
 }
@@ -8127,19 +8127,14 @@ case "$cmd" in
   smoke-copilot-mcp-state)
     (cd "$REPO_DIR" && bash scripts/smoke-copilot-mcp-state.sh)
     ;;
-  # The four OMP inverses are a ONE-TIME TRANSITION surface. OMP support was removed on
-  # 2026-11-29 (no install, doctor, launch or delivery arm remains); these stay only so a host
-  # that installed OMP with an earlier release can take Entwurf's bytes back out of the
-  # vendor's agent directory. Each removes exactly what its install-state names and refuses
-  # a host whose ownership it cannot establish. check-omp-uninstall-transition is their proof.
-  uninstall-omp-mcp)
-    shift || true
-    (cd "$REPO_DIR" && bash scripts/omp-mcp-bridge.sh "$@")
-    ;;
-  uninstall-omp-config)
-    shift || true
-    (cd "$REPO_DIR" && bash scripts/omp-config-xdev.sh "$@")
-    ;;
+  # The two OMP extension inverses are a ONE-TIME TRANSITION surface. OMP support was removed
+  # on 2026-11-29 (no install, doctor, launch or delivery arm remains); these stay only so a
+  # host that installed OMP with an earlier release can take the two extension directories
+  # Entwurf placed back out of the vendor's agent directory. Each removes exactly what its
+  # install-state names and refuses a host whose ownership it cannot establish.
+  # check-omp-uninstall-transition is their proof. The mcp.json key and the config.yml line
+  # have NO inverse: an edit to a vendor config file could not prove the bytes were still
+  # Entwurf's, so they are removed by hand (docs/setup-clean-host.md).
   uninstall-omp-bridge)
     shift || true
     (cd "$REPO_DIR" && bash scripts/omp-bridge-uninstall.sh "$@")

@@ -362,13 +362,13 @@ a wider host wants the direct route (`npm install -g @junghanacs/entwurf`, then 
 | Codex, Copilot, Antigravity rails | ❌ | ✅ where the harness is present |
 | ACP rail (`pi --model entwurf/<claude model>`) | ✅ — the pi user-scope wiring registers the provider too | ✅ |
 | plugin-activated integrations | `pi`, `claude-code` — only where Herdr integrated them | not plugin activation; `setup` wires the detected harnesses above |
-| launch rail (independent of install route) | caller context: Herdr has `pi`, `claude-code`, `pi-durable`; tmux has six backends, subject to native prerequisites | the same caller-context rule; tmux also accepts the optional `placement.tmuxSession` expert seat |
+| launch rail (independent of install route) | caller context: Herdr has `pi`, `claude-code`, `pi-durable`; tmux has five backends, subject to native prerequisites | the same caller-context rule; tmux also accepts the optional `placement.tmuxSession` expert seat |
 | `entwurf`, `entwurf-bridge`, statusline/hook bins on `PATH` | ❌ (one explicit `entwurf` link on request) | ✅ six bins |
 | `entwurf setup <project>`, `entwurf doctor-*` repair surfaces | by absolute path under the runtime root — or as bare `entwurf` once you asked for the operator link | ✅ |
 | platform | `linux` | no `os` restriction in the package |
 
-The direct route is the **wider bench**: its tmux rail carries six fresh-call backends
-(`FRESH_CALL_BACKENDS`, `pi-extensions/lib/fresh-call-composition.ts:33`) and the operator-seat
+The direct route is the **wider bench**: its tmux rail carries five fresh-call backends
+(`FRESH_CALL_BACKENDS`, `pi-extensions/lib/fresh-call-composition.ts:41`) and the operator-seat
 override, and `entwurf setup` reaches every harness rail the package ships. If you work
 mostly outside Herdr, install directly and treat this plugin as optional — and note that installing
 directly does **not** cost you the Herdr rail, because the rail is selected from the caller's process

@@ -14,28 +14,6 @@
 			"signatureSource": "scripts/check-omp-uninstall-transition.sh"
 		},
 		{
-			"claim": "OMP-UNINSTALL-CONFIG-BYTE-RESTORE",
-			"title": "the setting inverse clears its state without taking its line back, so the operator is told the config was restored while tools.xdev: false stays in the vendor file",
-			"subject": "scripts/omp-config-xdev.py",
-			"find": ["            lines.remove(line)"],
-			"replace": ["            pass"],
-			"gate": ["bash", "run.sh", "check-omp-uninstall-transition"],
-			"timeoutSeconds": 120,
-			"signature": "[QK:OMP-UNINSTALL-CONFIG-BYTE-RESTORE]",
-			"signatureSource": "scripts/check-omp-uninstall-transition.sh"
-		},
-		{
-			"claim": "OMP-UNINSTALL-MCP-KEEPS-FOREIGN",
-			"title": "the MCP inverse empties the whole server map instead of removing its one key, deleting servers the operator registered",
-			"subject": "scripts/omp-mcp-config.py",
-			"find": ["                servers.pop(SERVER_KEY, None)"],
-			"replace": ["                servers.clear()"],
-			"gate": ["bash", "run.sh", "check-omp-uninstall-transition"],
-			"timeoutSeconds": 120,
-			"signature": "[QK:OMP-UNINSTALL-MCP-KEEPS-FOREIGN]",
-			"signatureSource": "scripts/check-omp-uninstall-transition.sh"
-		},
-		{
 			"claim": "OMP-UNINSTALL-NO-STATE-REFUSES",
 			"title": "the no-state branch is dropped, so a host whose ownership cannot be established is no longer answered with the named refusal that tells the operator nothing there is provably ours",
 			"subject": "scripts/omp-bridge-uninstall.sh",
@@ -47,17 +25,6 @@
 			"signatureSource": "scripts/check-omp-uninstall-transition.sh"
 		},
 		{
-			"claim": "OMP-UNINSTALL-CONFIG-DRIFT-REFUSES",
-			"title": "the postimage comparison is dropped, so the setting inverse edits a config the operator changed after install",
-			"subject": "scripts/omp-config-xdev.py",
-			"find": ["    if sha256(current) != state.get(\"postimageSha256\"):"],
-			"replace": ["    if False:"],
-			"gate": ["bash", "run.sh", "check-omp-uninstall-transition"],
-			"timeoutSeconds": 120,
-			"signature": "[QK:OMP-UNINSTALL-CONFIG-DRIFT-REFUSES]",
-			"signatureSource": "scripts/check-omp-uninstall-transition.sh"
-		},
-		{
 			"claim": "OMP-UNINSTALL-FOREIGN-STATE-REFUSES",
 			"title": "the ownership-state reader stops comparing its recorded paths with this installation, so a state written for another agent directory authorises removing this one's unit",
 			"subject": "scripts/omp-bridge-oracle.sh",
@@ -66,6 +33,94 @@
 			"gate": ["bash", "run.sh", "check-omp-uninstall-transition"],
 			"timeoutSeconds": 120,
 			"signature": "[QK:OMP-UNINSTALL-FOREIGN-STATE-REFUSES]",
+			"signatureSource": "scripts/check-omp-uninstall-transition.sh"
+		},
+		{
+			"claim": "OMP-UNINSTALL-UNOWNED-UNIT-REFUSES",
+			"title": "the birth inverse stops reading the ownership flag's value, so a state that says the unit directory was never placed by this install still authorises rm -rf on whatever sits there",
+			"subject": "scripts/omp-bridge-uninstall.sh",
+			"find": ["  if [ \"$STATE_OWNED\" != \"true\" ]; then"],
+			"replace": ["  if false; then"],
+			"gate": ["bash", "run.sh", "check-omp-uninstall-transition"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:OMP-UNINSTALL-UNOWNED-UNIT-REFUSES]",
+			"signatureSource": "scripts/check-omp-uninstall-transition.sh"
+		},
+		{
+			"claim": "OMP-UNINSTALL-UNOWNED-RECEIVE-REFUSES",
+			"title": "the receive inverse stops reading the ownership flag's value, so a state that says the unit directory was never placed by this install still authorises rm -rf on whatever sits there",
+			"subject": "scripts/omp-receive-uninstall.sh",
+			"find": ["  if [ \"$STATE_OWNED\" != \"true\" ]; then"],
+			"replace": ["  if false; then"],
+			"gate": ["bash", "run.sh", "check-omp-uninstall-transition"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:OMP-UNINSTALL-UNOWNED-RECEIVE-REFUSES]",
+			"signatureSource": "scripts/check-omp-uninstall-transition.sh"
+		},
+		{
+			"claim": "OMP-UNINSTALL-OVERRIDE-PARENT-KEPT",
+			"title": "the birth inverse removes the emptied parent of any assembly path, so a directory the operator named through ENTWURF_OMP_ASM is deleted with it",
+			"subject": "scripts/omp-bridge-uninstall.sh",
+			"find": ["if [ \"$ASM\" = \"$DEFAULT_ASM\" ]; then"],
+			"replace": ["if true; then"],
+			"gate": ["bash", "run.sh", "check-omp-uninstall-transition"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:OMP-UNINSTALL-OVERRIDE-PARENT-KEPT]",
+			"signatureSource": "scripts/check-omp-uninstall-transition.sh"
+		},
+		{
+			"claim": "OMP-UNINSTALL-VENDOR-CONFIG-UNTOUCHED",
+			"title": "the receive inverse starts removing the vendor's mcp.json again, a file whose bytes it cannot prove are still Entwurf's",
+			"subject": "scripts/omp-receive-uninstall.sh",
+			"find": ["rm -f \"$STATE_FILE\""],
+			"replace": ["rm -f \"$STATE_FILE\" \"$AGENT_DIR/mcp.json\""],
+			"gate": ["bash", "run.sh", "check-omp-uninstall-transition"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:OMP-UNINSTALL-VENDOR-CONFIG-UNTOUCHED]",
+			"signatureSource": "scripts/check-omp-uninstall-transition.sh"
+		},
+		{
+			"claim": "OMP-UNINSTALL-UNOWNED-ABSENT-STILL-REMOVES",
+			"title": "the unowned-unit refusal fires even when no unit directory exists, so an interrupted install can never take back the assembly and state that are provably its own",
+			"subject": "scripts/omp-bridge-uninstall.sh",
+			"find": ["if [ -e \"$UNIT_DIR\" ]; then"],
+			"replace": ["if true; then"],
+			"gate": ["bash", "run.sh", "check-omp-uninstall-transition"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:OMP-UNINSTALL-UNOWNED-ABSENT-STILL-REMOVES]",
+			"signatureSource": "scripts/check-omp-uninstall-transition.sh"
+		},
+		{
+			"claim": "OMP-UNINSTALL-DANGLING-UNIT-REFUSES",
+			"title": "the unit symlink check goes back inside the existence test, so a dangling link reads as an absent unit and the receive inverse removes its assembly and ownership state and reports DONE",
+			"subject": "scripts/omp-receive-uninstall.sh",
+			"find": ["if [ -L \"$UNIT_DIR\" ]; then"],
+			"replace": ["if [ -e \"$UNIT_DIR\" ] && [ -L \"$UNIT_DIR\" ]; then"],
+			"gate": ["bash", "run.sh", "check-omp-uninstall-transition"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:OMP-UNINSTALL-DANGLING-UNIT-REFUSES]",
+			"signatureSource": "scripts/check-omp-uninstall-transition.sh"
+		},
+		{
+			"claim": "OMP-UNINSTALL-ASSEMBLY-FILE-REFUSES",
+			"title": "the birth inverse stops refusing an assembly path that is not a directory, so it leaves the entry in place, removes its ownership state and reports DONE",
+			"subject": "scripts/omp-bridge-uninstall.sh",
+			"find": ["if [ -e \"$ASM\" ] && [ ! -d \"$ASM\" ]; then"],
+			"replace": ["if false; then"],
+			"gate": ["bash", "run.sh", "check-omp-uninstall-transition"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:OMP-UNINSTALL-ASSEMBLY-FILE-REFUSES]",
+			"signatureSource": "scripts/check-omp-uninstall-transition.sh"
+		},
+		{
+			"claim": "OMP-UNINSTALL-ASSEMBLY-LINK-REFUSES",
+			"title": "the receive inverse stops refusing a symlinked assembly path, so rm -rf deletes a link the operator placed",
+			"subject": "scripts/omp-receive-uninstall.sh",
+			"find": ["if [ -L \"$ASM\" ]; then"],
+			"replace": ["if false; then"],
+			"gate": ["bash", "run.sh", "check-omp-uninstall-transition"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:OMP-UNINSTALL-ASSEMBLY-LINK-REFUSES]",
 			"signatureSource": "scripts/check-omp-uninstall-transition.sh"
 		}
 	]

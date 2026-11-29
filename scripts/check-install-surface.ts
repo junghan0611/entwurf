@@ -587,14 +587,8 @@ const operatorCmds = [...targets].filter(([cmd, ts]) => !isDevGate(cmd) && ts.le
 			receipt:
 				"pi/pi-durable/bootstrap.mjs parseArgs: --session in VALUE_FLAGS; session-continue-exclusive, session-resume-exclusive and fresh-only-argument-with-session beside resume-continue-exclusive and the --resume/--continue fresh-only refusals (#157 G3 B-L1)",
 		},
-		// OMP removal (2026-11-29): the four kept inverses say what they are now, and three pages stop
+		// OMP removal (2026-11-29): the two kept inverses say what they are now, and three pages stop
 		// naming a harness that is no longer composed, installed or admitted.
-		{
-			old: "honest inverse from install-state: takes back exactly the recorded line(s), removes the file only when entwurf created it, REFUSES when the config changed since install",
-			next: "One-time transition surface: OMP support was removed on 2026-11-29 and this inverse is kept only for a host that installed it with an earlier release (docs/setup-clean-host.md, Removing an earlier OMP install). Takes back exactly the line(s) the recorded install-state names from <omp agent dir>/config.yml, removes the file only when entwurf created it, REFUSES when the config changed since install",
-			receipt:
-				"run.sh `uninstall-omp-config)` arm and its script: OMP support was removed on 2026-11-29, the inverse is kept as a one-time transition surface, and check-omp-uninstall-transition proves what it removes and refuses",
-		},
 		{
 			old: "honest inverse from install-state (exact unit dir + recorded entry; no-state host REFUSES; state deleted LAST). Records already minted are preserved",
 			next: "One-time transition surface: OMP support was removed on 2026-11-29 and this inverse is kept only for a host that installed it with an earlier release (docs/setup-clean-host.md, Removing an earlier OMP install). Removes the birth extension by its install-state (exact unit dir + recorded entry; a no-state host REFUSES; state deleted LAST). Records are preserved",
@@ -606,12 +600,6 @@ const operatorCmds = [...targets].filter(([cmd, ts]) => !isDevGate(cmd) && ts.le
 			next: "One-time transition surface: OMP support was removed on 2026-11-29 and this inverse is kept only for a host that installed it with an earlier release (docs/setup-clean-host.md, Removing an earlier OMP install). Removes the receiver extension by its install-state (exact unit dir + recorded entry; a no-state host REFUSES; state deleted LAST). Records are untouched",
 			receipt:
 				"run.sh `uninstall-omp-receive)` arm and its script: OMP support was removed on 2026-11-29, the inverse is kept as a one-time transition surface, and check-omp-uninstall-transition proves what it removes and refuses",
-		},
-		{
-			old: "honest inverse from install-state (restores the preimage, or removes a file we created); the Claude import becomes effective again",
-			next: "One-time transition surface: OMP support was removed on 2026-11-29 and this inverse is kept only for a host that installed it with an earlier release (docs/setup-clean-host.md, Removing an earlier OMP install). Removes the entwurf-bridge key from <omp agent dir>/mcp.json by its install-state (restores the preimage, or removes a file entwurf created); every other server is kept",
-			receipt:
-				"run.sh `uninstall-omp-mcp)` arm and its script: OMP support was removed on 2026-11-29, the inverse is kept as a one-time transition surface, and check-omp-uninstall-transition proves what it removes and refuses",
 		},
 		{
 			old: "PASS/SKIP/FAIL for pi/claude/agy/copilot/omp/codex",
@@ -660,6 +648,10 @@ const operatorCmds = [...targets].filter(([cmd, ts]) => !isDevGate(cmd) && ts.le
 		"install-omp-mcp",
 		"doctor-omp-mcp",
 		"smoke-omp-mcp-state",
+		// The two vendor-config inverses left after review: an inverse editing mcp.json or config.yml
+		// could not prove the bytes were still Entwurf's. Manual removal is documented instead.
+		"uninstall-omp-config",
+		"uninstall-omp-mcp",
 	];
 	for (const name of removedCommands) {
 		const rows = expectedCatalog.split("\n");
@@ -800,10 +792,10 @@ const operatorCmds = [...targets].filter(([cmd, ts]) => !isDevGate(cmd) && ts.le
 			line: "  entwurf check-backend-retired      # mutant execution coordinate: run_vitest over backend-retired.test.ts alone — a retired backend (omp) keeps readable, listed records while entwurf_v2 refuses it by name before any probe with mailbox, store, receiver and lock bytes unchanged, the sender resolver gives its marker no identity, and a bridge started under its external label exits before creating a meta root. Same file check-tests-beside-behavior already runs.",
 			receipt: "run.sh check_backend_retired -> run_vitest over pi-extensions/lib/backend-retired.test.ts",
 		},
-		// OMP removal: the proof behind the four kept inverses, right after the last of them.
+		// OMP removal: the proof behind the two kept inverses, right after the last of them.
 		{
-			after: "  entwurf uninstall-omp-mcp           # ",
-			line: "  entwurf check-omp-uninstall-transition  # deterministic gate for the four uninstall-omp-* commands: plants a host captured from the last installers (scripts/fixtures/omp-uninstall-transition) in a sandbox and drives the commands through run.sh — units, assemblies and states gone, config.yml byte-identical to its pre-install capture, mcp.json keeping the operator's server; no-state, edited-config, foreign-state, symlink and ambiguous-agent-dir hosts refuse with zero writes. No vendor binary, no host path",
+			after: "  entwurf uninstall-omp-receive       # ",
+			line: "  entwurf check-omp-uninstall-transition  # deterministic gate for the two uninstall-omp-* commands: plants a host captured from the last installers (scripts/fixtures/omp-uninstall-transition) in a sandbox and drives the commands through run.sh — units, assemblies and states gone, the vendor's mcp.json and config.yml byte-identical to their captured post-install bytes; no-state, unowned-unit, foreign-state, symlink and ambiguous-agent-dir hosts refuse with zero writes. No vendor binary, no host path",
 			receipt: "run.sh check_omp_uninstall_transition -> scripts/check-omp-uninstall-transition.sh",
 		},
 	];
@@ -1192,10 +1184,11 @@ const operatorCmds = [...targets].filter(([cmd, ts]) => !isDevGate(cmd) && ts.le
 	// against the 689365f8… case is that one arm's comment and its run_ts line.
 	// Moved for the OMP removal (2026-11-29): fourteen arms left (check-omp-birth-hook,
 	// smoke-omp-receive-live, the three smoke-omp-*-state, install and doctor for the omp bridge,
-	// receive and mcp units, install-omp-config, check-omp-receive-arm, omp-receive-facts), and the four
-	// kept `uninstall-omp-*` arms were rewritten under one comment naming them a one-time transition
-	// surface (138 -> 124 labels, re-reviewed: no label added; the two that were debt left the debt set).
-	const REVIEWED_CASE_SHA256 = "a7dfda153896b17e1800302fdaa4e749fc9b04965d747e46089080be78e9b68f";
+	// receive and mcp units, install-omp-config, check-omp-receive-arm, omp-receive-facts) and so did the
+	// two vendor-config inverses (uninstall-omp-mcp, uninstall-omp-config); the two kept
+	// `uninstall-omp-*` arms sit under one comment naming them a one-time transition surface
+	// (138 -> 122 labels, re-reviewed: no label added; the two that were debt left the debt set).
+	const REVIEWED_CASE_SHA256 = "09f51cb9a3b5728a076b365ae02b673cbba59ed191c29bb38bd938367489338a";
 	ok(
 		"[QK:CLI-HELP-DISPATCH-REVIEWED] S9h the case the operator labels are read from is the reviewed ce92dc7 case plus its reviewed #153, #157, #160, #151, #173 and OMP-removal amendments, byte for byte",
 		start > 0 && caseAt > start && sha256(RUN_SH.slice(caseAt, end)) === REVIEWED_CASE_SHA256,

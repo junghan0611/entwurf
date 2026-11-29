@@ -189,7 +189,7 @@ The **global** MCP config live agy reads is `~/.gemini/config/mcp_config.json`. 
 OMP support was removed on 2026-11-29. Entwurf no longer registers the bridge with OMP, and
 an `entwurf-bridge` started by an OMP MCP entry (`ENTWURF_BRIDGE_EXTERNAL_AGENT_ID=external-mcp/omp`)
 exits at once with `omp-backend-retired`. A host that installed OMP with an earlier release
-removes what Entwurf wrote with the four `entwurf uninstall-omp-*` commands:
+removes the two extensions with the `entwurf uninstall-omp-*` commands and the `mcp.json` key by hand:
 [Removing an earlier OMP install](./setup-clean-host.md#removing-an-earlier-omp-install).
 
 #### External-host skills and commands

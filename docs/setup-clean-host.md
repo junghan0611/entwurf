@@ -1232,36 +1232,70 @@ OMP (`omp`) support was removed from Entwurf on 2026-11-29. No release from that
 installs, diagnoses, launches or delivers to an OMP citizen, `entwurf setup` no longer probes
 for `omp`, and `entwurf_fresh_call` no longer accepts it as a backend.
 
-A host that installed OMP with an earlier release (0.16.0 through 0.64.2) still carries four
-things Entwurf wrote inside the vendor's agent directory. Four commands take them back:
+A host that installed OMP with an earlier release (0.16.0 through 0.64.2) still carries up to
+four things Entwurf wrote inside the vendor's agent directory: two extension directories, one
+`mcp.json` key and possibly one `config.yml` line. Two commands take the extensions back; the
+two config edits are removed by hand.
 
 ```bash
 entwurf uninstall-omp-receive   # <omp agent dir>/extensions/entwurf-receive-omp and its assembly
 entwurf uninstall-omp-bridge    # <omp agent dir>/extensions/entwurf-meta-omp and its assembly
-entwurf uninstall-omp-mcp       # the entwurf-bridge key in <omp agent dir>/mcp.json (the whole file, if the install created it and nothing else is in it)
-entwurf uninstall-omp-config    # the tools.xdev: false line in <omp agent dir>/config.yml
 ```
 
 **Scope.** Each command acts only on what its own install-state under
-`$XDG_DATA_HOME/entwurf/omp-{receive,bridge,mcp,config}/` names, and removes that state last.
-A host with no install-state is left alone: the two extension commands refuse by name, and
-the two config commands report nothing to undo. A `config.yml` edited since install, an
-install-state that names another agent directory, a symlinked extension directory, and an
-inherited `PI_CODING_AGENT_DIR`, `PI_CONFIG_DIR` or `PI_PROFILE` (which does not say whether
-it addresses omp or pi) are refused with nothing written; pass `ENTWURF_OMP_AGENT_DIR` when
-you mean a non-default agent directory. Every other server in `mcp.json`, every other
-extension, the vendor's own sessions and OMP itself are not touched. Nothing here uninstalls
-or downgrades OMP.
+`$XDG_DATA_HOME/entwurf/omp-{receive,bridge}/` names, and removes that state last. A host with
+no install-state is left alone: both commands refuse by name. An install-state that names
+another agent directory or assembly path, an extension directory or assembly path that is a
+symlink (dangling included), an assembly path that is not a directory, an extension
+directory the state does not record as placed by that install (`ownedUnitDir: false`, the
+mark of an install that was interrupted before placement), and an inherited
+`PI_CODING_AGENT_DIR`, `PI_CONFIG_DIR` or `PI_PROFILE` (which does not say whether it
+addresses omp or pi) are refused with nothing written; pass `ENTWURF_OMP_AGENT_DIR` when you
+mean a non-default agent directory. Neither command opens `mcp.json` or `config.yml`. Every
+other extension, the vendor's own sessions and OMP itself are not touched. Nothing here
+uninstalls or downgrades OMP.
+
+**Remove by hand.** Entwurf has no command for the two config edits: an inverse that edits a
+vendor config file could not prove the bytes were still the ones Entwurf wrote, so
+`uninstall-omp-mcp` and `uninstall-omp-config` left with OMP support.
+
+- **The `entwurf-bridge` key under `mcpServers` in `<omp agent dir>/mcp.json`.** Remove it
+  only if it is still the entry Entwurf wrote. The installer wrote exactly this shape, with
+  the path of the package that installed it:
+
+  ```json
+  "entwurf-bridge": {
+    "command": "bash",
+    "args": ["<entwurf package root>/mcp/entwurf-bridge/start.sh"],
+    "env": { "ENTWURF_BRIDGE_EXTERNAL_AGENT_ID": "external-mcp/omp" }
+  }
+  ```
+
+  A value under that key that does not carry that `env` label and that bridge command is not
+  Entwurf's: leave it as it is. If it is Entwurf's, look at
+  `$XDG_DATA_HOME/entwurf/omp-mcp/install-state.json` first. When that file exists and its
+  `preimage` is not `null`, the key held something before the install: put that value back
+  under the key instead of deleting it. Otherwise delete the one key (and the file, if nothing
+  else is left in it and you did not have one before). Until this is done, OMP starts a bridge
+  on every session that exits at once with `omp-backend-retired`.
+- **The `xdev: false` line under `tools:` in `<omp agent dir>/config.yml`.** This is OMP's own
+  setting and Entwurf no longer reads it, so removing it is optional. The installer only wrote
+  it when the file did not already say so.
+
+The default `<omp agent dir>` is `~/.omp/agent`, or `~/.omp/profiles/<name>/agent` under a
+named OMP profile. Delete the leftover state directories `$XDG_DATA_HOME/entwurf/omp-mcp/` and
+`omp-config/` (one `install-state.json` each) only after the steps above, since the first one
+holds the `preimage`.
 
 **What stays.** Records are preserved (AGENTS.md Hard Rule 8). An `omp` garden id stays
 readable and listed, as a retired backend: `entwurf_v2` refuses it by name
 (`backend-retired`) before any probe, and it is not a sender. If the `mcp.json` entry is left
-in place, the bridge it starts exits at once with `omp-backend-retired` and names
-`entwurf uninstall-omp-mcp`.
+in place, the bridge it starts exits at once with `omp-backend-retired` and says to remove
+the key by hand.
 
 **An OMP that still starts the bridge is unsupported.** OMP imports Claude Code's MCP
 configuration, so on a host that also uses Claude Code it can start `entwurf-bridge` from that
-import after `uninstall-omp-mcp` has removed Entwurf's own entry. That child carries Claude
+import after Entwurf's own `mcp.json` entry has been removed. That child carries Claude
 Code's label, not OMP's, so the retired-backend refusal does not see it; under a named OMP
 profile it would also inherit OMP's `PI_CODING_AGENT_DIR`. Entwurf makes no promise about
 such a child: it is not refused, not diagnosed and not a citizen. Keep the import away from
@@ -1276,7 +1310,8 @@ store. Today's readers accept such a record and route nothing to it, and that is
 claim: it covers the store as it is at this release, not a later schema those old writers
 were never built against. Remove them rather than leaving them installed.
 
-**End condition.** These four commands are a one-time transition surface, proved by
+**End condition.** These two commands are a one-time transition surface, proved by
 `check-omp-uninstall-transition` against a host captured from the last installers. They ship
 in the release that removes OMP support and are removed in the next minor release after it,
-so run them before upgrading past it. After that, the same files can be removed by hand from the paths above.
+so run them before upgrading past it. After that, the same two directories can be removed by
+hand from the paths above.

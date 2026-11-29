@@ -1892,7 +1892,7 @@ export function retiredOmpBridgeChildRefusal(env: Record<string, string | undefi
 		`${OMP_BRIDGE_RETIRED_REASON}: this entwurf-bridge was started by an OMP MCP entry ` +
 		`(ENTWURF_BRIDGE_EXTERNAL_AGENT_ID=${OMP_BRIDGE_PROVENANCE_LABEL}). OMP support was removed from Entwurf, ` +
 		"so this child resolves no garden root and reads or writes no record, marker or mailbox. " +
-		"Remove the entry with `entwurf uninstall-omp-mcp`."
+		"Remove the `entwurf-bridge` key from the OMP `mcp.json` by hand (docs/setup-clean-host.md, Removing an earlier OMP install)."
 	);
 }
 

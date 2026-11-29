@@ -901,11 +901,6 @@
 					"summary": "static ownership/config/boot doctor; RED only when install-state exists"
 				},
 				{
-					"synopsis": "uninstall-omp-config",
-					"column": 38,
-					"summary": "One-time transition surface: OMP support was removed on 2026-11-29 and this inverse is kept only for a host that installed it with an earlier release (docs/setup-clean-host.md, Removing an earlier OMP install). Takes back exactly the line(s) the recorded install-state names from <omp agent dir>/config.yml, removes the file only when entwurf created it, REFUSES when the config changed since install"
-				},
-				{
 					"synopsis": "uninstall-omp-bridge",
 					"column": 38,
 					"summary": "One-time transition surface: OMP support was removed on 2026-11-29 and this inverse is kept only for a host that installed it with an earlier release (docs/setup-clean-host.md, Removing an earlier OMP install). Removes the birth extension by its install-state (exact unit dir + recorded entry; a no-state host REFUSES; state deleted LAST). Records are preserved"
@@ -916,14 +911,9 @@
 					"summary": "One-time transition surface: OMP support was removed on 2026-11-29 and this inverse is kept only for a host that installed it with an earlier release (docs/setup-clean-host.md, Removing an earlier OMP install). Removes the receiver extension by its install-state (exact unit dir + recorded entry; a no-state host REFUSES; state deleted LAST). Records are untouched"
 				},
 				{
-					"synopsis": "uninstall-omp-mcp",
-					"column": 38,
-					"summary": "One-time transition surface: OMP support was removed on 2026-11-29 and this inverse is kept only for a host that installed it with an earlier release (docs/setup-clean-host.md, Removing an earlier OMP install). Removes the entwurf-bridge key from <omp agent dir>/mcp.json by its install-state (restores the preimage, or removes a file entwurf created); every other server is kept"
-				},
-				{
 					"synopsis": "check-omp-uninstall-transition",
 					"column": 42,
-					"summary": "deterministic gate for the four uninstall-omp-* commands: plants a host captured from the last installers (scripts/fixtures/omp-uninstall-transition) in a sandbox and drives the commands through run.sh — units, assemblies and states gone, config.yml byte-identical to its pre-install capture, mcp.json keeping the operator's server; no-state, edited-config, foreign-state, symlink and ambiguous-agent-dir hosts refuse with zero writes. No vendor binary, no host path"
+					"summary": "deterministic gate for the two uninstall-omp-* commands: plants a host captured from the last installers (scripts/fixtures/omp-uninstall-transition) in a sandbox and drives the commands through run.sh — units, assemblies and states gone, the vendor's mcp.json and config.yml byte-identical to their captured post-install bytes; no-state, unowned-unit, foreign-state, symlink and ambiguous-agent-dir hosts refuse with zero writes. No vendor binary, no host path"
 				},
 				{
 					"synopsis": "install-copilot-receive",

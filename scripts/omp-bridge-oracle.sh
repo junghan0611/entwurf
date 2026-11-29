@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# omp-bridge-oracle.sh — the shared reader behind the four `uninstall-omp-*` inverses.
+# omp-bridge-oracle.sh — the shared reader behind the two `uninstall-omp-*` inverses.
 # OMP support was removed on 2026-11-29; what is sourced here is only what taking an
 # earlier install back still needs.
 #
@@ -11,7 +11,8 @@
 #
 # omp_state_read <state_file> <unit_dir> <asm>
 #   Fail-closed EXACT-schema reader for a unit's ownership state. rc 0 prints
-#   `<unitVersion> <entryName>`; any missing/unknown key, wrong type, empty string,
+#   `<unitVersion> <entryName> <ownedUnitDir>` (the flag as the literal `true` or `false`,
+#   never coerced: the caller decides what an unowned unit directory means); any missing/unknown key, wrong type, empty string,
 #   relative path or constant drift is rc 1.
 
 # The vendor's own agent-dir resolution, reproduced only as far as this lane needs.
@@ -102,6 +103,6 @@ for key, want in (("unitDir", os.environ["UNIT_DIR_ENV"]), ("assemblyPath", os.e
     if os.path.abspath(state[key]) != os.path.abspath(want):
         print(f"state {key} names {state[key]!r}, not this installation's {want!r}", file=sys.stderr)
         sys.exit(1)
-print(f"{state['unitVersion']} {state['entryName']}")
+print(f"{state['unitVersion']} {state['entryName']} {'true' if state['ownedUnitDir'] else 'false'}")
 PY
 }

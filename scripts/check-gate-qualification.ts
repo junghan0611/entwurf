@@ -3449,7 +3449,7 @@ let manifestCount: number;
 		"acp-backend-preflight": 1,
 		"acp-augment": 8,
 		"backend-retired": 4,
-		"omp-uninstall-transition": 6,
+		"omp-uninstall-transition": 11,
 		"acp-cortex": 3,
 		"acp-delta": 5,
 		"acp-compaction": 17,

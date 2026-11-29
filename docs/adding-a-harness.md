@@ -66,7 +66,7 @@ Claude Code, in detail:
 
 Two facts this table exists to make obvious:
 
-- **Lineage does not choose the rail.** omp is pi underneath and rides Claude's mailbox shape,
+- **Lineage does not choose the rail.** omp was pi underneath and rode Claude's mailbox shape,
   because the rail is chosen by the harness's MEASURED wake surface (step 1), never by its
   ancestry. What ancestry does instead is concentrate the danger: the shared env vocabulary is
   exactly where a fork silently splits a store (step 1(6), step 3; `[측정]` #87 B1).
@@ -416,7 +416,7 @@ Registration puts `entwurf_*` in the harness's hands. That is *all* it does.
     `[^a-z_]+` run with `_`, collapses underscore runs, then trims edge underscores; source
     inspection therefore computes terminal `entwurf_v2` as `mcp__entwurf_bridge_entwurf_v`
     rather than Claude Code's `mcp__entwurf-bridge__entwurf_v2`. Digits in the middle become an
-    underscore rather than simply disappearing. The live OMP tool list remains the acceptance
+    underscore rather than simply disappearing. The live OMP tool list was the acceptance
     oracle.
   - **And the name is not the INVOCATION.** A harness may not expose MCP tools as callable
     functions at all, so the spelling can be right while the calling convention is something
@@ -445,8 +445,8 @@ conflict with another authoritative carrier.
   resolver in `pi-extensions/lib/meta-sender-identity.ts` / the bridge request boundary.
   Measured implementations currently have two shapes:
   - **pid/start-key marker join** — the birth unit writes a record-backed marker owned by
-    the measured process that also owns the MCP or receive surface. Claude, Copilot, agy,
-    and OMP use variants of this shape; which pid is authoritative differs by harness.
+    the measured process that also owns the MCP or receive surface. Claude, Copilot and agy
+    use variants of this shape, as OMP did; which pid is authoritative differs by harness.
   - **strict request metadata join** — Codex attached TUIs share one app-server ancestry,
     so a parent-pid marker would collapse N citizens into one. Codex instead requires
     request `_meta.threadId`,
