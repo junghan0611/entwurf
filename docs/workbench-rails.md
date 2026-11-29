@@ -45,7 +45,7 @@ Every cell carries one of these:
 | **GAP** | a known gap, with its cause and the next evidence |
 | **OUT** | deliberately out of scope, with the reason |
 
-A cell is never promoted from an outline, a neighbouring cell, or an earlier candidate's receipt. Every M on this page was taken on an earlier candidate than the branch tip; none is a measurement of the 0.70.0 candidate.
+A cell is never promoted from an outline, a neighbouring cell, or an earlier candidate's receipt. Every M on this page was taken on an earlier candidate; none is a measurement of the 0.70.0 candidate.
 
 ## Evidence key
 

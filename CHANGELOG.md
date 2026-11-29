@@ -16,7 +16,7 @@ All notable changes to this project will be documented here. Format follows [Kee
 
 ### Changed
 
-- **`placement: none` is rarer.** The column is now the fold of three owners, and `none` is printed only when herdr, tmux and hc were all read for that citizen and none has it. A herdr-only listing that printed `none` for a citizen in none of its panes prints `unobserved`; Pi rows, and Claude Code or pi-durable rows with no active owner, no longer read `none` at all.
+- **`placement: none` is rarer.** The column is now the fold of three owners, and `none` is printed only when herdr, tmux and hc were all read for that citizen and none has it. A herdr-only listing that printed `none` for a citizen in none of its panes prints `unobserved`; a Pi with no accepted witness, and a Claude Code or pi-durable row with no active owner, no longer read `none` at all.
 - Guidance payload revision 26: the resume and fresh-call descriptions and two hints name the Herdr Core rail.
 
 ## v2026.11.28-herdr.0.64.2 — Herdr npm runtime snapshot

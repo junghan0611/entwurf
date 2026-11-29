@@ -1,6 +1,6 @@
 # Herdr Core (hc) rail — same-id resume and the placement view
 
-Status: #178, branch work toward the 0.70.0 target. Measured on one host (`oracle`) with Herdr Core 0.1.20, n=1 per row; not a release acceptance. Herdr Core source was read at tag `v0.1.20` only.
+Status: #178, toward the 0.70.0 target. Measured on one host (`oracle`) with Herdr Core 0.1.20, n=1 per row; not a release acceptance. Herdr Core source was read at tag `v0.1.20` only.
 
 This file owns the Herdr Core mechanism only. The direction, and the table of what is proven for each backend on each workbench, live in [workbench-rails.md](./workbench-rails.md); a claim that differs from that page is repaired there.
 
@@ -11,7 +11,7 @@ This rail is narrow on purpose. It reopens an EXISTING dormant citizen in a term
 | | |
 |---|---|
 | in | `entwurf resume [<garden-id>]` and `entwurf_resume_call` for `pi`, `pi-durable` and `claude-code`, launched from inside a Herdr Core terminal |
-| in | a placement view: where the lister's own tmux server and one operator-named core show a Claude Code or pi-durable citizen |
+| in | a placement view: where the lister's own tmux server and one operator-named core show a Claude Code or pi-durable citizen, or a Pi whose own witness the listing accepted (§5) |
 | out | `entwurf_fresh_call` from a Herdr Core terminal: refused as `hc-fresh-unsupported`, nothing opened |
 | out | any other backend, any remote core, any delivery through hc |
 
@@ -140,6 +140,6 @@ Local lab receipts on the implementing host, 2026-11-28 (paths under `~/.local/s
 | `live19/` | at `4d322951`: a live Pi that is its tmux pane's own process read `unobserved` (no Pi owner pid source); in a private test core Pi reported `idle`, `working`, `done` and clear for one prompt, the screen's answer beside `done`; a Claude Code in manual permission mode asked for a tool it did not have reached no prompt and no `blocked`; started without the user settings for that launch, it showed no status at a startup dialog, `blocked` with kind `permission` at a Bash permission prompt, and `idle` after the prompt was refused |
 | `live11-pathB/` | `entwurf_resume_call` made by a Claude Code citizen seated in a Herdr Core terminal, on GLG's own request there, for a pi-durable target: one `terminal.run`, adopted. The caller's bridge was the source it had loaded earlier, not the candidate. App visibility, recall and the v2 round trip are separate, human-observed or relayed |
 
-Not measured: `entwurf_resume_call` made by an hc-seated citizen for any caller and target other than that one pair; a human at the App's keyboard driving the picker; a core started from a tmux or herdr seat; two cores on one host; a herdr-seated lister with the hc variable.
+Not measured: a reopening by `entwurf_resume_call` from an hc-seated citizen for any caller and target other than that one pair (the two other calls measured were refusals, `hc-runtime-unresolved`, for a Pi and a Claude Code target); a human at the App's keyboard driving the picker; a core started from a tmux or herdr seat; two cores on one host; a herdr-seated lister with the hc variable.
 
 Gates: `check-entwurf-v2-visible-resume` (beside tests `hc-launch`, `hc-placement`, `hc-placement-wiring`, `placement-compose`, `owner-foreground`, `resume-cli`), `check-fresh-call-dispatch`, `check-mux-resume-call`, `check-herdr-placement`, `check-install-surface`. Mutant manifests: `scripts/mutants/hc-launch.json`, `hc-placement.json`.

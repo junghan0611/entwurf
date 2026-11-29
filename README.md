@@ -7,14 +7,80 @@ delivery, receipts and named lifecycle verbs.
 
 ![entwurf — a forged screwdriver for visible sibling sessions](docs/assets/entwurf-hero.jpg)
 
-**Pi ↔ native Claude Code inside the [Herdr workbench](#herdr-workbench).**
-A recorded source-checkout demo: callback → task → native Bash → reply.
-[Source recipe and original provenance](demo/README.md#whole-herdr-pi--native-claude-code-138)
-(the recipe creates a new take; the original private capture is not shipped).
-
-![Pi and native Claude Code collaborating inside Herdr](docs/assets/entwurf-demo.gif)
-
 [![npm](https://img.shields.io/npm/v/@junghanacs/entwurf?logo=npm)](https://www.npmjs.com/package/@junghanacs/entwurf) · maintained by [junghanacs.com](https://junghanacs.com/)
+
+## One sibling, any workbench
+
+**물음 부름 불응 부릉**
+*Ask, call a sibling, name the refusal; start only on a separate request.*
+
+Entwurf is the common tool that keeps a conversation going with the same sibling, whichever
+workbench it sits on: tmux, the Herdr TUI, or Herdr Core with its App. It replaces none of them,
+and no terminal, multiplexer or harness. A sibling keeps one garden id: after a successful same-id reopen
+on another workbench, you can address it by the same garden id. Recall and an actual reply are
+separate observations.
+
+That is the direction. This first cut is narrower. [Workbench rails](./docs/workbench-rails.md)
+holds the table of what is measured, what is only read from source, and what is still a gap; most
+Herdr Core cells rest on one run, on one host, on earlier candidates, and are not 0.70.0 acceptance.
+
+```text
+                      garden id: one record, the only address
+                                       |
+              +------------------------+------------------------+
+              |                        |                        |
+            tmux                   Herdr TUI               Herdr Core
+          a window                   a tab            an hc terminal, Herdr App
+       open and reopen          open and reopen       reopen only (open is refused)
+
+   message (entwurf_v2): the same verb and address on every seat; it starts no process
+                     citizens: Pi, pi-durable, Claude Code
+```
+
+Four things are kept apart, and none of them proves another:
+
+- **Address.** The garden id. Message, reopen and retire name a sibling by nothing else.
+- **Place.** Where a peers listing saw a sibling open: `tmux <session>:<window>`,
+  `hc <core>/<terminal>` or a Herdr pane, and `unobserved` when that lister could not look. A view,
+  never an address, a liveness fact or an authority.
+- **Status.** What a program tells its own terminal about its work (working, done, idle). A core
+  may show it. Entwurf reads it for nothing.
+- **Delivery.** A receipt tells you what the rail observed: acceptance, refusal, or an unknown
+  outcome. It is not a read or a reply.
+
+A refusal names its reason, and one made before a launch opens nothing; a launch that fails later
+can leave a visible terminal or tab, and says so. No workbench is a fallback for another.
+
+**In this first cut**
+
+- A dormant Pi, pi-durable or Claude Code sibling reopens under the same garden id in tmux, in a
+  Herdr tab, or in a new terminal on the Herdr Core the caller sits in. Into Herdr Core, as
+  measured: from a stand-in shell on a core with a supplemented `PATH`, the CLI reopened one target
+  of each backend; from a Claude Code caller seated on a core, the one successful tool reopen was a
+  pi-durable target, and a Pi and a Claude Code target were tried and refused
+  `hc-runtime-unresolved`. The runtime names must resolve on the caller's `PATH`.
+- A listing from tmux can place a sibling in its own tmux server, and in a core the operator names
+  with `ENTWURF_HC_PLACEMENT_SOCKET`. For Pi, a tmux lister placing its row at
+  `hc <core>/<terminal>` through the Pi's own witness is gate-tested, not live-measured.
+- The pi-durable TUI reports its root conversation's program status; Pi and a logged-in Claude
+  Code report their own. These signals were observed at the core, not established as an App display
+  or as proof of a reply.
+
+**Not yet**
+
+- A caller whose `PATH` lacks `pi` or `claude` is refused that target by name
+  (`hc-runtime-unresolved`); a program a core starts has the core's `PATH`.
+- A tool-call reopening of a Pi or Claude Code target from a core, and a person driving the list
+  from the App's keyboard, are unmeasured.
+- A lister with no usable `TMUX`, as inside a core, reads no tmux place: a sibling in tmux is still
+  listed, with its place `unobserved`. Observation is one-way today.
+- A place in a core appears only with that opt-in in the lister's own environment, which
+  `npm install` and `setup` do not set, so a core's programs do not have it unless the operator puts
+  it in the core's own environment (unmeasured). A lister still running earlier bytes needs a
+  restart before it reads these places.
+- A new sibling cannot be opened from a Herdr Core terminal; that call is refused by name.
+- Orca has an [install path](#orca-workbench) but no column in the table; that is follow-up scope
+  ([#179](https://github.com/junghan0611/entwurf/issues/179)), not part of 0.70.0.
 
 ## Why
 
@@ -27,9 +93,9 @@ A recorded source-checkout demo: callback → task → native Bash → reply.
   rendered as text ([rail](./docs/acp-backend-rail.md#adapter-contract)).
 - **One address.** A garden id names a record-backed citizen. A pane, socket, native session id or
   model is a carrier or an observation, never a second address.
-- **The same verbs on both screens.** In an ordinary tmux session or inside a Herdr workspace, a
-  sibling opens and reopens beside you through the same tools. The rail follows where the caller
-  runs, with no fallback from one to the other.
+- **The rail follows the caller.** In an ordinary tmux session or inside a Herdr workspace, a
+  sibling opens and reopens beside you through the same tools; inside a Herdr Core terminal it only
+  reopens. There is no fallback from one to another.
 
 [Short answers: FAQ](./FAQ.md).
 
@@ -37,8 +103,8 @@ A recorded source-checkout demo: callback → task → native Bash → reply.
 
 | Verb | Tool | What it does | Harnesses |
 |---|---|---|---|
-| **Open** | `entwurf_fresh_call` | Opens a new visible sibling beside the caller — a new Herdr tab, or a tmux window — and hands it a first task. The sibling's own callback supplies its garden id | tmux: pi, pi-durable, Claude Code, Copilot, OMP, Codex. Herdr: pi, pi-durable, Claude Code |
-| **Reopen** | `entwurf_resume_call`; from a terminal, `entwurf resume` | Reopens a dormant sibling under the same garden id, its record selecting the native session. Submits no prompt | pi, pi-durable, Claude Code |
+| **Open** | `entwurf_fresh_call` | Opens a new visible sibling beside the caller — a new Herdr tab, or a tmux window — and hands it a first task. The sibling's own callback supplies its garden id | tmux: pi, pi-durable, Claude Code, Copilot, OMP, Codex. Herdr: pi, pi-durable, Claude Code. Herdr Core: refused by name |
+| **Reopen** | `entwurf_resume_call`; from a terminal, `entwurf resume` | Reopens a dormant sibling under the same garden id, its record selecting the native session, in a tmux window, a Herdr tab or a Herdr Core terminal. Submits no prompt | pi, pi-durable, Claude Code. Into Herdr Core the cells differ by caller and by the core's `PATH`: [table](./docs/workbench-rails.md#table-1--reopening-the-same-id) |
 | **Message** | `entwurf_v2` | Delivers to an existing sibling over its own rail. Starts no process | pi, pi-durable, Claude Code, Copilot, OMP, Codex |
 | **Retire** | `entwurf_retire_call` | One guarded attempt on one sibling the human operator explicitly named. The record stays for a later same-id return | pi, Claude Code |
 
@@ -103,11 +169,18 @@ same identity. [Setup §2b](./docs/setup-clean-host.md#2b-optional-native-durabl
 selectors and refusals; the [SDK upgrade boundary](./docs/setup-clean-host.md#default-radius-for-a-requested-pi-sdk-upgrade)
 owns the operating and publication gates.
 
-### Herdr workbench
+### Herdr TUI workbench
 
 ```bash
 herdr plugin install junghan0611/entwurf/plugins/herdr --yes
 ```
+
+One case of the picture above, recorded: Pi ↔ native Claude Code inside the Herdr TUI, from a
+source checkout: callback → task → native Bash → reply.
+[Source recipe and original provenance](demo/README.md#whole-herdr-pi--native-claude-code-138)
+(the recipe creates a new take; the original private capture is not shipped).
+
+![Pi and native Claude Code collaborating inside Herdr](docs/assets/entwurf-demo.gif)
 
 This separate path activates Herdr-integrated **pi and Claude Code** with its own locked runtime
 and an observation pane. By default it puts no Entwurf bins on PATH; a runtime that carries
@@ -119,11 +192,11 @@ Herdr launch rail.
 
 ### Orca workbench
 
-On an Orca server, install Entwurf with `npm install -g @junghanacs/entwurf@<version>` and run `entwurf setup`; Claude Code started by Orca and `entwurf pi` in a terminal then become citizens (measured on one host, Orca v1.4.259). See the [Orca guide](./plugins/orca/README.md).
+On an Orca server, install Entwurf with `npm install -g @junghanacs/entwurf@<version>` and run `entwurf setup`; Claude Code started by Orca and `entwurf pi` in a terminal then become citizens (measured on one host, Orca v1.4.259, on Entwurf 0.55.0 and not re-measured since; with an Orca Claude account profile, Claude Code may not become one). This is citizenship only: Orca as a workbench rail is follow-up scope, not part of 0.70.0 ([#179](https://github.com/junghan0611/entwurf/issues/179)). See the [Orca guide](./plugins/orca/README.md).
 
 ### Herdr App and core terminals
 
-On a host whose Herdr App or `hc` terminals run on herdr-core, start the core outside the Herdr TUI, install Entwurf with `npm install -g @junghanacs/entwurf@<version>` and run `entwurf setup`; `entwurf pi` and the App's Claude button then become citizens (measured on one laptop, App tab only). See the [Herdr core guide](./plugins/herdr-core/README.md).
+On a host whose Herdr App or `hc` terminals run on herdr-core, start the core outside the Herdr TUI, install Entwurf with `npm install -g @junghanacs/entwurf@<version>` and run `entwurf setup`; `entwurf pi` and the App's Claude button then become citizens (measured on one laptop, App tab only). See the [Herdr core guide](./plugins/herdr-core/README.md). Reopening a dormant sibling on the core, and showing where a core runs one, are the separate [Herdr Core rail](./docs/hc-launch-rail.md), measured on another host.
 
 ## First steps
 
@@ -172,7 +245,7 @@ entwurf resume               # choose it from a list
 ```
 
 Both forms reopen one dormant pi, pi-durable or Claude Code sibling under its own garden id — in a
-new tmux window beside your terminal, or a new Herdr tab — through the same code path
+new tmux window beside your terminal, a new Herdr tab, or a new Herdr Core terminal — through the same code path
 `entwurf_resume_call` uses. Nothing else is given: the record selects the native session, and no
 prompt is submitted.
 
