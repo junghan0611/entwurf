@@ -1260,24 +1260,44 @@ vendor config file could not prove the bytes were still the ones Entwurf wrote, 
 `uninstall-omp-mcp` and `uninstall-omp-config` left with OMP support.
 
 - **The `entwurf-bridge` key under `mcpServers` in `<omp agent dir>/mcp.json`.** Remove it
-  only if it is still the entry Entwurf wrote. The installer wrote exactly this shape, with
-  the path of the package that installed it:
+  only if it is still the entry Entwurf wrote. The installer wrote one of two shapes,
+  depending on where it ran from. Both carry the same `env` label:
 
   ```json
   "entwurf-bridge": {
-    "command": "bash",
-    "args": ["<entwurf package root>/mcp/entwurf-bridge/start.sh"],
+    "command": "entwurf-bridge",
+    "args": [],
     "env": { "ENTWURF_BRIDGE_EXTERNAL_AGENT_ID": "external-mcp/omp" }
   }
   ```
 
-  A value under that key that does not carry that `env` label and that bridge command is not
-  Entwurf's: leave it as it is. If it is Entwurf's, look at
-  `$XDG_DATA_HOME/entwurf/omp-mcp/install-state.json` first. When that file exists and its
-  `preimage` is not `null`, the key held something before the install: put that value back
-  under the key instead of deleting it. Otherwise delete the one key (and the file, if nothing
-  else is left in it and you did not have one before). Until this is done, OMP starts a bridge
-  on every session that exits at once with `omp-backend-retired`.
+  from an installed package (the usual case), or, from a development clone:
+
+  ```json
+  "entwurf-bridge": {
+    "command": "bash",
+    "args": ["<clone>/mcp/entwurf-bridge/start.sh"],
+    "env": { "ENTWURF_BRIDGE_EXTERNAL_AGENT_ID": "external-mcp/omp" }
+  }
+  ```
+
+  An install run with `ENTWURF_OMP_MCP_COMMAND` set wrote that command instead of either.
+
+  How to tell whether the entry is still Entwurf's:
+
+  1. **`$XDG_DATA_HOME/entwurf/omp-mcp/install-state.json` exists.** It records the `command`
+     and `args` that install wrote. The entry is Entwurf's only when its `command` and `args`
+     equal those recorded values and its `env` carries the label above.
+  2. **The state file is gone.** The entry is Entwurf's when its `env` carries the label and
+     it has one of the two shapes above. An entry with the label and some other command is
+     your call: Entwurf cannot tell an overridden install from your own edit.
+
+  A value under that key that fails the test is not Entwurf's: leave it as it is. If it is
+  Entwurf's and the state file's `preimage` is not `null`, the key held something before the
+  install: put that value back under the key instead of deleting it. Otherwise delete the one
+  key (and the file, if nothing else is left in it and you did not have one before). Until
+  this is done, OMP starts a bridge on every session that exits at once with
+  `omp-backend-retired`.
 - **The `xdev: false` line under `tools:` in `<omp agent dir>/config.yml`.** This is OMP's own
   setting and Entwurf no longer reads it, so removing it is optional. The installer only wrote
   it when the file did not already say so.
