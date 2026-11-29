@@ -5,8 +5,9 @@ it AND the vendor writes it back at runtime (answering the hook-trust prompt
 appends `[hooks.state."..."]` to the very same file — measured in
 scripts/raw-codex-measure/README.md M1). The Copilot atoms could own a whole
 JSON document; a Codex atom cannot. This module is therefore the
-`scripts/omp-config-xdev.py` shape — a line editor that owns exactly the lines
-it touches — hardened with three layers that file never needed:
+shape the OMP config writer had before it left with OMP support (a12ac891
+`scripts/omp-config-xdev.py`) — a line editor that owns exactly the lines it
+touches — hardened with three layers that file never needed:
 
   1. tomllib (stdlib, vendor-grade) is the parse-or-refuse oracle: a file that
      does not parse is refused before any edit, and every CANDIDATE text is

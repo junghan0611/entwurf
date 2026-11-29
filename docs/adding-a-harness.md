@@ -32,7 +32,7 @@ them there.
 | `claude-code` | independent vendor | self-fetch mailbox: exec-form `FileChanged` doorbell + `asyncRewake`; the model drains with `entwurf_inbox_read`. The watch owner is the CLI process itself, which can switch sessions in place, so the receiver marker is only live while that pid's sender marker still names the same garden (#101) | `mcp__entwurf-bridge__entwurf_callback` | positional prompt + `--allowedTools=…` + `--model=` |
 | `copilot` | independent vendor | self-fetch mailbox: the watch lives in a FORKED first-party extension child; the receiver marker names the extension pid | `entwurf-bridge-entwurf_callback` | managed verb `entwurf copilot`, `--interactive … --model … --yolo` |
 | `agy` | independent vendor | native-push paused (#152): rejects before probe or send; no mailbox, no receiver marker; separate from the ACP adapter | n/a — push rail | not openable; the declared pre-#82 legacy exception |
-| `omp` | **a pi fork** — inherits pi's env vocabulary (step 1(6)) | self-fetch mailbox: Claude's SHAPE, but the watch runs IN-PROCESS in the operator's TUI; announce-only doorbell via the vendor's own `sendUserMessage` | `mcp__entwurf_bridge_entwurf_callback` | bare `omp`, NO positional prompt: the two-stage `--entwurf-bootstrap` payload |
+| `omp` — **retired 2026-11-29**; this row is its admission-day record, and no rail opens or reaches it now | **a pi fork** — inherits pi's env vocabulary (step 1(6)) | self-fetch mailbox: Claude's SHAPE, but the watch runs IN-PROCESS in the operator's TUI; announce-only doorbell via the vendor's own `sendUserMessage` | `mcp__entwurf_bridge_entwurf_callback` | bare `omp`, NO positional prompt: the two-stage `--entwurf-bootstrap` payload |
 | `codex` | independent vendor | native-push: `thread/loaded/list` probe on the operator-owned app-server UDS, then one-shot `codex queue`; no mailbox, no receiver marker, no retry | `mcp__entwurf_bridge__entwurf_v2` — the one exception: the no-arg callback refuses in the app-server's tool process, so its callback stays the delivery verb with arguments; strict request metadata is the sender join | supported in 0.21.0: `--remote unix://<default-socket> --model <model> --dangerously-bypass-approvals-and-sandbox <prompt>`. Birth is a trust-gated USER `SessionStart` declaration in `$CODEX_HOME/hooks.json` with its closure under `$XDG_DATA_HOME/entwurf/codex-birth` — no root, and the operator answers the vendor prompt once. Parser, env-boundary, setup, preflight and clause-7 composition landed, and acceptance closed them: installed doctors green, `check:full` exit 0, and `release-gate --cut` at MUST 24/0/0 with `check-gate-qualification` 475/475. With placement omitted the seat follows the CALLER: a Codex CALLER opens its sibling beside its own TUI pane, matched by the `thread-id` in that pane's terminal title (0 or 2+ matching panes reject, no fallback); every other caller opens in its own seat. (0.21.0 shipped a fixed operator-owned `codex` home for omitted-placement Codex TARGETS; #95 D1 retired it on 2026-09-16.) Still bounded: no request→arbitrary-attached-TUI seat join, no resume lane, and macOS NOT CERTIFIED — pending physical host |
 | `pi-durable` | upstream's experimental app/TUI, which upstream omits from its npm distribution; Entwurf supplies it as a carrier emitted from its owned source (`pi/pi-durable/src` → `pi/pi-durable/carrier/`, #130/#141; SDK set pinned by `pi/pi-durable/overlay/upstream-pin.json`). The 0.31 operator-XDG source route is retired, with no fallback | self-fetch mailbox: the receiver runs IN the durable host; an announce-only doorbell submits a root notice through the native submission API, and the model drains with `entwurf_inbox_read` | `entwurf_callback` (since 0.41.0 the contact registers eight tools by their plain names, including operator-requested `entwurf_retire_call`; this is not a new LIVE receipt) | managed verb `entwurf pi-durable --provider … --model … --width task-wide --entwurf-bootstrap <{v,task}>`; LIVE MUST `smoke-pi-durable-fresh-live` (first green 2026-10-06 on the **0.31 operator source-runtime route**, see DELIVERY — not the 0.32 carrier receipt; frozen b220's carrier aggregate LIVE was accepted 2026-10-08 in #130, separate from prepared-SHA and versioned-artifact proof) |
 | `openclaw` | independent vendor (#160, 0.55.0) | native-push: `sessions.describe` probe + one `chat.send queueMode:"steer"` through the vendor CLI against the operator-declared Gateway url (`--expect-url`); birth only for a declared key; send through the `entwurf` OpenClaw plugin tool → `entwurf openclaw-send` | none: Entwurf opens no OpenClaw session | landlord home (#160 S6): not a fresh-call backend; one pinned home on one fixed key, birth only for an existing session; first admission owes `check-openclaw-home-receipt` in the release MUST tier — green at 1255adbb for 0.55.0 |
@@ -74,10 +74,10 @@ Two facts this table exists to make obvious:
   varies per harness, every cell was measured, and the next harness will disagree with all six
   rows somewhere. The gauge holds because the STEPS are fixed while their ANSWERS are not.
 - **A version floor is earned, not standard issue.** Node, pi and Claude Code each have an
-  enforcement point; OMP deliberately has none, and carries a documented **weak floor** — the
-  last version with a LIVE receipt — instead. The rule and its reasoning live in
-  [docs/setup-clean-host.md](./setup-clean-host.md) §4b (#91). Read it before giving a new
-  harness a floor: the question is whether that vendor can fail SILENTLY, not how fast it ships.
+  enforcement point; OMP deliberately had none, and carried a documented **weak floor** — the
+  last version with a LIVE receipt — instead (#91; the section that held the rule left with OMP
+  support on 2026-11-29 and is in the 0.16.x history). Before giving a new harness a floor, ask
+  whether that vendor can fail SILENTLY, not how fast it ships.
 
 **Why the doorbell is worth this much work** (GLG doctrine, 2026-08-31). Every row keeps its own
 runtime, auth and transcript; entwurf refuses prompt reconstruction, transcript hydration and
@@ -726,8 +726,8 @@ rule are both executable rather than remembered:
   with its receipt step in the release MUST tier). A post-contract harness that mints records but is
   none of these turns the floor red. Parity green is not admission.
 - **LIVE:** the first release of a harness admitted under this contract owes the clause 7 receipt as
-  a release-gate MUST step, because a schema is not a product. `smoke-omp-fresh-live` is the worked
-  instance. This applies from OMP onward; it does not retroactively redesign the operator-metered
+  a release-gate MUST step, because a schema is not a product. `smoke-omp-fresh-live` was the worked
+  instance until OMP support was removed on 2026-11-29. This applies from OMP onward; it does not retroactively redesign the operator-metered
   exclusion Copilot's visible fresh was accepted under. A landlord home replaces only this bullet:
   its first release owes `check-openclaw-home-receipt` green in the MUST tier — the
   candidate-attributed receipt of the replacement behaviours above. It is strict at every level,
@@ -810,6 +810,11 @@ Three lessons generalise past Copilot:
   receipt is only checked for what it can still contradict.
 
 ### Worked example — OMP 18.0.0, the second admission (#87 Bundle C)
+
+> OMP support was removed on 2026-11-29. This example stays as the record of how a second
+> harness was admitted: its measurements are dated and still teach the nine steps, but the
+> commands, gates and files it names (`smoke-omp-fresh-live`, the `omp` fresh-call backend, the
+> omp installers) no longer exist. Read it for the reasoning, not for a surface to run.
 
 Read it against Copilot's, because the instructive part is where the two DIVERGE. Every clause is
 the same; not one of its answers is. Clause 5 and the readiness `[측정 2026-08-30]` note below are
@@ -956,10 +961,11 @@ component per unit, and pin its probe in the aggregate gate.** Concretely:
    lines it adds, refuses a config it cannot parse, refuses to write through a symlink, and
    refuses to overwrite an explicit contrary operator value **by name** — a disagreement between
    two authorities is a FAIL the operator resolves, never a silent overwrite.
-   `scripts/omp-config-xdev.py` is the reference shape.
+   The writer half of `scripts/omp-config-xdev.py` was the reference shape (it left with OMP
+   support; read it at `a12ac891`).
 5. **Pin the probe seam and add an aggregate cell.** `smoke-setup-verdict` defaults every
    harness probe to a definitely-absent path (`PI_BIN` / `CLAUDE_BIN` / `AGY_BIN` /
-   `COPILOT_BIN` / `OMP_BIN`), so a new harness owes both an absent row in S-1 and a
+   `COPILOT_BIN` / `CODEX_BIN`), so a new harness owes both an absent row in S-1 and a
    present-harness cell that drives the real composition against a stub vendor and asserts every
    install-state, the artifacts in the sandbox agent dir, and idempotence on a second run.
    Without the pin, the developer's own host leaks into the fixture.
