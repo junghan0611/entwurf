@@ -1,19 +1,15 @@
-# NEXT — #178 Herdr Mobile 초안 검증 / #156 pi-durable 입력 UX
-
-**현재 (2026-11-28 08:xx KST):** 0.64.2(코드 변경 없는 guidance revision 25 패치)가 출하됐다. npm `latest`=0.64.2이고 Herdr lock도 0.64.2를 가리킨다. P5를 위해 GLG 승인으로 내린 Codex managed daemon(원격 제어 포함)은 꺼진 채이며, 다시 띄울지는 GLG가 정한다. 다음 레일은 GLG가 #156과 #170으로 정했다. oracle 운영 host는 Pi 1.6.1로 넘어갔다(CHANGELOG #176 operating-host 줄). 역할: 운영코디 `20261014T212756-68bd94`(pi-durable). 0.64.1·0.64.2 컷은 `20261126T081804-885314`(Claude Code)가 단독 writer로 맡았고 검수는 Sol `d85cad`(대기 중, retire는 GLG 요청 때만). 0.64.0까지의 실무코디·main writer·릴리스 `20261113T043350-ff08d4`는 68bd94에 따르면 지금 비활성이다. #175 실무진(A/B 구현 Opus `20261125T121018-b4f4e3`, C 구현 Astra `20261125T124619-b8c1c0`, 코드 리뷰 Sonnet `20261125T121028-d0ea26`, 사실·대칭 Sol `20261125T123927-0f3787`)은 GLG 요청으로 2026-11-26에 retire했다(Claude Code 둘은 exited, Pi 둘은 shutdown-requested 뒤 liveness dead).
+# NEXT — 0.70.0 출하 완료 / #156 pi-durable 입력 UX
 
 # RAIL — 현재 좌표
 
-- [x] **1. R25 / 0.64.2 출하, Herdr npm 재고정.** `097c653e`, exact-SHA CI 4/4; 릴리즈 증거는 CHANGELOG.
-- [ ] **2. #178 Herdr Mobile 경로 확인.** ← CURRENT: Android 앱·Oracle에서 실제 실행 가능한 `hc`·사설 SSH 경로 확인. #156 휴대폰 텍스트에 앞서 볼 수 있으나 노트북 로컬 이미지와 무관.
-- [ ] **3. #156 첫 수선 범위.** 잘못된 자동 제출을 막고 로컬 이미지 입력을 검증; 원문 회수·history는 별도 동작.
+- [x] **1. #178 Core/App 첫 지원·OMP 지원 제거·0.70.0 출하.** `5918219e`, U2/U3 통과. 대칭 미완 항목은 #179에 넘겼다.
+- [ ] **2. #156 첫 수선 범위.** ← CURRENT: 합성 입력으로 첫 결함을 분리 검증할 범위·writer를 GLG와 확정.
 - [ ] **별도 레일: #170 같은 garden ID 복귀 벤치마크.** #156과 순서·인수·완료 조건을 묶지 않는다.
 
 # NOW
 
-- **Current:** GLG가 [#156](https://github.com/junghan0611/entwurf/issues/156)과 [#170](https://github.com/junghan0611/entwurf/issues/170)을 다음 순서로 잡았다. Astra `20261021T184815-46e595`와 순서를 대조했다. 두 이슈는 SDK 기준선만 공유하고 각각 수용한다. 구현·설치 미착수.
-- **역할 / #178:** Opus `20261126T081804-885314`가 실무코디로 브랜치와 writer 창을 관리한다. 작업 중 인수인계는 해당 브랜치의 `NEXT--<branch>.md`에 모아 main 문서 push를 반복하지 말고, 합치기 전 지운다. 실무코디가 별도 native Claude Code Fable을 첫 구현자로 부르고, Astra와 기존 Fable 등은 독립 검토에 집중한다. #156 로컬 입력과 #170은 섞지 않는다.
-- **Next / #178:** [Android Herdr Mobile → Oracle Core](https://github.com/junghan0611/entwurf/issues/178) 연구에는 Astra·오푸스의 판독을 반영했다. 공식 앱의 직접 터미널에 합성 여러 줄을 붙여 명시 Enter 전 제출 0회인지 볼 것(별도 실행 승인). Compose는 paste+Enter라 대체 불가. Oracle의 Core 0.1.18은 Nix 선언만 확인, 활성 `hc`와 Android 빌드 호환은 미확인. 별도로 `nixos-unstable` `2786a2a72088`의 0.1.20은 Oracle aarch64에서 dry-run상 바이너리 캐시 31경로(26.2 MiB), 로컬 빌드 없음. 실제 설치·기동은 미실행; 소스 대조는 `~/repos/3rd/herdr-core`의 v0.1.20과 v0.1.22를 구분한다. 시험 재연결과 Entwurf 같은 주소 실제 전달은 따로 관측; 설치·포트·공개 서비스·새 Core launch adapter는 승인되지 않았다.
+- **Current:** 0.70.0 출하는 끝났다. [#156](https://github.com/junghan0611/entwurf/issues/156)과 [#170](https://github.com/junghan0611/entwurf/issues/170)은 SDK 기준선만 공유하고 각각 수용한다.
+- **다른 레일:** [#179 후속 댓글](https://github.com/junghan0611/entwurf/issues/179#issuecomment-7253795398)은 첫 Core/App 지원에서 미검증인 칸의 인계다. [작업대 대칭 표](docs/workbench-rails.md)를 따른다. Herdr lock은 출하 뒤 GLG 요청으로 npm 0.70.0에 다시 고정했다(아래 RECENT).
 - **Next / #156:** Entwurf SHA/패키지·SDK 버전 세트·carrier·OS를 고정하고, 입력 동작을 `SDK 제공 → 셸 연결 → 실제 키 조작 성공`으로 나눠 대조한다. 1.6.1부터 보되 1.7.0은 별도 후보. 로컬 이미지는 #178을 기다리지 않는다.
 - **#156 휴대폰 텍스트:** GLG 보고: 휴대폰에서 여러 줄을 Oracle 세션에 붙이면 Claude Code는 한 덩어리로 받지만 일반 Pi는 줄별로 제출한다. agent-config의 `pi-extensions/raw-paste.ts`가 일반 Pi에서 명시적으로 켜는 우회이고 durable에는 없다. 그 구현에는 마커 없는 여러 줄의 버퍼링과 tmux 개행 재인코딩 처리가 있다(소스, 현 증상 재현 아님). 같은 경로에서 합성 본문으로 `Claude Code / 일반 Pi 기본·rawpaste / durable`을 비교한다. 성공은 여러 줄이 초안 하나, 명시 Enter 전 제출 0, Enter 후 정확히 한 번. 표준 paste나 확인된 셸 결함은 Entwurf; 마커 없는 기기별 입력 추정·개인 토글은 agent-config 우선. 추정기를 기본으로 켜거나 기존 prototype patch를 복제하지 않는다. 현재 seam으로 durable에 이식할 수 있는지는 별도 확인.
 - **#156 원문 회수:** 저장된 제출 원문을 사용자가 읽고 복사하는 동작도 별도로 검토. 초안 유지, 읽기만, 재제출·모델 턴 없음. SDK 소유의 정식 조회를 우선하고 외부 라이브 SQLite·새 transcript 권위는 금지. 저장 본문의 여러 줄·코드펜스 정확성, active/이전 페이지 범위, 출처 불명 항목을 구분한다. 이슈의 완료점은 세 동작 대조와 첫 leaf·완료 기준·검증/설치 게이트에 대한 GLG 합의다. `/inputs`는 후보일 뿐 확정 아님. [이월된 U4/U16](https://github.com/junghan0611/entwurf/issues/156#issuecomment-7069232824)은 일반 Pi의 ACP 별도 실측이며 durable ACP 통합은 PAUSED.
@@ -22,6 +18,11 @@
 - **#156 로컬 이미지:** 노트북에서 스크린샷을 로컬 클립보드에 담아 같은 노트북의 pi-durable에 직접 넣는 일이다. 휴대폰 이미지→Oracle은 범위 밖. 일반 Pi의 로컬 이미지 붙여넣기는 임시 파일 경로를 초안에 넣으며 durable에는 콜백 연결이 없다(Astra 소스 판독). 같은 더미 스크린샷으로 일반 Pi/durable 붙여넣기와 최종 이미지 전달 지점을 확인한다. 경로 삽입만으로 모델에 이미지가 전달됐다고 세지 않는다. 로컬 클립보드→초안→제출의 기본 연결은 Entwurf; 개인별 Emacs/Org 내보내기·키 편의는 agent-config. SQLite나 모델 도구로 우회하지 않는다.
 - **#170 worker 인수:** 별도 실험 카드. 고정 스크립트 모델·발신자·수신자와 short/long 턴 수를 정해 무재시작 대조 → idle 수신자 재개 → nonce 한 번 왕복을 측정한다. release gate 승격·#156 완료 조건 편입 금지. #156과 공유하는 것은 버전·격리 기준뿐이다. GLG 배치 후 실무코디가 각 경로와 단독 writer 창을 확정한다.
 - **Do not touch:** 운영 세션·profile, SDK pin·설치, 출하 바이트, commit/push는 이 계획 정리로 승인된 것이 아니다.
+
+# RECENT
+
+- **2026-11-29 · 0.70.0:** [릴리즈](https://github.com/junghan0611/entwurf/releases/tag/v0.70.0), FULL 통과·필수 LIVE 23/23·[exact-SHA CI 4/4](https://github.com/junghan0611/entwurf/actions/runs/46245895468). GLG가 게시, `latest`=0.70.0·`repair`=0.12.8-repair.1. 레지스트리 tarball은 수용 후보와 해시가 같고, Pi 1.6.1 격리 설치 U3 통과(`~/.local/share/entwurf-lab/070/publish/u3.log`). Oracle Claude `meta-bridge`는 착지 후 갱신했고 진단 PASS(`070/writers/`); 운영 Codex 데몬은 되살리지 않았다.
+- **2026-11-29 · Herdr re-pin 0.70.0:** `plugins/herdr/runtime-lock.json`이 npm `@junghanacs/entwurf@0.70.0`(registry sha512 = `dist.integrity`)을 가리킨다. 이전 pin은 0.64.2. 증거는 CHANGELOG `v2026.11.29-herdr.0.70.0` 항목.
 
 # 이전 레일 — 출하 기록
 
@@ -44,7 +45,7 @@
 - [x] **23. 0.64.2 cut.** R25 guidance `854da09a`(exact-SHA CI run 46004078564 4/4). P3 lock 확인이 `runtime-lock-incoherent`로 멈췄고 carrier `86471960`(check-dep-versions PARTIAL 12/12, receipt `99ac2fcb22f3`)를 따로 커밋했다. prepare `700543fa`: P4 1166s exit 0, P5 MUST 25/0/0, BEHAVIOR 1/0, `cut: OK`(OpenClaw receipt `receipt-0.64.2-86471960`; Codex는 GLG 승인으로 managed daemon을 내리고 전용 tmux의 `entwurf codex-app-server` pid 34720, Codex 0.172.0). make: M0 1168s exit 0, exact-SHA CI run 46076983977 4/4, Windows preview run 46078232761, 후보 `~/.local/state/entwurf-releases/0.64.2-700543fa6dbe/candidate.VLHWza/junghanacs-entwurf-0.64.2.tgz` sha256 `27a967c6…`, tag `v0.64.2`, GitHub release. GLG publish 뒤 U2 `latest`=0.64.2, `repair` 유지; U3 sandbox registry 설치 entwurf 6행. Herdr re-pin은 CHANGELOG `v2026.11.28-herdr.0.64.2` 항목.
 # 열린 관찰 (일을 열지 않음)
 
-- **낡은 운영 writer 2개 (2026-11-25, 0.63.0 cut).** `26f14eda`(#173)가 `meta-session.ts`를 바꾼 뒤 `doctor-omp-bridge`, `doctor-copilot-receive`가 STALE writer를 보고한다. 운영 extension이라 cut에서 건드리지 않았고, GLG가 2026-11-26에 Claude Code만 올리라고 정했으므로 그대로 둔다(해결은 `install-omp-bridge`, `install-copilot-receive`). `install-omp-receive`는 P5 때문에, `install-meta-bridge`는 GLG 결정으로 올렸다(01bbe9c3 checkout, `.assembled`에서 `lib/meta-session.ts` 하나만 바뀜, `~/.claude/settings.json` 바이트 동일, `doctor-meta-bridge` FAIL→PASS; `~/.local/share/entwurf-lab/063/writers/`). **2026-11-29 갱신:** OMP 지원 제거로 `doctor-omp-bridge`·`install-omp-*`는 더 없다. 이 관찰의 omp 절반은 닫혔다: GLG 요청으로 885314가 2026-11-29 12:35 KST에 oracle에서 `entwurf uninstall-omp-*` 넷을 실행했다(885314 보고; 영수증 `~/.local/share/entwurf-lab/178/omp-removal/host-uninstall/`. 12:36 판독: `~/.local/share/entwurf/omp-*` 없음, `~/.omp/agent/extensions`에 entwurf 유닛 없음, `mcp.json` 없음). Copilot 절반은 그대로다. **착지 후 운영 단계(GLG):** `doctor-meta-bridge`가 이 작업트리에서 "deployed writer STALE"을 보고한다(885314 관측, `meta-session.ts`가 바뀌어 source writer 해시가 움직였다는 추론; 원인 미분리). `install-meta-bridge`는 착지 뒤 GLG가 정한다.
+- **낡은 운영 writer 2개 (2026-11-25, 0.63.0 cut).** `26f14eda`(#173)가 `meta-session.ts`를 바꾼 뒤 `doctor-omp-bridge`, `doctor-copilot-receive`가 STALE writer를 보고한다. 운영 extension이라 cut에서 건드리지 않았고, GLG가 2026-11-26에 Claude Code만 올리라고 정했으므로 그대로 둔다(해결은 `install-omp-bridge`, `install-copilot-receive`). `install-omp-receive`는 P5 때문에, `install-meta-bridge`는 GLG 결정으로 올렸다(01bbe9c3 checkout, `.assembled`에서 `lib/meta-session.ts` 하나만 바뀜, `~/.claude/settings.json` 바이트 동일, `doctor-meta-bridge` FAIL→PASS; `~/.local/share/entwurf-lab/063/writers/`). **2026-11-29 갱신:** OMP 지원 제거로 `doctor-omp-bridge`·`install-omp-*`는 더 없다. 이 관찰의 omp 절반은 닫혔다: GLG 요청으로 885314가 2026-11-29 12:35 KST에 oracle에서 `entwurf uninstall-omp-*` 넷을 실행했다(885314 보고; 영수증 `~/.local/share/entwurf-lab/178/omp-removal/host-uninstall/`. 12:36 판독: `~/.local/share/entwurf/omp-*` 없음, `~/.omp/agent/extensions`에 entwurf 유닛 없음, `mcp.json` 없음). Copilot 절반은 그대로다. Claude Code writer의 이번 STALE은 착지 뒤 GLG 승인 하에 갱신해 진단 PASS로 닫았다(RECENT 참조).
 - **PARTIAL 러너 (2026-11-25, #175 인수).** 러너 self-test는 동시에 돌리면 안전하지 않다. `cloneDirs()`가 전역 tmpdir을 세므로, 두 group을 동시에 시작하면 `QK:ORACLE-RUNS-TARGET-BYTES`가 mutant 실행 전에 실패한다. bound 60s mutant의 여유는 약 1.7배다(대조 실행 36.7s, 중간 kill 34s). 부하가 쌓인 끝 구간에서는 대조 실행이 50.7s가 되고, 8개가 bound를 넘었다(`accept/run1/NOTE.md`).
 - **Pi summary 비용은 한계로만 둔다.** GLG는 pi에 PR을 하지 않는다. CHANGELOG #175 항목의 "Pi summary generation still has a cost"가 그 기록이다.
 - **#174 실패 경로 정리.** resume 뒤 enforce가 던지는 경로에서는 quit 뒤에도 lease와 claude child(ppid 1)가 남았다. 측정 run이 끝날 때는 sweep clean이었다(#174 댓글 7147841663).
@@ -74,7 +75,6 @@
 
 # 운영 참고
 
-- **역할:** 맨 위 "현재" 줄을 따른다.
 - **운영 관찰:**
   - oracle의 pi는 이 checkout을 package로 로드한다(`pi.extensions`가 `.ts` 소스). 새로 뜨는 pi는 미커밋 작업트리를 그대로 쓰고, 편집 중간 상태에서 뜨면 entwurf provider 전체가 등록에 실패할 수 있다. MCP bridge는 dist라 `build-bridge` 전까지 src/dist가 어긋난다(#167 리뷰 895788 관찰, #165 맥락).
   - 새 backend를 store에 처음 쓰기 전에는 installed writer 전부(`doctor-codex-birth`는 helper bytes staleness를 보지 않으므로 `install-state.json`의 unit 버전도), copilot doctor를 확인한다(omp doctor는 2026-11-29 OMP 지원 제거로 없다; 다른 호스트에 설치된 OMP 유닛이 남아 있으면 그 낡은 writer는 여전히 store에 쓴다). 0.55.0 cut에서 Codex birth helper(0.41.1)·OMP·Copilot receive가 `openclaw` record를 보고 store 쓰기를 거절했다.

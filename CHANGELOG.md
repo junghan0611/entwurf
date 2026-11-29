@@ -4,6 +4,18 @@ All notable changes to this project will be documented here. Format follows [Kee
 
 ## Unreleased
 
+## v2026.11.29-herdr.0.70.0 — Herdr npm runtime snapshot
+
+This Herdr plugin snapshot pins the published `@junghanacs/entwurf@0.70.0` runtime and its measured npm sha512; it is not a new core release. The previous pin is 0.64.2 (`v2026.11.28-herdr.0.64.2`) on the same Pi 1.6.1 SDK set, so step 1 of the install keeps host Pi `>=1.6.1 <1.7`. The plugin manifest version remains independent of the runtime. A host switching from the checkout carrier to npm still needs explicit deactivate/activate.
+
+### Evidence and boundaries
+
+- The registry tarball SHA-256 `cc856ef7cf94e4f3ad2aec4ef6c309dd88f83bb843be405a1cc318da91d27c69` matches the accepted core artifact byte for byte; independently computed sha512 and sha1 match the npm integrity and shasum, and the sha512 matches this lock. The publication moved `latest` to 0.70.0 and left `repair` at the value recorded before publication (`0.12.8-repair.1`, U0 receipt `publish-u0.hAl0bv` beside the candidate). Core `v0.70.0` is `5918219e` (exact-SHA CI run 46245895468, Windows preview run 46247209154).
+- In a private sandbox (private HOME, XDG roots and agent directory) with host Pi 1.6.1, `pi install npm:@junghanacs/entwurf@0.70.0` installed from the registry, `scripts/resolve-acp-bridge.ts` resolved the bridge to that install root, and `pi --list-models entwurf` loaded that package and listed the three Claude rows and the three agy rows with no provider error. Model listing is registration only, not an ACP stream. Receipt `~/.local/share/entwurf-lab/070/publish/u3.log`. The install printed the same peerDependencies warning as 0.64.2.
+- Not measured for this snapshot: the Herdr runtime helper acquiring npm 0.70.0, a source swap, a real Herdr registration, public-ref installation, a vendor model turn, or 0.70.0 inside Orca. The nine install steps were not re-recorded on the Pi 1.6.1 pairing.
+- Mutant `VERSION-MENTIONS-HERDR-LOCK` (`scripts/mutants/pi-floor.json`) returns to its npm form: it finds `"version": "0.70.0"` in the lock and plants 0.64.2, the previous pin, against a README that names 0.70.0. The setup guide, the durable support guide, the ACP and mux rails and ROADMAP's floor line say the 1.6.1 set was first published in 0.64.0, which stays true, so they are unchanged.
+- On this re-pin candidate (the edits on `5918219e`): PARTIAL `["bash","run.sh","check-dep-versions"]` 12/12 killed, control ok (receipt `b116ec383dc7`, head `5918219e4019` surface `f961fa0b31da`; this evidence line was written after it), then the nine `check-herdr-*` gates, `check-dep-versions`, `check-gate-manifests`, `check-install-surface`, `check-pack` and lint exit 0.
+
 ## 0.70.0 — 2026-11-29
 
 ### What an npm user gets
