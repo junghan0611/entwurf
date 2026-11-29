@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "unitDir": "@HOME@/.omp/agent/extensions/entwurf-meta-omp",
+  "assemblyPath": "@HOME@/.local/share/entwurf/meta-bridge-omp/.assembled",
+  "unitVersion": "0.1.0",
+  "entryName": "index.ts",
+  "ownedUnitDir": true,
+  "installedAt": "2026-11-29T02:37:46.701047+00:00"
+}

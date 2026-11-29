@@ -155,9 +155,9 @@ describe("#101 owner join — pi-durable-host through the production composition
 		expect(bodies(other)).toEqual([]);
 	});
 
-	it("[QK:PDH-JOIN-SCOPE] the join admits exactly the Claude CLI and the durable host; OMP stays outside", () => {
+	it("[QK:PDH-JOIN-SCOPE] the join admits exactly the Claude CLI and the durable host; the Copilot extension stays outside", () => {
 		expect([...SENDER_JOINED_RECEIVER_OWNER_KINDS]).toEqual(["claude-code-cli", "pi-durable-host"]);
 		expect(receiverOwnerKindJoinsSender("pi-durable-host")).toBe(true);
-		expect(receiverOwnerKindJoinsSender("omp-host")).toBe(false);
+		expect(receiverOwnerKindJoinsSender("copilot-extension")).toBe(false);
 	});
 });

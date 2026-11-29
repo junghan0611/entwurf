@@ -44,7 +44,7 @@
 // the installed extensions register. It is a statement of what is OFFERED, not an approval or
 // sandbox policy; the native app has no approval prompt, so a narrower width would be a sibling
 // that can never reach its task's tools, and none is offered.
-// `--entwurf-bootstrap` is the existing fixed `{v,task}` payload grammar (meta-bridge-omp.ts,
+// `--entwurf-bootstrap` is the existing fixed `{v,task}` payload grammar (lib/bootstrap-payload.ts,
 // read-only reuse): unknown keys — a target or a nonce included — are refused; the caller's
 // address rides the process env only.
 // `--continue` opens the newest session for this directory as upstream does (not a chosen
@@ -94,9 +94,9 @@
 import { readdirSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { decodeBootstrapPayload } from "../../mcp/entwurf-bridge/dist/pi-extensions/lib/bootstrap-payload.js";
 import { readAddressableMetaIdentity } from "../../mcp/entwurf-bridge/dist/pi-extensions/lib/meta-session.js";
 import { createPiDurableOwnerFence } from "../../mcp/entwurf-bridge/dist/pi-extensions/lib/pi-durable-owner-fence.js";
-import { decodeOmpBootstrapPayload } from "../../mcp/entwurf-bridge/dist/pi-extensions/meta-bridge-omp.js";
 import {
 	closeAll,
 	createPiDurableContact,
@@ -626,7 +626,7 @@ function parseArgs(argv) {
 	const payload = values.get("--entwurf-bootstrap");
 	let firstInput;
 	if (payload !== undefined) {
-		const decoded = decodeOmpBootstrapPayload(payload);
+		const decoded = decodeBootstrapPayload(payload);
 		if (!decoded.ok) throw refuse("bootstrap-payload-rejected", decoded.reason);
 		firstInput = decoded.value.task;
 	}

@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# omp-receive-uninstall.sh — the honest inverse of install-omp-receive (#87).
+# omp-receive-uninstall.sh — uninstall-omp-receive: removes the OMP receive extension an
+# earlier Entwurf release installed. OMP support was removed on 2026-11-29; this inverse
+# is kept for hosts that installed it before then (docs/setup-clean-host.md, "Removing an
+# earlier OMP install").
 #
-# HONEST means: remove exactly what the ownership state says this repo installed, and
+# It removes exactly what the ownership state says this package installed, and
 # nothing else. No `--force`, no "clean up anything that looks like ours", no removal of
 # a unit directory we cannot prove we placed. A no-state host is NOT an empty host: it is
 # a host whose ownership we cannot establish, so the answer is a named refusal.
@@ -52,9 +55,7 @@ fi
 rm -f "$STATE_FILE"
 rmdir "$STATE_DIR" 2>/dev/null || true
 echo "[omp-receive-uninstall] ownership state removed: $STATE_FILE"
-echo "[omp-receive-uninstall] DONE. Records and sender identity are untouched — this"
-echo "inverse removes only the DOORBELL. A live omp session that already armed keeps its"
-echo "receiver marker until its process exits (the start-key guard retires it then), so"
-echo "an omp TUI still open right now may remain addressable until you close it."
-echo "Birth and the MCP hand are separate inverses: ./run.sh uninstall-omp-bridge ·"
-echo "./run.sh uninstall-omp-mcp"
+echo "[omp-receive-uninstall] DONE. Records are untouched: an omp record stays readable"
+echo "and listed, and no Entwurf rail delivers to it."
+echo "The other three inverses are separate: ./run.sh uninstall-omp-bridge ·"
+echo "./run.sh uninstall-omp-mcp · ./run.sh uninstall-omp-config"

@@ -14,7 +14,7 @@ evidence split, and its three states must not collapse into "macOS is supported"
   (`macos-install-surface`). Weaker than a physical-host doctor green. §1 is
   this surface.
 - **NOT CERTIFIED — pending physical host** — **on macOS**, every garden-native
-  harness rail in §2–§6 (pi, Claude, Copilot, OMP, agy, Codex), marker/request join,
+  harness rail in §2–§6 (pi, Claude, Copilot, agy, Codex), marker/request join,
   ACP turn, mux. Wiring may be written; that is not a rail receipt. The remaining
   unmeasured Darwin doctor reason is per-process environment DISCOVERY
   (start-key is portable).
@@ -39,7 +39,6 @@ The older package, `0.50.0`, ships the Pi 1.4.0 SDK set and requires a Pi 1.4.x 
 | Native durable (`pi-durable`) | supplied by the Entwurf package (#130): Entwurf's owned app carrier plus its exact pi SDK set (1.6.1 in this package; 1.6.0 in published 0.62.0 and 0.63.0; 1.5.2 in published 0.52.0 through 0.61.0; 1.5.0 in historical 0.51.0) as production dependencies — setup PASS when they verify, a named FAIL otherwise (never SKIP) | the `entwurf pi-durable` contact; native birth/LIVE on this supply surface is a separate release proof (§2b) |
 | Claude Code | optional, **`>=2.1.306`** — the exec-form hook floor | Claude ACP auth/runtime and mailbox-backed native citizen |
 | GitHub Copilot CLI | optional-by-presence, operator-installed and authenticated — absent is an explicit setup SKIP; detected composes all four units (birth/MCP/receiver/footer) | self-fetch citizen and visible fresh |
-| OMP (`omp`) | optional-by-presence, operator-installed — absent is an explicit setup SKIP; detected composes all four units (birth/MCP/`tools.xdev` setting/receiver) | self-fetch citizen and visible fresh (accepted on one host — see §4b) |
 | Antigravity `agy` | optional, operator-installed and authenticated | legacy citizen; native push paused (#152) |
 | OpenAI Codex CLI | optional-by-presence, operator-installed and authenticated; detected composes all four operator-owned units (birth/MCP/status-line/terminal-title) and stays non-green until the operator trusts the birth declaration once in a visible Codex; visible fresh also requires the operator-owned app-server, started with `entwurf codex-app-server` in a tmux session of the operator's choosing (#95 D1 retired the fixed `codex` home) | native-push and visible fresh, supported in 0.21.0 |
 
@@ -141,14 +140,14 @@ This owns `~/.local/bin/entwurf` as a symlink to that checkout's `run.sh` and fa
 link is foreign, outside PATH, or shadowed by another command, or if another root still answers to
 a package bin name in PATH or in the global bin dir `pnpm bin -g` / `npm prefix -g` report (it
 removes nothing). It detects and wires
-pi/Claude/agy/Copilot/OMP/Codex by presence and prints a computed per-component
+pi/Claude/agy/Copilot/Codex by presence and prints a computed per-component
 PASS/SKIP/FAIL summary — a detected harness that cannot be completed makes setup exit nonzero.
-A detected `copilot` composes all four native units, and a detected `omp` composes its own four.
+A detected `copilot` composes all four native units.
 A detected Codex install is a supported 0.21.0 path: setup composes its user-scope birth,
 MCP, and status-line atoms but never escalates or starts the app-server. It reports independent
 component outcomes, preserves exact env forwarding and idempotence, and returns a named
 `codex-birth FAIL` until the vendor trust receipt exists.
-§4, §4b, and §4c keep the explicit per-unit install/doctor/inverse surfaces.
+§4 and §4c keep the explicit per-unit install/doctor/inverse surfaces.
 
 ### Stable bins and external MCP hosts
 
@@ -287,7 +286,7 @@ pi -e ./node_modules/@junghanacs/entwurf --list-models entwurf
 The ACP provider, `entwurf-control`, and `model-lock` extensions ship as one set.
 Disable the package as a whole rather than filtering individual entries into a
 partially wired state. A pi-less external-only host can skip this section: no
-delivery rail launches pi, and OMP remains its own binary with its own agent dir.
+delivery rail launches pi.
 
 ### Starting in Herdr by hand
 
@@ -717,161 +716,6 @@ disk; plain `copilot` gets none of this profile. The unattended managed lane use
 `--yolo` because an idle session cannot answer the default interactive approvals
 needed to drain `entwurf_inbox_read`.
 
-## 4b. Optional OMP (`omp`) native citizen — accepted on one Linux host (thinkpad)
-
-This rail is CERTIFIED on Linux (one host, named in the version rule
-below); on macOS it is NOT CERTIFIED — pending physical host. The Darwin
-install fences for `install-omp-bridge` and `install-omp-receive` are
-open (`Linux | Darwin`); a completed install is not a rail receipt.
-
-Four independently owned surfaces, and a boundary that is part of the instructions rather
-than a footnote. Birth, visible identity, who-sent, the MCP hand and RECEIVE are landed, and
-`entwurf_fresh_call` opens an omp sibling on all three public surfaces. The clause 7 LIVE
-receipt has been taken: `smoke-omp-fresh-live` went green on 2026-08-30 (omp 18.0.0, one
-model, one accepted run), which is what `docs/adding-a-harness.md` step 9 asks for and why
-that smoke is wired as a release-gate MUST — the label was never allowed to move ahead of the
-evidence, and it moved only once the evidence existed. Read the receipt itself in DELIVERY.md's
-OMP row; what it does NOT establish is multi-host, multi-model, or repeated fresh calls in one
-process. Open omp yourself and it is a two-way citizen either way — it sends under its own
-garden id and a reply lands on it.
-
-The first turn of a fresh omp sibling is a TWO-STAGE BOOTSTRAP, not a positional prompt: the
-launcher carries `{v,task}` on the fixed registered flag `--entwurf-bootstrap` while the
-caller's address rides the sibling's own process env, and the installed birth extension waits
-until the zero-argument callback tool is actually callable, sends a callback-only prompt, and
-delivers the operator's task only after that exact call succeeds.
-That is a measured correction — the interactive host defers MCP discovery, so a positional
-first turn began before the tool it named existed.
-
-**One operator setting is load-bearing for fresh, not just for receive.** `tools: xdev: false`
-in the omp agent config is checked by the fresh preflight BEFORE any window opens, because the
-vendor default mounts MCP tools as `xd://` devices whose schemas never reach the prompt: a
-sibling launched onto a default-config host would start, look healthy, and be unable to call
-the callback tool at all. A refusal there names `omp-callback-tool-uncallable` and opens
-nothing.
-
-`setup` composes all four omp units when `omp` is on PATH, and the setting is one of them —
-`entwurf setup` writes `tools: xdev: false` itself. The verbs below are the REPAIR path, not
-the install:
-
-```bash
-entwurf install-omp-bridge     # the birth extension, into <omp agent dir>/extensions/
-entwurf install-omp-mcp        # the omp-native entwurf-bridge server
-entwurf install-omp-config     # the operator setting: tools.xdev: false
-entwurf install-omp-receive    # the receiver extension: mailbox watch + doorbell
-
-entwurf doctor-omp-bridge
-entwurf doctor-omp-mcp         # also owns the tools.xdev runtime axis
-entwurf doctor-omp-receive
-```
-
-The setting writer owns exactly the lines it adds and records them, so `uninstall-omp-config`
-takes back its own bytes and nothing else. It refuses a symlinked config, a config it cannot
-parse, and — deliberately — an EXPLICIT `tools: xdev: true`: that is your decision, not drift,
-so setup names it as a component FAIL for you to resolve instead of overwriting it.
-
-Order matters only in one direction: the receiver JOINS the citizen birth mints, and
-announces a tool the MCP hand provides. Install it without them and it will log
-`arm-deferred`, give up after ~20s, and `doctor-omp-receive` will name the missing sibling
-as a note rather than a fault.
-
-### The OMP version rule — a weak floor, deliberately (#91)
-
-**entwurf sets no OMP version floor in code, and will not grow one on schedule.** Detection is
-presence-only (`command -v "${OMP_BIN:-omp}"`); there is no `entwurf.ompFloor`, no coherence
-gate, and no exact pin — unlike Node (`engines.node`), pi (this checkout's predicate, `>=1.6.1 <1.7`) and Claude Code
-(`entwurf.claudeCodeFloor`), each of which has an enforcement point. That asymmetry is a
-decision, not an omission. A floor is the answer to a vendor that fails SILENTLY — Claude Code
-earned one because an older binary validates the exec manifest, drops `args` at runtime, and
-reports success. OMP has never been observed to fail that way, it publishes at close to a
-daily cadence, and when its contact surface breaks the two LIVE smokes go loudly red.
-
-What stands instead is a **weak floor: the last version with a LIVE receipt.**
-
-> **OMP minimum: `18.1.10`** — `[측정 2026-09-04, thinkpad, Linux x86-64, omp/18.1.10]`
-> `smoke-omp-receive-live` 11 assertions ok (garden `20260904T224103-d36fed`) and
-> `smoke-omp-fresh-live` 21 assertions ok (garden `20260904T224132-351877`, model
-> `openai-codex/gpt-5.6-sol`), with `doctor-omp-receive` PASS and `doctor-omp-mcp` ok. That
-> update skipped one minor and ten patches from 18.0.0 and broke nothing.
->
-> **This number moves only when a NEW LIVE receipt exists** — never on a release cadence, a
-> changelog read, or a static gate. Run newer OMP freely; the floor records what was proven,
-> not what is permitted.
->
-> **The drift sentinels are `smoke-omp-fresh-live` and `smoke-omp-receive-live`**, both
-> release-gate MUST steps. Green after an update means keep going. Red means open a NEW issue
-> carrying the first vendor contact point that broke and its reproduction receipt — do not
-> reopen the closed adoption question. If a SILENT failure is ever observed (green smokes over
-> a dead contact point), that is the evidence a real floor needs, and it earns its own issue
-> for the same reason Claude Code's floor exists.
-
-The evidence and the reasoning are in **#91**; this paragraph is its durable form.
-
-**The receiver arms per session, and only for the visible TUI host.** Opening omp arms it;
-`/new` re-arms it for the replacement citizen and retires the previous one; closing omp
-retires it. A task subagent arms nothing. While nothing is armed, dispatch to that garden
-id is the honest `mailbox-undeliverable` refusal — an unarmed receiver is a legible state,
-not a broken one.
-
-`[측정]` This section used to end by saying `setup` did not compose these and the verbs had to
-be run by hand. That is what v0.16.0 actually shipped, and on an operator host it printed a
-green `setup` summary with OMP entirely absent — no extension, no MCP entry, no visible garden
-id. The composition landed afterwards; `docs/adding-a-harness.md` step 10 is the rule that
-keeps the next harness from repeating it.
-
-Both installers resolve the omp agent directory the way omp itself does, and REFUSE rather
-than guess when an inherited `PI_CODING_AGENT_DIR`, `PI_CONFIG_DIR` or `PI_PROFILE` makes it
-ambiguous: omp is a pi fork and reads pi's env vocabulary, so those names no longer say which
-harness they address. Pass `ENTWURF_OMP_AGENT_DIR` if you genuinely mean a non-default one.
-
-Two things the installers deliberately will NOT do. They never adopt an artifact already
-sitting at their path without entwurf's own ownership state — a directory that merely looks
-like our unit could be yours, and adopting it would overwrite it with no way back — so a
-no-state path is a named refusal you resolve by hand. And the MCP writer's target is exactly
-`<resolved omp agent dir>/mcp.json`; there is no path override, so it can never be aimed at
-another tool's config.
-
-**Where an omp citizen's garden artifacts live.** Under `$HOME/.pi/agent/meta-*`, the same
-garden every other citizen uses — and that stays true under `omp --profile work`. omp is a pi
-fork, so the vendor exports `PI_CODING_AGENT_DIR` for every named profile; for entwurf that
-name means pi's persistence root, so honouring it here would put an omp session's record in a
-different store (or in a pi sandbox). For backend omp it is read as the VENDOR's agent dir
-only, and never as a garden root. Its presence on a live omp is normal and is not a fault.
-The four `ENTWURF_META_*` variables remain the way to relocate the garden roots, and for
-backend omp each one must be **absolute or `~`-rooted** (`~` or `~/…`). A relative value is
-refused by name rather than resolved: it would resolve against each process's own working
-directory, and the omp extension and `doctor-omp-bridge` do not share one — the doctor would
-then report on a directory the extension never writes to. A refused value mints nothing and
-turns the doctor's runtime axis red.
-
-**One vendor setting is required, and the default is wrong for a citizen.** omp's
-`tools.xdev` (default ON) mounts MCP tools as `xd://<tool>` devices and removes them from the
-model's top-level toolset, so `entwurf_v2` is reached by WRITING JSON to a virtual file rather
-than by calling a tool — and with `tools.xdevDocs` at its `builtins` default its schema is not
-in the prompt at all. On that default a plain "send this to garden id X" was measured to list
-peers and then CLAIM the send without ever dispatching. Put this in `~/.omp/agent/config.yml`
-and restart the session:
-
-```yaml
-tools:
-  xdev: false
-```
-
-It disables nothing — it exposes every enabled tool top-level, omp's own `lsp`, `debug`,
-`browser` and `ast_edit` included, which the default was hiding as well. Plan mode and staged
-`xd://resolve` / `xd://propose` finalization keep working. The rationale, the numbers and the
-narrower `tools.xdevInlineDevices` alternative are in
-[`external-mcp-host.md`](./external-mcp-host.md).
-
-Birth happens when the TUI OPENS (not on the first prompt, unlike Copilot), and the garden id
-appears on omp's status line as `🪛 <garden-id> omp`. `/new`, fork and in-TUI resume mint the
-replacement session's own record. Task subagents of that session are refused by design — they
-borrow the host's tools under the host's garden id and never get a second address.
-
-The MCP entry deliberately uses the same server key as any Claude Code import so that it
-SHADOWS it; see [`external-mcp-host.md`](./external-mcp-host.md) for why that key is pinned and
-why `disabledServers` is never the way to hide an import.
-
 ## 4c. Optional OpenAI Codex CLI native citizen
 
 ### Three operator decisions before fresh
@@ -1262,9 +1106,8 @@ Setup re-composes every detected harness; use a single `install-*` only to repai
 one unit, and restart existing native processes. Native plugin caches are not live-reload
 safe across launch-contract changes.
 
-On Darwin the four previously closed install fences
-(`install-meta-bridge`, `install-copilot-bridge`, `install-omp-bridge`,
-`install-omp-receive`) now accept `Linux | Darwin` and refuse on the
+On Darwin the previously closed install fences
+(`install-meta-bridge`, `install-copilot-bridge`) now accept `Linux | Darwin` and refuse on the
 real toolchain (python3 / node / harness presence), not the platform
 name. Re-running them writes wiring. `setup` still names every detected
 harness unit FAIL with the §1 Darwin wording — upgrade does not mint a
@@ -1272,7 +1115,7 @@ rail receipt. Doctors refuse on Darwin until a physical-host receipt
 exists.
 
 If install or doctor reports an active citizen generation it cannot read, first distinguish reader-version skew from a genuinely unreadable generation. Roll a stale reader forward and preserve identities and records; only a genuinely unreadable generation, as the [fresh-cut policy](./fresh-cut-policy.md) prescribes, takes the procedure below. Do not fresh-cut merely because an SDK or checkout changed. For a genuinely unreadable generation, do not edit
-records by hand. Close pi, Claude, Copilot, OMP, agy, and Codex sessions first, run
+records by hand. Close pi, Claude, Copilot, agy, and Codex sessions first, run
 `entwurf meta-bridge-fresh-cut`, and read its exit status before any install. Then choose the
 installation mode you actually own:
 
@@ -1314,8 +1157,8 @@ New source on disk is not a fresh runtime. From a checkout, each surface loads d
 |---|---|---|
 | pi-durable host (contact and bridge) | compiled `mcp/entwurf-bridge/dist/…`, even from a checkout (the bootstrap's `PACKAGED_BRIDGE_ENTRY`) | a build, then a new host process |
 | ordinary Pi's built-in MCP bridge | the same compiled `dist` entry (`entwurfBridgeCompiledEntry`); the Pi extension itself loads from the package source | a build, then a new Pi process |
-| an MCP host registered through `start.sh` (Claude Code, Codex, Copilot, OMP, agy) | the TypeScript source in a checkout (compiled only under `node_modules`) | a new bridge child; no build |
-| installed hook/extension copies (Claude Code meta-bridge, Codex birth, Copilot birth and receive, OMP birth and receive) | their own installed copy, neither `dist` nor the checkout source | that unit's owning installer, then a new vendor session |
+| an MCP host registered through `start.sh` (Claude Code, Codex, Copilot, agy) | the TypeScript source in a checkout (compiled only under `node_modules`) | a new bridge child; no build |
+| installed hook/extension copies (Claude Code meta-bridge, Codex birth, Copilot birth and receive) | their own installed copy, neither `dist` nor the checkout source | that unit's owning installer, then a new vendor session |
 
 An already-running process keeps the modules it loaded, whatever is on disk. So, for a host that has to run new bridge code:
 
@@ -1347,7 +1190,7 @@ host verdicts are [BASELINE.md](../BASELINE.md).
 ## Uninstall
 
 Darwin uninstall is open for the same surfaces the installers write
-(the Claude uninstall fence was already open; the four install fences
+(the Claude uninstall fence was already open; the install fences
 now match). Running an inverse on Darwin is cleanup, not a rail
 certification.
 
@@ -1382,3 +1225,58 @@ a registration the state does not own, or a failing vendor list (UNKNOWN, never 
 refuses the whole inverse with zero writes; the state is deleted last, so a partial failure
 keeps a rerun-repair authority.
 A legacy no-state installation is adopted by re-running `install-copilot-bridge` first.
+
+## Removing an earlier OMP install
+
+OMP (`omp`) support was removed from Entwurf on 2026-11-29. No release from that one on
+installs, diagnoses, launches or delivers to an OMP citizen, `entwurf setup` no longer probes
+for `omp`, and `entwurf_fresh_call` no longer accepts it as a backend.
+
+A host that installed OMP with an earlier release (0.16.0 through 0.64.2) still carries four
+things Entwurf wrote inside the vendor's agent directory. Four commands take them back:
+
+```bash
+entwurf uninstall-omp-receive   # <omp agent dir>/extensions/entwurf-receive-omp and its assembly
+entwurf uninstall-omp-bridge    # <omp agent dir>/extensions/entwurf-meta-omp and its assembly
+entwurf uninstall-omp-mcp       # the entwurf-bridge key in <omp agent dir>/mcp.json (the whole file, if the install created it and nothing else is in it)
+entwurf uninstall-omp-config    # the tools.xdev: false line in <omp agent dir>/config.yml
+```
+
+**Scope.** Each command acts only on what its own install-state under
+`$XDG_DATA_HOME/entwurf/omp-{receive,bridge,mcp,config}/` names, and removes that state last.
+A host with no install-state is left alone: the two extension commands refuse by name, and
+the two config commands report nothing to undo. A `config.yml` edited since install, an
+install-state that names another agent directory, a symlinked extension directory, and an
+inherited `PI_CODING_AGENT_DIR`, `PI_CONFIG_DIR` or `PI_PROFILE` (which does not say whether
+it addresses omp or pi) are refused with nothing written; pass `ENTWURF_OMP_AGENT_DIR` when
+you mean a non-default agent directory. Every other server in `mcp.json`, every other
+extension, the vendor's own sessions and OMP itself are not touched. Nothing here uninstalls
+or downgrades OMP.
+
+**What stays.** Records are preserved (AGENTS.md Hard Rule 8). An `omp` garden id stays
+readable and listed, as a retired backend: `entwurf_v2` refuses it by name
+(`backend-retired`) before any probe, and it is not a sender. If the `mcp.json` entry is left
+in place, the bridge it starts exits at once with `omp-backend-retired` and names
+`entwurf uninstall-omp-mcp`.
+
+**An OMP that still starts the bridge is unsupported.** OMP imports Claude Code's MCP
+configuration, so on a host that also uses Claude Code it can start `entwurf-bridge` from that
+import after `uninstall-omp-mcp` has removed Entwurf's own entry. That child carries Claude
+Code's label, not OMP's, so the retired-backend refusal does not see it; under a named OMP
+profile it would also inherit OMP's `PI_CODING_AGENT_DIR`. Entwurf makes no promise about
+such a child: it is not refused, not diagnosed and not a citizen. Keep the import away from
+OMP on the OMP side if you still run it. Evidence state: this path was reasoned from the
+vendor's import behaviour as measured for the removed installer (2026-08-27, omp 18.0.0), and
+has not been re-measured after the removal.
+
+**An installed OMP extension keeps writing until it is removed.** The birth and receive
+extensions of an earlier release run inside OMP, not inside this package, so until the
+commands above remove them they can still write `omp` records and markers into the shared
+store. Today's readers accept such a record and route nothing to it, and that is the whole
+claim: it covers the store as it is at this release, not a later schema those old writers
+were never built against. Remove them rather than leaving them installed.
+
+**End condition.** These four commands are a one-time transition surface, proved by
+`check-omp-uninstall-transition` against a host captured from the last installers. They ship
+in the release that removes OMP support and are removed in the next minor release after it,
+so run them before upgrading past it. After that, the same files can be removed by hand from the paths above.

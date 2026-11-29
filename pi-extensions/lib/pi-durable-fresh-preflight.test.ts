@@ -10,7 +10,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { OMP_BOOTSTRAP_TASK_MAX_CHARS } from "../meta-bridge-omp.ts";
+import { BOOTSTRAP_TASK_MAX_CHARS } from "./bootstrap-payload.ts";
 import {
 	PI_DURABLE_FIRST_INPUT_MAX_CHARS,
 	piDurableFreshPreflight,
@@ -54,7 +54,7 @@ describe("pi-durable fresh preflight", () => {
 	});
 
 	it("[QK:PI-DURABLE-PREFLIGHT-FIRST-INPUT-CAP] the framed first input must fit the bootstrap payload cap, which is the decoder's own", () => {
-		expect(PI_DURABLE_FIRST_INPUT_MAX_CHARS).toBe(OMP_BOOTSTRAP_TASK_MAX_CHARS);
+		expect(PI_DURABLE_FIRST_INPUT_MAX_CHARS).toBe(BOOTSTRAP_TASK_MAX_CHARS);
 		expect(decide({ firstInput: "x".repeat(PI_DURABLE_FIRST_INPUT_MAX_CHARS) })).toBeNull();
 		expect(decide({ firstInput: "x".repeat(PI_DURABLE_FIRST_INPUT_MAX_CHARS + 1) })).toBe(
 			"pi-durable-first-input-too-long",

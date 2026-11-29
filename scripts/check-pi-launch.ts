@@ -193,7 +193,7 @@ exit "\${FAKE_PI_EXIT:-0}"
 			.filter((f) => f.length > 0 && /\.(ts|mjs|js|sh)$/.test(f));
 
 		// Narrowed to the DRIFT class, and the first run is why. A pattern of `--entwurf-…`
-		// swept up `--entwurf-bootstrap` (scripts/check-omp-birth-hook.ts), which is a real and
+		// swept up `--entwurf-bootstrap` (then in a since-removed OMP gate), which is a real and
 		// unrelated flag — this cell is not the registry of every entwurf flag. What it owns is
 		// that no VARIANT of the control flag exists: `--entwurf-controll`, `--entwurf-control-x`
 		// and friends. A wholesale rename to a different word is a different change, and the SSOT

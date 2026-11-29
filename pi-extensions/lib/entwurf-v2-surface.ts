@@ -106,6 +106,9 @@ export function actionableRejectHint(reason: string): string | undefined {
 		case "native-push-paused":
 			// #152: a policy refusal, not a liveness verdict — this dispatch probed and sent nothing.
 			return ENTWURF_REJECT_HINTS["native-push-paused"];
+		case "backend-retired":
+			// OMP removal: a record fact about the product, not a liveness verdict — nothing was probed.
+			return ENTWURF_REJECT_HINTS["backend-retired"];
 		case "renew-in-progress":
 			// #151 R-2: the record marks a /renew transition — a record fact, not a liveness verdict.
 			return ENTWURF_REJECT_HINTS["renew-in-progress"];

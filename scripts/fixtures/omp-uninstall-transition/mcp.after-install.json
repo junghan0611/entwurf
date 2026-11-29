@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "foreign-server": {
+      "command": "true"
+    },
+    "entwurf-bridge": {
+      "command": "bash",
+      "args": [
+        "@REPO@/mcp/entwurf-bridge/start.sh"
+      ],
+      "env": {
+        "ENTWURF_BRIDGE_EXTERNAL_AGENT_ID": "external-mcp/omp"
+      }
+    }
+  }
+}

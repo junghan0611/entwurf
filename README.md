@@ -103,9 +103,9 @@ can leave a visible terminal or tab, and says so. No workbench is a fallback for
 
 | Verb | Tool | What it does | Harnesses |
 |---|---|---|---|
-| **Open** | `entwurf_fresh_call` | Opens a new visible sibling beside the caller — a new Herdr tab, or a tmux window — and hands it a first task. The sibling's own callback supplies its garden id | tmux: pi, pi-durable, Claude Code, Copilot, OMP, Codex. Herdr: pi, pi-durable, Claude Code. Herdr Core: refused by name |
+| **Open** | `entwurf_fresh_call` | Opens a new visible sibling beside the caller — a new Herdr tab, or a tmux window — and hands it a first task. The sibling's own callback supplies its garden id | tmux: pi, pi-durable, Claude Code, Copilot, Codex. Herdr: pi, pi-durable, Claude Code. Herdr Core: refused by name |
 | **Reopen** | `entwurf_resume_call`; from a terminal, `entwurf resume` | Reopens a dormant sibling under the same garden id, its record selecting the native session, in a tmux window, a Herdr tab or a Herdr Core terminal. Submits no prompt | pi, pi-durable, Claude Code. Into Herdr Core the cells differ by caller and by the core's `PATH`: [table](./docs/workbench-rails.md#table-1--reopening-the-same-id) |
-| **Message** | `entwurf_v2` | Delivers to an existing sibling over its own rail. Starts no process | pi, pi-durable, Claude Code, Copilot, OMP, Codex |
+| **Message** | `entwurf_v2` | Delivers to an existing sibling over its own rail. Starts no process | pi, pi-durable, Claude Code, Copilot, Codex |
 | **Retire** | `entwurf_retire_call` | One guarded attempt on one sibling the human operator explicitly named. The record stays for a later same-id return | pi, Claude Code |
 
 Every verb returns a receipt, not the sibling's turn result. Capabilities differ by rail, so a
@@ -276,7 +276,7 @@ prompt is submitted.
 ### `entwurf_v2` — canonical dispatch verb
 
 ```text
-pi / pi-durable / Claude Code / Copilot / OMP / Antigravity / Codex
+pi / pi-durable / Claude Code / Copilot / Antigravity / Codex
   → record-backed garden id
     → entwurf_v2
       → control-socket | self-fetch mailbox | native-push

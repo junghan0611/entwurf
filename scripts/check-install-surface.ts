@@ -587,6 +587,50 @@ const operatorCmds = [...targets].filter(([cmd, ts]) => !isDevGate(cmd) && ts.le
 			receipt:
 				"pi/pi-durable/bootstrap.mjs parseArgs: --session in VALUE_FLAGS; session-continue-exclusive, session-resume-exclusive and fresh-only-argument-with-session beside resume-continue-exclusive and the --resume/--continue fresh-only refusals (#157 G3 B-L1)",
 		},
+		// OMP removal (2026-11-29): the four kept inverses say what they are now, and three pages stop
+		// naming a harness that is no longer composed, installed or admitted.
+		{
+			old: "honest inverse from install-state: takes back exactly the recorded line(s), removes the file only when entwurf created it, REFUSES when the config changed since install",
+			next: "One-time transition surface: OMP support was removed on 2026-11-29 and this inverse is kept only for a host that installed it with an earlier release (docs/setup-clean-host.md, Removing an earlier OMP install). Takes back exactly the line(s) the recorded install-state names from <omp agent dir>/config.yml, removes the file only when entwurf created it, REFUSES when the config changed since install",
+			receipt:
+				"run.sh `uninstall-omp-config)` arm and its script: OMP support was removed on 2026-11-29, the inverse is kept as a one-time transition surface, and check-omp-uninstall-transition proves what it removes and refuses",
+		},
+		{
+			old: "honest inverse from install-state (exact unit dir + recorded entry; no-state host REFUSES; state deleted LAST). Records already minted are preserved",
+			next: "One-time transition surface: OMP support was removed on 2026-11-29 and this inverse is kept only for a host that installed it with an earlier release (docs/setup-clean-host.md, Removing an earlier OMP install). Removes the birth extension by its install-state (exact unit dir + recorded entry; a no-state host REFUSES; state deleted LAST). Records are preserved",
+			receipt:
+				"run.sh `uninstall-omp-bridge)` arm and its script: OMP support was removed on 2026-11-29, the inverse is kept as a one-time transition surface, and check-omp-uninstall-transition proves what it removes and refuses",
+		},
+		{
+			old: "honest inverse from install-state; records and sender identity untouched. A session that ALREADY armed keeps its marker until its process exits",
+			next: "One-time transition surface: OMP support was removed on 2026-11-29 and this inverse is kept only for a host that installed it with an earlier release (docs/setup-clean-host.md, Removing an earlier OMP install). Removes the receiver extension by its install-state (exact unit dir + recorded entry; a no-state host REFUSES; state deleted LAST). Records are untouched",
+			receipt:
+				"run.sh `uninstall-omp-receive)` arm and its script: OMP support was removed on 2026-11-29, the inverse is kept as a one-time transition surface, and check-omp-uninstall-transition proves what it removes and refuses",
+		},
+		{
+			old: "honest inverse from install-state (restores the preimage, or removes a file we created); the Claude import becomes effective again",
+			next: "One-time transition surface: OMP support was removed on 2026-11-29 and this inverse is kept only for a host that installed it with an earlier release (docs/setup-clean-host.md, Removing an earlier OMP install). Removes the entwurf-bridge key from <omp agent dir>/mcp.json by its install-state (restores the preimage, or removes a file entwurf created); every other server is kept",
+			receipt:
+				"run.sh `uninstall-omp-mcp)` arm and its script: OMP support was removed on 2026-11-29, the inverse is kept as a one-time transition surface, and check-omp-uninstall-transition proves what it removes and refuses",
+		},
+		{
+			old: "PASS/SKIP/FAIL for pi/claude/agy/copilot/omp/codex",
+			next: "PASS/SKIP/FAIL for pi/claude/agy/copilot/codex",
+			receipt:
+				"run.sh setup_all: no omp probe or composition remains; smoke-setup-verdict S-1/S-9c hold the five harness SKIPs",
+		},
+		{
+			old: "of the Copilot and OMP birth installers actually RUN (",
+			next: "of the Copilot birth installer actually RUNS (",
+			receipt:
+				"run.sh check_pack_install: the installed install-omp-bridge block left with the installer; the installed Copilot birth block is unchanged",
+		},
+		{
+			old: "Every citizen backend is fresh-openable or a declared pre-#82 legacy admission whose exception a reader finds in DELIVERY.md",
+			next: "Every citizen backend is fresh-openable, a declared pre-#82 legacy admission whose exception a reader finds in DELIVERY.md, or a retired backend (exactly the product's RETIRED_BACKENDS, documented there, with no rail that routes to it)",
+			receipt:
+				"scripts/check-harness-admission-parity.ts state (d): RETIRED held equal to RETIRED_BACKENDS, its DELIVERY.md sentence, and no fresh-call, sender or delivery route",
+		},
 	];
 	const respelled = oldUsage.split("\n").filter((l) => respell(l) !== l).length;
 	let expectedCatalog = oldUsage.split("\n").map(respell).join("\n");
@@ -596,6 +640,33 @@ const operatorCmds = [...targets].filter(([cmd, ts]) => !isDevGate(cmd) && ts.le
 	for (const a of literalAmendments) {
 		if (expectedCatalog.split(a.old).length !== 2) amendmentProblems.push(`not exactly once in the fixture: ${a.old}`);
 		expectedCatalog = expectedCatalog.replace(a.old, a.next);
+	}
+	// A line the old usage had and the product no longer does: a command removed with its arm. Each
+	// name must be exactly one fixture line; that line leaves, nothing else moves. OMP removal
+	// (2026-11-29): the installers, doctors, smokes and gates of the retired backend. Receipt for all
+	// of them: run.sh has no such case label or gate function (S9i's inventory is read from run.sh).
+	const removedCommands: string[] = [
+		"check-omp-birth-hook",
+		"check-omp-fresh-preflight",
+		"smoke-omp-fresh-live",
+		"smoke-omp-receive-live",
+		"smoke-omp-bridge-state",
+		"install-omp-config",
+		"install-omp-bridge",
+		"doctor-omp-bridge",
+		"install-omp-receive",
+		"doctor-omp-receive",
+		"omp-receive-facts",
+		"install-omp-mcp",
+		"doctor-omp-mcp",
+		"smoke-omp-mcp-state",
+	];
+	for (const name of removedCommands) {
+		const rows = expectedCatalog.split("\n");
+		const at = rows.flatMap((l, i) => (l.startsWith(`  entwurf ${name} `) ? [i] : []));
+		if (at.length !== 1) amendmentProblems.push(`removed command not exactly one fixture line: ${name}`);
+		else rows.splice(at[0], 1);
+		expectedCatalog = rows.join("\n");
 	}
 	// A line the old usage never had: a debt name described since, inserted right after the fixture
 	// line it belongs beside. The text is a reviewed literal whose receipt is the arm it describes.
@@ -722,6 +793,18 @@ const operatorCmds = [...targets].filter(([cmd, ts]) => !isDevGate(cmd) && ts.le
 			line: "  entwurf openclaw-birth              # #160: the one writer of `openclaw` records. Checks the key against this host's openclaw-citizens.json, requires the declared Gateway's sessions.describe to answer alive, then upserts openclaw:<scope>:<sessionKey> idempotently (a re-birth attaches to the same garden id). --cwd is explicit, absolute and normalized; the directory's existence is not checked (no OpenClaw read RPC returns a session root). Prints one JSON line {action,gardenId,nativeSessionId,cwd}; any refusal throws (exit 1); wrong argv exit 2 (--scope <s> --session-key <agent:<id>:<key>> --cwd <absolute normalized path>)",
 			receipt:
 				"run.sh `openclaw-birth)` arm -> scripts/openclaw-birth.ts: exactly --scope/--session-key/--cwd else usage exit 2; birthOpenclawCitizen declaration -> adapter probe alive -> upsert, refusals throw (exit 1); prints {action,gardenId,nativeSessionId,cwd} (#160)",
+		},
+		// OMP removal: the retired-backend mutant execution coordinate, right after the paused one.
+		{
+			after: "  entwurf check-native-push-paused   # ",
+			line: "  entwurf check-backend-retired      # mutant execution coordinate: run_vitest over backend-retired.test.ts alone — a retired backend (omp) keeps readable, listed records while entwurf_v2 refuses it by name before any probe with mailbox, store, receiver and lock bytes unchanged, the sender resolver gives its marker no identity, and a bridge started under its external label exits before creating a meta root. Same file check-tests-beside-behavior already runs.",
+			receipt: "run.sh check_backend_retired -> run_vitest over pi-extensions/lib/backend-retired.test.ts",
+		},
+		// OMP removal: the proof behind the four kept inverses, right after the last of them.
+		{
+			after: "  entwurf uninstall-omp-mcp           # ",
+			line: "  entwurf check-omp-uninstall-transition  # deterministic gate for the four uninstall-omp-* commands: plants a host captured from the last installers (scripts/fixtures/omp-uninstall-transition) in a sandbox and drives the commands through run.sh — units, assemblies and states gone, config.yml byte-identical to its pre-install capture, mcp.json keeping the operator's server; no-state, edited-config, foreign-state, symlink and ambiguous-agent-dir hosts refuse with zero writes. No vendor binary, no host path",
+			receipt: "run.sh check_omp_uninstall_transition -> scripts/check-omp-uninstall-transition.sh",
 		},
 	];
 	for (const ins of insertedLines) {
@@ -1107,9 +1190,14 @@ const operatorCmds = [...targets].filter(([cmd, ts]) => !isDevGate(cmd) && ts.le
 	// Moved for #173 C3: the same `resume)` arm now hands the typed-in directory over first
 	// (`--caller-cwd "$PWD"`) and its comment says so; no label added or removed (138 labels). The diff
 	// against the 689365f8… case is that one arm's comment and its run_ts line.
-	const REVIEWED_CASE_SHA256 = "dfddda9846a2a9f67bd7e5cf7206f4a5bc593702f3f2524160f477f83c6b0115";
+	// Moved for the OMP removal (2026-11-29): fourteen arms left (check-omp-birth-hook,
+	// smoke-omp-receive-live, the three smoke-omp-*-state, install and doctor for the omp bridge,
+	// receive and mcp units, install-omp-config, check-omp-receive-arm, omp-receive-facts), and the four
+	// kept `uninstall-omp-*` arms were rewritten under one comment naming them a one-time transition
+	// surface (138 -> 124 labels, re-reviewed: no label added; the two that were debt left the debt set).
+	const REVIEWED_CASE_SHA256 = "a7dfda153896b17e1800302fdaa4e749fc9b04965d747e46089080be78e9b68f";
 	ok(
-		"[QK:CLI-HELP-DISPATCH-REVIEWED] S9h the case the operator labels are read from is the reviewed ce92dc7 case plus its reviewed #153, #157, #160, #151 and #173 amendments, byte for byte",
+		"[QK:CLI-HELP-DISPATCH-REVIEWED] S9h the case the operator labels are read from is the reviewed ce92dc7 case plus its reviewed #153, #157, #160, #151, #173 and OMP-removal amendments, byte for byte",
 		start > 0 && caseAt > start && sha256(RUN_SH.slice(caseAt, end)) === REVIEWED_CASE_SHA256,
 		"the top-level case changed: re-review its labels against ENTWURF-CLI.json and the debt below, then move the pin",
 	);
@@ -1205,7 +1293,8 @@ const operatorCmds = [...targets].filter(([cmd, ts]) => !isDevGate(cmd) && ts.le
 
 	// The commands that had no line in the ce92dc7 usage, computed from that commit's run.sh with
 	// the reader above. The set only shrinks: a new command arrives with its description, and a
-	// described debt name leaves this list in the same change.
+	// described debt name leaves this list in the same change. So does a removed one: the OMP removal
+	// (2026-11-29) took `check-omp-receive-arm` and `smoke-omp-receive-state` out with their commands.
 	const DESCRIPTION_DEBT = new Set([
 		"check-acp-backend-preflight",
 		"check-acp-carrier-augment",
@@ -1257,7 +1346,6 @@ const operatorCmds = [...targets].filter(([cmd, ts]) => !isDevGate(cmd) && ts.le
 		"check-mux-launch-tmux",
 		"check-mux-placement",
 		"check-mux-placement-tmux",
-		"check-omp-receive-arm",
 		"check-pack-win32-carrier",
 		"check-pi-import-surface",
 		"check-pi-launch",
@@ -1291,7 +1379,6 @@ const operatorCmds = [...targets].filter(([cmd, ts]) => !isDevGate(cmd) && ts.le
 		"smoke-herdr-plugin-build-live",
 		"smoke-herdr-raw-install-live",
 		"smoke-mux-fresh-call-live",
-		"smoke-omp-receive-state",
 		"smoke-pi-provider-state",
 		"wire-agy-bridge",
 		"wire-agy-hooks",

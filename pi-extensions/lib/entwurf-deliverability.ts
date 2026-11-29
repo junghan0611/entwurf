@@ -138,11 +138,6 @@ export function receiverMarkerMatchesIdentity(
 // exactly this reason ("the marker records which, because the pid a reader verifies
 // differs" — AGENTS.md, self-fetch domain), so it is the axis, not `backend`.
 //
-// `omp-host` is a CANDIDATE, deliberately not admitted here: OMP already retires the
-// previous garden in-process on its `/new` edge (the unarm the claude hook lacked),
-// so the cell this join closes has a different owner there. Admitting it needs its
-// own measurement, not this file's optimism.
-//
 // `pi-durable-host` is admitted because the join holds by construction: the durable contact
 // writes its sender marker under the host's own pid and arms its watch in that same process
 // (`meta-bridge-pi-durable.ts`), so the receiver marker's `ownerPid` IS the sender-marker key.

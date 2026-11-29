@@ -818,18 +818,6 @@ check_entwurf_capabilities() {
   run_ts scripts/check-entwurf-capabilities.ts
 }
 
-smoke_omp_fresh_live() {
-  # #87 Bundle C acceptance, RELEASE MUST. Opens omp as ONE visible fresh sibling through
-  # the PUBLIC entwurf_fresh_call surface in a private tmux server, correlates the exact
-  # nonce callback to a garden id from the SENDER ENVELOPE, then delivers an addressed
-  # message the sibling drains in that same native session. Decides its own outcome: omp
-  # absent from FRESH_CALL_BACKENDS or without a mailbox rail is a protocol SKIP, LIVE!=1
-  # is a protocol SKIP, and once the composition offers the backend every missing
-  # prerequisite is a FAIL. Writes into the REAL meta roots — the extensions run inside the
-  # launched omp process and no env carrier on the fresh argv could fence them.
-  run_ts scripts/smoke-omp-fresh-live.ts
-}
-
 smoke_pi_durable_fresh_live() {
   # #129 first-admission acceptance, RELEASE MUST: docs/adding-a-harness.md step 9 clause 7 and
   # the two cross-harness dispatch receipts. A collector fixture opens a REAL visible Pi through
@@ -853,17 +841,6 @@ smoke_codex_fresh_live() {
   # travel in receipts and Codex/app-server-MCP/outbound-Pi sessions must be identical.
   # LIVE!=1 is the only host-prerequisite SKIP after admission; missing facts FAIL.
   run_ts scripts/smoke-codex-fresh-live.ts
-}
-
-check_omp_fresh_preflight() {
-  # #87 Bundle C. The OMP fresh preflight REPRODUCES two resolvers that already exist
-  # in this repo in another language — omp_agent_dir (scripts/omp-bridge-oracle.sh) and
-  # the tools.xdev half of scripts/omp-tool-surface.py — because the preflight runs from
-  # two different emit depths and cannot resolve a sibling script by relative path. A
-  # reproduction nothing compares is a divergence with a date on it, so this drives the
-  # SHIPPED shell and python leaves and requires the TS half to agree, refusals included.
-  # Never asks the resolver under test to confirm itself. Fixtures only; never reads ~/.omp.
-  run_ts scripts/check-omp-fresh-preflight.ts
 }
 
 check_harness_admission_parity() {
@@ -1249,6 +1226,24 @@ check_native_push_paused() {
   run_vitest pi-extensions/lib/native-push/paused.test.ts
 }
 
+check_backend_retired() {
+  # MUTANT EXECUTION COORDINATE, not a discovery path — backend-retired.test.ts is found by
+  # check-tests-beside-behavior like every other beside-behaviour lane. This case exists because
+  # the four OMP-RETIRED mutants name it as gate argv; the narrow file filter keeps them from
+  # re-running every beside-behaviour test. It stays inside check:contracts for the same reason
+  # as check-native-push-paused above.
+  section "retired backend (OMP): records read, no route (mutant execution coordinate)"
+  run_vitest pi-extensions/lib/backend-retired.test.ts
+}
+
+check_omp_uninstall_transition() {
+  # The proof behind the four kept `uninstall-omp-*` arms. The installers are gone, so the
+  # subject is a host CAPTURED from the last ones (scripts/fixtures/omp-uninstall-transition),
+  # planted in a sandbox. A shell gate because its subject is four shell entry points.
+  section "OMP uninstall transition: a captured install is taken back, nothing else moves"
+  (cd "$REPO_DIR" && bash scripts/check-omp-uninstall-transition.sh)
+}
+
 check_chain_terminus_publication() {
   # MUTANT EXECUTION COORDINATE for the CHAIN-TERMINUS-WAITS-FOR-SIGNAL mutant: run_vitest over
   # test/chain-terminus-publication.test.ts alone — the terminus wait of smoke-entwurf-chain-live
@@ -1539,10 +1534,6 @@ check_mux_fresh_call() {
   # copilot-fresh-preflight and codex-fresh-preflight ride here rather than in
   # separate gates: each exists only as freshCall's pre-mutation branch, and
   # splitting one would let the two halves of a refusal be certified separately.
-  # omp-fresh-bootstrap.contract rides here for the same reason and one more: it is the ONLY
-  # place the launcher's payload and the installed birth extension's decoder are read together.
-  # They ship in different directories and cannot import each other (#87 Bundle C), so this
-  # lane is what keeps a deliberate duplication from becoming drift.
   # tmux-coordinate-row rides here because it is the parse every tmux COORDINATE in this lane's
   # LIVE siblings depends on, and because it is the only half of a measured LIVE failure that a
   # deterministic gate can own: the row is the input, so no tmux and no model turn is needed.
@@ -1555,7 +1546,7 @@ check_mux_fresh_call() {
   # codex-socket-listener rides here for the same reason (#128): it is the ownership precondition
   # of smoke-codex-fresh-live, judged on synthetic wrapper/self shapes and observed on a throwaway
   # wrapper → listener pair of its own, so no Codex, no app-server and no model turn is needed.
-  run_vitest test/mux-fresh-call.test.ts test/fresh-call-composition.contract.test.ts test/copilot-fresh-preflight.test.ts test/codex-fresh-preflight.test.ts test/fresh-call-surfaces.contract.test.ts test/fresh-call-provider.contract.test.ts test/omp-fresh-bootstrap.contract.test.ts test/tmux-coordinate-row.test.ts test/codex-fresh-live-protocol.test.ts test/codex-caller-seat.test.ts test/pi-durable-fresh-live-receipts.test.ts test/codex-socket-listener.test.ts
+  run_vitest test/mux-fresh-call.test.ts test/fresh-call-composition.contract.test.ts test/copilot-fresh-preflight.test.ts test/codex-fresh-preflight.test.ts test/fresh-call-surfaces.contract.test.ts test/fresh-call-provider.contract.test.ts test/tmux-coordinate-row.test.ts test/codex-fresh-live-protocol.test.ts test/codex-caller-seat.test.ts test/pi-durable-fresh-live-receipts.test.ts test/codex-socket-listener.test.ts
 }
 
 check_agent_guidance_beside() {
@@ -3929,9 +3920,6 @@ check_pack() {
     "mcp/entwurf-bridge/dist/pi-extensions/lib/openclaw-birth.js"
     "mcp/entwurf-bridge/dist/pi-extensions/lib/openclaw-citizens.js"
     "mcp/entwurf-bridge/dist/pi-extensions/lib/native-push/openclaw-gateway.js"
-    # #87 Bundle B — omp-receive-doctor drives this operator projection through
-    # run.sh, so installed node_modules must have the compiled twin too.
-    "mcp/entwurf-bridge/dist/scripts/omp-receive-facts.js"
     # 0.12.5 — the node_modules-safe plugin hook + its lib. install-meta-bridge copies
     # these compiled JS into the assembled plugin when installed (raw .ts can't
     # strip-types under node_modules). meta-session.js is shared with the store-doctor
@@ -3940,12 +3928,9 @@ check_pack() {
     # #82 — the Copilot birth entry's compiled closure, for the same node_modules
     # strip-types refusal that forces the Claude one.
     "mcp/entwurf-bridge/dist/pi-extensions/meta-bridge-hook-copilot.js"
-    # #87 — the OMP birth entry's compiled closure. install-omp-bridge SELECTS this path
-    # under node_modules, and docs/setup-clean-host.md tells operators to run that installer,
-    # so its absence is not a degraded path: the installed installer dies at its own artifact
-    # check before assembling anything. The unit skeleton's package.json below is the other
-    # half — the installer copies it, and `pi/` ships per-FILE.
-    "mcp/entwurf-bridge/dist/pi-extensions/meta-bridge-omp.js"
+    # The `{v,task}` bootstrap payload leaf: pi/pi-durable/bootstrap.mjs imports this compiled
+    # path by name, so it is pinned by name rather than left to the emit graph.
+    "mcp/entwurf-bridge/dist/pi-extensions/lib/bootstrap-payload.js"
     "mcp/entwurf-bridge/dist/pi-extensions/meta-bridge-pi-durable.js"
     "mcp/entwurf-bridge/dist/pi-extensions/lib/pi-durable-runtime.js"
     "mcp/entwurf-bridge/dist/pi-extensions/lib/pi-durable-fresh-preflight.js"
@@ -3962,7 +3947,6 @@ check_pack() {
     "pi/pi-durable/carrier/program-status.js"
     "pi/pi-durable/carrier/subagent.js"
     "pi/pi-durable/carrier/LICENSE"
-    "pi/meta-bridge-omp/entwurf-meta-omp/package.json"
     "mcp/entwurf-bridge/dist/pi-extensions/lib/meta-session.js"
     # #78 — the Windows preview loader. The compiled meta-session reaches it only through a
     # win32-only createRequire, not the import graph, so its compiled copy is pinned by name.
@@ -4601,7 +4585,7 @@ ORACLE
     local host_bin="$host_old/node_modules/.bin/pi"
     [ "$cell" = aligned ] && host_bin="$box/pd-aligned/node_modules/.bin/pi"
     rc=0; out=$(cd "$box" && env "${host_env[@]}" PI_BIN="$host_bin" CLAUDE_BIN="$box/definitely-absent" AGY_BIN="$box/definitely-absent" \
-      COPILOT_BIN="$box/definitely-absent" OMP_BIN="$box/definitely-absent" CODEX_BIN="$box/definitely-absent" \
+      COPILOT_BIN="$box/definitely-absent" CODEX_BIN="$box/definitely-absent" \
       "$l1s/node_modules/.bin/entwurf" setup "$host_proj" 2>&1) || rc=$?
     if ! grep -q "pi-durable: PASS" <<<"$out"; then
       fail "[check-pack-install] host $cell: the native pi-durable row must stay PASS whatever the PATH host is:"; echo "$out" | tail -20 | sed 's/^/    /' >&2; return 1
@@ -4979,20 +4963,15 @@ _check_pack_install_impl() {
     "mcp/entwurf-bridge/dist/pi-extensions/lib/openclaw-birth.js"
     "mcp/entwurf-bridge/dist/pi-extensions/lib/openclaw-citizens.js"
     "mcp/entwurf-bridge/dist/pi-extensions/lib/native-push/openclaw-gateway.js"
-    # #87 Bundle B — omp-receive-doctor reaches this through the installed dispatcher.
-    "mcp/entwurf-bridge/dist/scripts/omp-receive-facts.js"
     # 0.12.5 — node_modules-safe plugin hook + lib (see check-pack). The installed
     # hook regression below runs exactly this compiled JS from under node_modules.
     "mcp/entwurf-bridge/dist/pi-extensions/meta-bridge-hook.js"
     # #82 — the Copilot birth entry's compiled closure, for the same node_modules
     # strip-types refusal that forces the Claude one.
     "mcp/entwurf-bridge/dist/pi-extensions/meta-bridge-hook-copilot.js"
-    # #87 — the OMP birth entry's compiled closure. install-omp-bridge SELECTS this path
-    # under node_modules, and docs/setup-clean-host.md tells operators to run that installer,
-    # so its absence is not a degraded path: the installed installer dies at its own artifact
-    # check before assembling anything. The unit skeleton's package.json below is the other
-    # half — the installer copies it, and `pi/` ships per-FILE.
-    "mcp/entwurf-bridge/dist/pi-extensions/meta-bridge-omp.js"
+    # The `{v,task}` bootstrap payload leaf: pi/pi-durable/bootstrap.mjs imports this compiled
+    # path by name, so it is pinned by name rather than left to the emit graph.
+    "mcp/entwurf-bridge/dist/pi-extensions/lib/bootstrap-payload.js"
     "mcp/entwurf-bridge/dist/pi-extensions/meta-bridge-pi-durable.js"
     "mcp/entwurf-bridge/dist/pi-extensions/lib/pi-durable-runtime.js"
     "mcp/entwurf-bridge/dist/pi-extensions/lib/pi-durable-fresh-preflight.js"
@@ -5009,7 +4988,6 @@ _check_pack_install_impl() {
     "pi/pi-durable/carrier/program-status.js"
     "pi/pi-durable/carrier/subagent.js"
     "pi/pi-durable/carrier/LICENSE"
-    "pi/meta-bridge-omp/entwurf-meta-omp/package.json"
     "mcp/entwurf-bridge/dist/pi-extensions/lib/meta-session.js"
     "scripts/postinstall-chmod.cjs"
     "pi/entwurf-capabilities.json"
@@ -5713,21 +5691,10 @@ sys.exit(0 if any(isinstance(s,str) and s.rstrip('/')== '$npm2_pkg' for s in src
   # mode=installed decided by name before anything else, NO pnpm bootstrap inside
   # node_modules, every harness explicit zero-state SKIP, stable bins PASS as
   # npm-provided, core bridge boundary PASS, computed green, zero
-  # harness/auth writes. Harness probes are pinned absent via the SIX
-  # PI_BIN/CLAUDE_BIN/AGY_BIN/COPILOT_BIN/OMP_BIN/CODEX_BIN seams so the gate host's real
-  # harnesses never leak in.
-  #
-  # OMP_BIN was MISSING here from the 0.16.0 OMP admission until 2026-09-06, while
-  # the two sibling fixtures (`smoke-setup-verdict.sh:70`,
-  # `check-setup-qualification.sh:76`) both carried it. On a host that HAS omp on
-  # PATH the row's own premise was false: setup detected omp, and the omp config /
-  # receiver installers then refused — correctly — because this row also exports
-  # `PI_CODING_AGENT_DIR`, which omp reads too, so the target directory is
-  # ambiguous. Nothing was wrong with the product; the fixture was. It stayed
-  # invisible because CI runners carry no omp AND `release_gate()` does not run
-  # this gate (it is prepublishOnly + the CI install-surface job). The skip probe
-  # below now requires SIX zero-states, so a seventh harness cannot be admitted
-  # while this seam is quietly left behind again.
+  # harness/auth writes. Harness probes are pinned absent via the FIVE
+  # PI_BIN/CLAUDE_BIN/AGY_BIN/COPILOT_BIN/CODEX_BIN seams so the gate host's real
+  # harnesses never leak in. The skip probe below requires the same FIVE zero-states, so a
+  # harness cannot be admitted to setup while its seam is left behind here.
   local setup_home="$npm_tmp/setuphome" setup_proj="$npm_tmp/setupproj" setup_out setup_rc setup_auth
   mkdir -p "$setup_home/.pi/agent" "$setup_proj"
   setup_auth="$setup_home/.pi/agent/auth.json"
@@ -5738,7 +5705,7 @@ sys.exit(0 if any(isinstance(s,str) and s.rstrip('/')== '$npm2_pkg' for s in src
   setup_out=$(HOME="$setup_home" XDG_DATA_HOME="$setup_home/.local/share" XDG_STATE_HOME="$setup_home/.local/state" \
     XDG_CACHE_HOME="$setup_home/.cache" XDG_CONFIG_HOME="$setup_home/.config" PI_CODING_AGENT_DIR="$setup_home/.pi/agent" \
     PI_BIN="$npm_tmp/definitely-absent" CLAUDE_BIN="$npm_tmp/definitely-absent" AGY_BIN="$npm_tmp/definitely-absent" \
-    COPILOT_BIN="$npm_tmp/definitely-absent" OMP_BIN="$npm_tmp/definitely-absent" CODEX_BIN="$npm_tmp/definitely-absent" \
+    COPILOT_BIN="$npm_tmp/definitely-absent" CODEX_BIN="$npm_tmp/definitely-absent" \
     "$npmroot/node_modules/.bin/entwurf" setup "$setup_proj" 2>&1)
   setup_rc=$?
   set -e
@@ -5758,7 +5725,7 @@ sys.exit(0 if any(isinstance(s,str) and s.rstrip('/')== '$npm2_pkg' for s in src
     return 1
   fi
   local skip_probe
-  for skip_probe in "pi: SKIP" "claude: SKIP" "agy: SKIP" "copilot: SKIP" "omp: SKIP" "codex: SKIP"; do
+  for skip_probe in "pi: SKIP" "claude: SKIP" "agy: SKIP" "copilot: SKIP" "codex: SKIP"; do
     if ! grep -q "$skip_probe" <<<"$setup_out"; then
       fail "[QK:CODEX-PACK-SETUP-ZERO-STATE] [check-pack-install] installed all-absent setup missing explicit zero-state '$skip_probe':"
       echo "$setup_out" | tail -25 | sed 's/^/    /' >&2
@@ -5816,7 +5783,7 @@ sys.exit(0 if any(isinstance(s,str) and s.rstrip('/')== '$npm2_pkg' for s in src
   setup_out=$(HOME="$cop_setup_home" XDG_DATA_HOME="$cop_setup_home/.local/share" XDG_STATE_HOME="$cop_setup_home/.local/state" \
     XDG_CACHE_HOME="$cop_setup_home/.cache" XDG_CONFIG_HOME="$cop_setup_home/.config" PI_CODING_AGENT_DIR="$cop_setup_home/.pi/agent" \
     PI_BIN="$npm_tmp/definitely-absent" CLAUDE_BIN="$npm_tmp/definitely-absent" AGY_BIN="$npm_tmp/definitely-absent" \
-    OMP_BIN="$npm_tmp/definitely-absent" CODEX_BIN="$npm_tmp/definitely-absent" \
+    CODEX_BIN="$npm_tmp/definitely-absent" \
     COPILOT_BIN="$cop_fake/copilot" PATH="$cop_fake:$npmroot/node_modules/.bin:$PATH" \
     "$npmroot/node_modules/.bin/entwurf" setup "$cop_setup_proj" 2>&1)
   setup_rc=$?
@@ -6031,75 +5998,6 @@ SH
   rm -rf "$cop_store"
   echo "[check-pack-install] installed Copilot birth unit assembles its compiled branch and mints a citizen from a no-argv launch"
 
-  # --- #87: the OMP birth unit's INSTALLED-PACKAGE branch ---------------------
-  # Same shape and same reason as the Copilot cell above, and it is here because the gap it
-  # closes was REAL, not theoretical: the compiled entry this installer selects under
-  # node_modules was in no emit include and no artifact list, so `entwurf install-omp-bridge`
-  # — which docs/setup-clean-host.md tells operators to run — died at its own artifact check
-  # on every installed host while every gate stayed green (Terra amendment review, #87 A1).
-  # The list entries above make that artifact's ABSENCE loud; this RUNS it, which is the half
-  # Hard Rule 11 says a list can never stand in for.
-  #
-  # No omp binary is faked into doing anything: the installer only asks whether one is on
-  # PATH (entwurf never installs a harness), and the unit is a module the vendor imports, not
-  # a process we launch — so the exercise imports the placed artifact the way omp does.
-  local omp_agent="$npm_tmp/omp-agent" omp_home="$npm_tmp/omp-home" omp_bin="$npm_tmp/omp-bin" omp_log
-  mkdir -p "$omp_agent" "$omp_home" "$omp_bin"
-  printf '#!/usr/bin/env bash\nexit 0\n' > "$omp_bin/omp"
-  chmod +x "$omp_bin/omp"
-  if ! omp_log=$(HOME="$omp_home" XDG_DATA_HOME="$omp_home/.local/share" ENTWURF_OMP_AGENT_DIR="$omp_agent" PATH="$omp_bin:$npmroot/node_modules/.bin:$PATH" "$npm_pkg/run.sh" install-omp-bridge 2>&1); then
-    fail "[check-pack-install] installed install-omp-bridge failed:"
-    echo "$omp_log" | tail -20 | sed 's/^/    /' >&2
-    return 1
-  fi
-  local omp_unit="$omp_agent/extensions/entwurf-meta-omp"
-  # Branch SELECTION, pinned exactly as the Copilot cell pins its own: an installed package
-  # must place the compiled entry and NO raw .ts, or the fire below could pass on a layout
-  # that silently chose the dev-clone branch.
-  if [ ! -f "$omp_unit/index.js" ] || [ -f "$omp_unit/index.ts" ]; then
-    fail "[check-pack-install] installed install-omp-bridge did not select the compiled branch (want index.js, no raw .ts) in $omp_unit"
-    ls -l "$omp_unit" 2>/dev/null | sed 's/^/    /' >&2 || true
-    return 1
-  fi
-  if [ ! -f "$omp_unit/lib/meta-session.js" ] || [ ! -f "$omp_unit/entwurf-capabilities.json" ] || [ ! -f "$omp_unit/package.json" ]; then
-    fail "[check-pack-install] installed omp unit is incomplete (want lib/meta-session.js + entwurf-capabilities.json + package.json) in $omp_unit"
-    return 1
-  fi
-  # Fired the way omp fires it: import the module, call the exported factory with a mock
-  # ExtensionAPI, and hand the tui host context to the birth edge.
-  local omp_fire
-  if ! omp_fire=$(OMP_UNIT="$omp_unit" HOME="$omp_home" node --input-type=module <<'JS' 2>&1
-const mod = await import(process.env.OMP_UNIT + "/index.js");
-const handlers = [];
-(mod.default ?? mod)({ on: (event, handler) => { if (event === "session_start") handlers.push(handler); } });
-const ctx = {
-  mode: "tui",
-  cwd: "/tmp",
-  ui: { setStatus: () => {} },
-  sessionManager: { getSessionId: () => "pack-omp-probe", getCwd: () => "/tmp", getSessionFile: () => null },
-};
-for (const handler of handlers) await handler({ type: "session_start" }, ctx);
-process.stdout.write("fired " + handlers.length + "\n");
-JS
-  ); then
-    fail "[check-pack-install] the installed omp unit failed to import/run from its placed location: $(printf '%s' "$omp_fire" | tr '\n' ' ' | cut -c1-300)"
-    return 1
-  fi
-  # Counted through the OWNER's certified projection, not a grep — and through the INSTALLED
-  # bin, so this also proves dist/scripts/meta-facts.js is reachable from a consumer. `env -u
-  # PI_CODING_AGENT_DIR` is the omp root policy: for backend omp that variable is the vendor's
-  # own agent dir and never a garden root (#87 B1).
-  local omp_citizens
-  omp_citizens=$(env -u PI_CODING_AGENT_DIR HOME="$omp_home" "$npm_pkg/run.sh" meta-facts 2>&1 | python3 -c '
-import json, sys
-facts = json.load(sys.stdin)
-print(sum(1 for c in (facts.get("citizens") or []) if c.get("backend") == "omp"))
-' 2>/dev/null) || omp_citizens=""
-  if [ "$omp_citizens" != "1" ]; then
-    fail "[check-pack-install] the installed omp unit did not mint exactly one CERTIFIED omp citizen (found ${omp_citizens:-<unreadable>}); log: $(tail -1 "$omp_home/.pi/agent/meta-bridge-hook.log" 2>/dev/null)"
-    return 1
-  fi
-  echo "[check-pack-install] installed OMP birth unit places its compiled branch and mints a certified citizen from a tui birth edge"
   python3 - "$mb_cfg/settings.json" "$mb_home/.claude.json" "$stable_asm" <<'PY'
 import json, sys
 settings = json.load(open(sys.argv[1]))
@@ -7205,52 +7103,6 @@ setup_all() {
     fi
   fi
 
-  # ── omp (oh-my-pi) ── presence-driven composition, same shape as copilot. OMP
-  # was admitted as a garden citizen in v0.16.0 with installers, doctors and
-  # inverses for every unit — but it was never composed HERE, so the one-command
-  # surface left the fifth backend to a hand-run verb list and the operator setting
-  # to a documentation step. That gap is what `docs/adding-a-harness.md` step 10
-  # now closes for every future harness: an onboarding is not finished until setup
-  # composes it. Four units, each independent: birth (who the citizen is) → MCP
-  # hand (what it can call) → the tools.xdev operator setting (whether those calls
-  # are REACHABLE) → receiver (whether a reply can land). OMP_BIN pins the PROBE
-  # for hermetic gates; the unit scripts address `omp` on PATH.
-  local omp_rc
-  if ! command -v "${OMP_BIN:-omp}" >/dev/null 2>&1; then
-    setup_result omp SKIP "omp not on PATH — zero OMP wiring written"
-  else
-    section "omp units (native harness detected: oh-my-pi)"
-    omp_rc=0; (cd "$REPO_DIR" && bash scripts/omp-bridge-install.sh) || omp_rc=$?
-    if [ "$omp_rc" -eq 0 ]; then
-      setup_harness_result omp-birth "birth extension installed" "./run.sh doctor-omp-bridge"
-    else
-      setup_result omp-birth FAIL "detected omp, but the birth extension install did not complete (see above) — repair, then re-run setup"
-    fi
-    omp_rc=0; (cd "$REPO_DIR" && bash scripts/omp-mcp-bridge.sh install) || omp_rc=$?
-    if [ "$omp_rc" -eq 0 ]; then
-      setup_harness_result omp-mcp "MCP server registered" "./run.sh doctor-omp-mcp"
-    else
-      setup_result omp-mcp FAIL "detected omp, but the MCP registration did not complete (see above) — repair, then re-run setup"
-    fi
-    # The operator setting is a component of its own because its FAIL is a real
-    # disagreement, not a broken install: an explicit `tools.xdev: true` is the
-    # operator's decision and the writer refuses it by name. Naming that as a
-    # component FAIL puts the choice in front of the operator instead of silently
-    # shipping a citizen whose tools nobody can call.
-    omp_rc=0; (cd "$REPO_DIR" && bash scripts/omp-config-xdev.sh install) || omp_rc=$?
-    if [ "$omp_rc" -eq 0 ]; then
-      setup_harness_result omp-config "tools.xdev: false written" "./run.sh doctor-omp-mcp"
-    else
-      setup_result omp-config FAIL "detected omp, but the tools.xdev operator setting did not land (see above) — resolve it, then re-run setup"
-    fi
-    omp_rc=0; (cd "$REPO_DIR" && bash scripts/omp-receive-install.sh) || omp_rc=$?
-    if [ "$omp_rc" -eq 0 ]; then
-      setup_harness_result omp-receive "receiver extension installed" "./run.sh doctor-omp-receive"
-    else
-      setup_result omp-receive FAIL "detected omp, but the receiver extension install did not complete (see above) — repair, then re-run setup"
-    fi
-  fi
-
 
   # ── codex ── Entwurf owns three configuration atoms, never the harness, its app-server, or
   # the operator's trust decision. The birth unit is now setup's to install: its paths are the
@@ -7796,21 +7648,6 @@ release_gate() {
   #     is either wired here or excluded by a reason the docs still carry.
   run_live_step "smoke-claude-native-resume-live (native Claude Code resume + meta-bridge neutrality)" gate bash "$self" smoke-claude-native-resume-live
   run_live_step "smoke-entwurf-chain-live (P3: Claude Code -> pi GPT -> pi ACP Sonnet -> mailbox, identity + receipt)" gate bash "$self" smoke-entwurf-chain-live
-  # #87 bundle B: MUST, and since bundle B moved omp's wakeMode to self-fetch this is a
-  # REAL demand under LIVE=1, not a standing SKIP — it reads the registry, so an honest
-  # SKIP now only ever names a missing prerequisite, and a registry claiming a receive
-  # rail with no acceptance body here is a FAIL.
-  run_live_step "smoke-omp-receive-live (#87 bundle B: other harness -> open omp citizen, addressed receive + roundtrip)" gate bash "$self" smoke-omp-receive-live
-  # #87 bundle C: the step 9 clause 7 receipt, wired as a MUST rather than left to an
-  # operator's memory. A schema is not a product — omp's bootstrap-payload submission
-  # PARSES correctly, and parsing is exactly what pi got right while submitting no message
-  # at all, so a release whose fresh_call(omp) opens a window that never runs its turn
-  # would pass every deterministic gate here. That is not hypothetical for this backend:
-  # the retired positional candidate parsed perfectly and still answered `ACK` with zero
-  # tool calls, because the turn began before the callback tool existed. New contract,
-  # applied from omp onward; it does not retroactively redesign Copilot's operator-metered
-  # exclusion.
-  run_live_step "smoke-omp-fresh-live (#87 bundle C: entwurf_fresh_call opens omp, exact nonce callback, addressed receive)" gate bash "$self" smoke-omp-fresh-live
   # #95 first-admission LIVE acceptance. Unlike the older on-demand loaded-thread smoke,
   # this gate owns all three windows it opens and therefore needs no pre-existing TUI/thread id.
   # It still does not own the app-server: ENTWURF_CODEX_APP_SERVER_PID explicitly names the
@@ -7950,18 +7787,6 @@ case "$cmd" in
     # check-pack-install owns the dynamic half (it drives the installed commands).
     run_ts scripts/check-install-surface.ts
     ;;
-  check-omp-birth-hook)
-    # #87 gate: the OMP BIRTH path without omp. Drives the real assembler into a temp dir,
-    # then imports the ASSEMBLED index.ts into a mock omp host (mock ExtensionAPI + mock
-    # ExtensionContext) and fires the two birth edges. Requires: a backend:"omp" v3 record
-    # only under mode "tui"; NOTHING under print/rpc/json (a task subagent is not a citizen,
-    # and hasUI is deliberately true on the rpc rows because it is true in the vendor too);
-    # session_switch attaching on the same native id and minting the replacement on a new
-    # one; a sender marker keyed to the HOST process's OWN pid (never its parent — the
-    # one-process join) that the production resolver joins back to the record; the garden id
-    # on the status line; and still zero mailbox/receiver marker. Hermetic; no omp, no model turn
-    run_ts scripts/check-omp-birth-hook.ts
-    ;;
   check-pi-durable-contact)
     # #129 L-identity G-contact, checkout-only. Spawning gate (VERIFY: a vitest lane cannot hold
     # it): the real overlay durable app as a child host, the branch-emitted bridge as ITS child,
@@ -7981,12 +7806,6 @@ case "$cmd" in
     # holds request #1 until the enqueue is captured, the native turn (H) drains it. No vendor (V).
     # Inputs as check-pi-durable-contact; absent → SKIP 97.
     run_ts scripts/check-pi-durable-receive.ts
-    ;;
-  smoke-omp-receive-live)
-    # #87 bundle B — the acceptance that makes omp's one-way garden executable.
-    # Reads the capability registry and reports its own PASS/SKIP/FAIL; see the
-    # header of the script for the three branches.
-    run_ts scripts/smoke-omp-receive-live.ts
     ;;
   smoke-entwurf-chain-live)
     # P3 — the cross-harness delivery CHAIN on real authenticated rails:
@@ -8308,115 +8127,26 @@ case "$cmd" in
   smoke-copilot-mcp-state)
     (cd "$REPO_DIR" && bash scripts/smoke-copilot-mcp-state.sh)
     ;;
-  smoke-omp-bridge-state)
-    (cd "$REPO_DIR" && bash scripts/smoke-omp-bridge-state.sh)
-    ;;
-  install-omp-mcp)
-    (cd "$REPO_DIR" && bash scripts/omp-mcp-bridge.sh install "$@")
-    ;;
+  # The four OMP inverses are a ONE-TIME TRANSITION surface. OMP support was removed on
+  # 2026-11-29 (no install, doctor, launch or delivery arm remains); these stay only so a host
+  # that installed OMP with an earlier release can take Entwurf's bytes back out of the
+  # vendor's agent directory. Each removes exactly what its install-state names and refuses
+  # a host whose ownership it cannot establish. check-omp-uninstall-transition is their proof.
   uninstall-omp-mcp)
-    (cd "$REPO_DIR" && bash scripts/omp-mcp-bridge.sh uninstall "$@")
-    ;;
-  doctor-omp-mcp)
-    (cd "$REPO_DIR" && bash scripts/omp-mcp-bridge.sh doctor "$@")
-    ;;
-  smoke-omp-mcp-state)
-    (cd "$REPO_DIR" && bash scripts/smoke-omp-mcp-state.sh)
-    ;;
-  install-omp-config)
-    # #87 follow-on: the ONE operator setting omp's tool hand requires (`tools.xdev: false`).
-    # A separate unit from install-omp-mcp because it answers a different question — the MCP
-    # hand registers the server, this decides whether the registered tools are REACHABLE. It
-    # owns exactly the line it adds and refuses an explicit operator `xdev: true` by name.
     shift || true
-    (cd "$REPO_DIR" && bash scripts/omp-config-xdev.sh install "$@")
+    (cd "$REPO_DIR" && bash scripts/omp-mcp-bridge.sh "$@")
     ;;
   uninstall-omp-config)
-    # honest inverse from install-state: takes back exactly the recorded line(s), removes the
-    # file only when entwurf created it, and REFUSES when the config changed since install.
     shift || true
-    (cd "$REPO_DIR" && bash scripts/omp-config-xdev.sh uninstall "$@")
-    ;;
-  install-omp-bridge)
-    # #87: the OMP BIRTH install. Not a mode of the Claude or Copilot installer, and for a
-    # structural reason rather than a stylistic one: an omp "hook" IS an in-process
-    # extension, so there is no launcher to bake a node path into and no hook manifest to
-    # declare events in — the vendor imports the module itself. What this owns is one
-    # directory under the omp agent dir; the MCP hand is install-omp-mcp.
-    shift || true
-    (cd "$REPO_DIR" && bash scripts/omp-bridge-install.sh "$@")
+    (cd "$REPO_DIR" && bash scripts/omp-config-xdev.sh "$@")
     ;;
   uninstall-omp-bridge)
-    # The package-owned inverse: the ownership state is the sole removal authority (exact
-    # unit dir, recorded entry name, recorded assembly), a no-state host REFUSES instead of
-    # cleaning up what it cannot prove is ours, and the state is deleted LAST.
     shift || true
     (cd "$REPO_DIR" && bash scripts/omp-bridge-uninstall.sh "$@")
     ;;
-  doctor-omp-bridge)
-    # #87: the fail-loud surface for the OMP unit. Red is a unit omp cannot import, a STALE
-    # deployed writer, an unrecovered mint ERROR, a failed sender-marker write, or a live omp
-    # process carrying inherited PI_SESSION_ID/PI_AGENT_ID. "Installed with zero records" is
-    # NOT-YET, not red.
-    shift || true
-    (cd "$REPO_DIR" && bash scripts/omp-bridge-doctor.sh "$@")
-    ;;
-  install-omp-receive)
-    # #87 bundle B: install the OMP RECEIVER extension into
-    # <omp agent dir>/extensions/entwurf-receive-omp. Its own unit, install-state, doctor and
-    # inverse — birth says who sends, this says a reply can land, and neither grants the other.
-    # Same ownership discipline as the birth installer: no adoption of an artifact entwurf holds
-    # no state for, no writing through a symlink, refusal when the agent dir is ambiguous.
-    shift || true
-    (cd "$REPO_DIR" && bash scripts/omp-receive-install.sh "$@")
-    ;;
   uninstall-omp-receive)
-    # honest inverse from install-state (exact unit dir + recorded entry; no-state host REFUSES;
-    # state deleted LAST). Records, sender identity and any ALREADY-armed live session are
-    # untouched — an omp TUI that armed before this ran stays addressable until it exits.
     shift || true
     (cd "$REPO_DIR" && bash scripts/omp-receive-uninstall.sh "$@")
-    ;;
-  doctor-omp-receive)
-    # #87 bundle B: runtime axis (importable unit, writer parity, arm vs doorbell failures on
-    # SEPARATE axes, and WHO IS ARMED right now read through the PRODUCTION marker reader via
-    # omp-receive-facts — never a filename) + ownership axis. Zero armed receivers is NOT-YET.
-    # It reports a marker for exactly what a marker proves: a live owner reached the arm emit.
-    # It never claims the vendor's watch is still registered — see the header.
-    shift || true
-    (cd "$REPO_DIR" && bash scripts/omp-receive-doctor.sh "$@")
-    ;;
-  smoke-omp-receive-state)
-    # #87 bundle B: OMP RECEIVER install/doctor/inverse regression — placement, stale-writer
-    # detection, honest inverse, no-state refusal (structurally VALID as well as foreign),
-    # symlink refusal, ambiguous-agent-dir refusal, a poisoned PI_CODING_AGENT_DIR that
-    # attracts no artifact, plus the two this surface owns: installing a doorbell ARMS
-    # NOTHING, and a host with no birth unit is a green doctor with a NAMED dependency note
-    # rather than a red one. Fully sandboxed HOME/PI/XDG. Offline/deterministic
-    shift || true
-    (cd "$REPO_DIR" && bash scripts/smoke-omp-receive-state.sh "$@")
-    ;;
-  check-omp-receive-arm)
-    # #87 bundle B gate: drives the REAL receive assembler into a temp dir, imports the
-    # ASSEMBLED index.ts into a MOCK omp host and proves everything on entwurf's side of the
-    # vendor boundary — the tui-only scope fence, deferral before birth and the BOUNDED retry
-    # that arms once the sender marker appears, the refusal to start a timer this build cannot
-    # cancel, the refusal to arm when the wake surface is missing, id-drift refusal, the /new
-    # unarm that the start-key guard structurally cannot catch, no-watch-no-marker ordering,
-    # an announce-only doorbell that never carries the body, a vanished signal giving the
-    # marker back, and an identity-guarded teardown. Hermetic; no omp, no model turn. What it
-    # deliberately cannot prove — that the vendor really wakes an idle host — is
-    # smoke-omp-receive-live's job, and neither receipt substitutes for the other
-    shift || true
-    run_ts scripts/check-omp-receive-arm.ts "$@"
-    ;;
-  omp-receive-facts)
-    # #87 bundle B: read-only JSON projection of the omp receive rail — every receiver marker
-    # read through readMetaReceiverMarker in BOTH readings (live / as-written), plus the mailbox
-    # counts behind each. The shared oracle for doctor-omp-receive, the state smoke and the LIVE
-    # acceptance, so none of them answers "is a doorbell held?" from a filename.
-    shift || true
-    run_ts scripts/omp-receive-facts.ts "$@"
     ;;
   install-codex-birth)
     shift || true

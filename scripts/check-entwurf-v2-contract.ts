@@ -430,7 +430,7 @@ ok(
 // cannot enforce it — these semantic fixtures (the SSOT predicate the 5b decider
 // mints against) do.
 eq(
-	"？6: PRE_PROBE_REJECT_REASONS = bad-target/target-locked/target-address-conflict/record-less-socket/native-push-paused/renew-in-progress",
+	"？6: PRE_PROBE_REJECT_REASONS = bad-target/target-locked/target-address-conflict/record-less-socket/native-push-paused/backend-retired/renew-in-progress",
 	[...PRE_PROBE_REJECT_REASONS],
 	[
 		"bad-target",
@@ -438,6 +438,7 @@ eq(
 		"target-address-conflict",
 		"record-less-socket",
 		"native-push-paused",
+		"backend-retired",
 		"renew-in-progress",
 	],
 );

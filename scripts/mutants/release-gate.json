@@ -176,9 +176,9 @@
 		},
 		{
 			"claim": "MUTANT-GATES-INSIDE-FULL-FLOOR",
-			"title": "a gate a committed mutant names drops out of check:full — the #99 B-4 shape, where check-omp-birth-hook was reachable in the whole repo only through qualification's control-pre, so the one CI class that half has ever caught (a gate already red on a clean tree) could be found only by paying the 28-minute mutant body",
+			"title": "a gate a committed mutant names drops out of check:full — the #99 B-4 shape, where a birth-hook gate (check-omp-birth-hook, since removed with OMP; the mutant now drops check-copilot-birth-hook) was reachable in the whole repo only through qualification's control-pre, so the one CI class that half has ever caught (a gate already red on a clean tree) could be found only by paying the 28-minute mutant body",
 			"subject": "package.json",
-			"find": [" && ./run.sh check-omp-birth-hook"],
+			"find": [" && ./run.sh check-copilot-birth-hook"],
 			"replace": [""],
 			"gate": ["bash", "run.sh", "check-release-gate-outcomes"],
 			"timeoutSeconds": 180,

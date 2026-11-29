@@ -7,15 +7,13 @@
 # gate. This fixture drives the REAL `run.sh setup` end to end in a sandbox and
 # pins exactly the #86 C1 acceptance cells:
 #
-#   S-1 all-harness-absent  → core PASS, pi/claude/agy/copilot/omp SKIP, computed green,
+#   S-1 all-harness-absent  → core PASS, pi/claude/agy/copilot SKIP, computed green,
 #                             zero harness writes, credential store untouched
 #   S-2 pi below floor      → detected FAIL (never SKIP), nonzero, no Pi wiring
 #   S-3 pi at floor         → presence completes project+user wiring, green,
 #                             credential store still byte-identical
 #   S-4 agy detected+corrupt→ named component FAIL + NON-GREEN + nonzero exit,
 #                             core and later components still attempted
-#   S-8 omp present         → the four omp units compose (birth/MCP/tools.xdev
-#                             setting/receiver), states exist, second run idempotent
 #   S-8c codex present      → birth publishes but stays a named FAIL until the vendor trust
 #                             receipt exists; all three atoms compose twice, preserve foreign
 #                             config, stay idempotent, and go green on the trusted rerun
@@ -30,7 +28,7 @@
 # below-floor and false-green shapes as living end-to-end evidence.
 #
 # Deterministic: no model, no network, no cost. Presence probes are pinned via
-# PI_BIN / CLAUDE_BIN / AGY_BIN / COPILOT_BIN / OMP_BIN / CODEX_BIN (the same hermetic seam
+# PI_BIN / CLAUDE_BIN / AGY_BIN / COPILOT_BIN / CODEX_BIN (the same hermetic seam
 # smoke-agy-install-state
 # uses), and every write root is sandboxed: HOME, XDG roots, the pi agent dir,
 # and the dev-bin dir. Source-mode cells put a strict fixture `pnpm` first on PATH:
@@ -119,7 +117,7 @@ export PATH="$SB/bootstrap-bin:$PATH"
 # Presence pins: default every harness to a definitely-absent path; each cell
 # re-pins what it needs. Production leaves these unset.
 ABSENT="$SB/harness/definitely-absent"
-export PI_BIN="$ABSENT" CLAUDE_BIN="$ABSENT" AGY_BIN="$ABSENT" COPILOT_BIN="$ABSENT" OMP_BIN="$ABSENT" CODEX_BIN="$ABSENT"
+export PI_BIN="$ABSENT" CLAUDE_BIN="$ABSENT" AGY_BIN="$ABSENT" COPILOT_BIN="$ABSENT" CODEX_BIN="$ABSENT"
 
 PASS=0
 ok()   { PASS=$((PASS + 1)); printf '  ok    %s\n' "$*"; }
@@ -164,7 +162,6 @@ want "S-1: pi absent is an explicit zero-state SKIP" "printf '%s' \"\$OUT\" | gr
 want "S-1: claude absent is an explicit zero-state SKIP" "printf '%s' \"\$OUT\" | grep -q 'claude: SKIP'"
 want "S-1: agy absent is an explicit zero-state SKIP" "printf '%s' \"\$OUT\" | grep -q 'agy: SKIP'"
 want "S-1: copilot absent is an explicit zero-state SKIP" "printf '%s' \"\$OUT\" | grep -q 'copilot: SKIP'"
-want "S-1: omp absent is an explicit zero-state SKIP" "printf '%s' \"\$OUT\" | grep -q 'omp: SKIP'"
 want "S-1: the pi-durable row is the package's own carrier verdict (PASS: carrier + pinned SDK set verify; never a SKIP)" "printf '%s' \"\$OUT\" | grep -q 'pi-durable: PASS'"
 want "S-1: setup writes nothing for pi-durable (the carrier ships in the package)" "[ ! -e '$XDG_DATA_HOME/entwurf/pi-durable' ]"
 want "S-1: core bridge boundary validated (PASS)" "printf '%s' \"\$OUT\" | grep -q 'core: PASS'"
@@ -193,7 +190,6 @@ want "S-PD: setup changed nothing at the retired location" "[ -z \"\$(ls -A '$PD
 want_auth_untouched "S-PD"
 rm -rf "$XDG_DATA_HOME/entwurf/pi-durable"
 want "S-1: no Copilot config/units were created" "[ ! -e '$HOME/.copilot' ]"
-want "S-1: no OMP config/units were created" "[ ! -e '$HOME/.omp' ]"
 want "S-1: no Codex config/units were created" "[ ! -e '$HOME/.codex' ]"
 want_auth_untouched "S-1"
 
@@ -330,52 +326,6 @@ want_auth_untouched "S-7"
 rm -rf "$HOME/.copilot" "$XDG_DATA_HOME/entwurf/copilot-mcp" "$XDG_DATA_HOME/entwurf/copilot-receive" \
   "$XDG_DATA_HOME/entwurf/copilot-statusline"
 
-# ── S-8: omp present → the FOUR omp units compose, including the operator setting ──
-# OMP shipped in v0.16.0 with installers, doctors and inverses for every unit, but
-# `setup` did not compose it — the fifth backend was a hand-run verb list and the
-# `tools.xdev` setting was a documentation step, so a one-command host came up with
-# an omp citizen whose MCP tools the model could not call. This cell is the standing
-# consumer of that composition. The omp unit scripts touch NO vendor process: they
-# only probe `omp` on PATH and write into the agent dir, so a stub binary is a
-# faithful presence pin and every write lands in the sandbox HOME.
-echo "[smoke-setup-verdict] S-8 omp present — four-unit composition"
-PROJ8="$SB/proj8"; mkdir -p "$PROJ8"
-FAKE_OMP="$SB/harness/omp-fake"; mkdir -p "$FAKE_OMP"
-printf '#!/usr/bin/env bash\necho "omp/18.0.0"\n' > "$FAKE_OMP/omp"
-chmod +x "$FAKE_OMP/omp"
-seed_auth
-# This sandbox exports PI_CODING_AGENT_DIR, which omp reads too — the oracle refuses
-# that ambiguity by design (ledger M6), so the cell names the agent dir explicitly, the
-# same seam a real operator on a pi-rail host would use.
-OMP_AGENT="$HOME/.omp/agent"
-set +e; OUT="$(OMP_BIN="$FAKE_OMP/omp" ENTWURF_OMP_AGENT_DIR="$OMP_AGENT" PATH="$FAKE_OMP:$PATH" bash "$REPO_DIR/run.sh" setup "$PROJ8" 2>&1)"; RC=$?; set -e
-want "S-8: omp-present setup exits 0 (four units + core all green)" "[ '$RC' -eq 0 ]"
-want "S-8: birth unit composed as PASS" "printf '%s' \"\$OUT\" | grep -q 'omp-birth: PASS'"
-want "S-8: MCP unit composed as PASS" "printf '%s' \"\$OUT\" | grep -q 'omp-mcp: PASS'"
-want "S-8: the tools.xdev operator setting composed as PASS" "printf '%s' \"\$OUT\" | grep -q 'omp-config: PASS'"
-want "S-8: receiver unit composed as PASS" "printf '%s' \"\$OUT\" | grep -q 'omp-receive: PASS'"
-want "S-8: computed summary is green" \
-  "printf '%s' \"\$OUT\" | grep -q 'result: green (computed from the component outcomes above)'"
-want "S-8: all four package-owned install-states exist (each unit keeps its inverse authority)" \
-  "[ -f '$XDG_DATA_HOME/entwurf/omp-bridge/install-state.json' ] && [ -f '$XDG_DATA_HOME/entwurf/omp-mcp/install-state.json' ] && [ -f '$XDG_DATA_HOME/entwurf/omp-config/install-state.json' ] && [ -f '$XDG_DATA_HOME/entwurf/omp-receive/install-state.json' ]"
-want "S-8: both extension units landed in the sandbox omp agent dir" \
-  "[ -d '$HOME/.omp/agent/extensions/entwurf-meta-omp' ] && [ -d '$HOME/.omp/agent/extensions/entwurf-receive-omp' ]"
-want "S-8: the MCP hand wrote the pinned key and the setting reached the config the vendor reads" \
-  "grep -q 'entwurf-bridge' '$HOME/.omp/agent/mcp.json' && [ \"\$(python3 '$REPO_DIR/scripts/omp-tool-surface.py' '$HOME/.omp/agent' | awk '/^verdict /{print \$2}')\" = 'xdev-off' ]"
-# Captured rather than piped straight into `grep -q`: this is the cell that went red under
-# qualification and green standalone, and the discarded output was the only place the reason
-# could have been.
-set +e; OUT8B="$(OMP_BIN="$FAKE_OMP/omp" ENTWURF_OMP_AGENT_DIR="$OMP_AGENT" PATH="$FAKE_OMP:$PATH" bash "$REPO_DIR/run.sh" setup "$PROJ8" 2>&1)"; set -e
-FAIL_CONTEXT="$OUT8B"
-want "S-8: setup is idempotent — a second run over the composed host is still green" \
-  "printf '%s' \"\$OUT8B\" | grep -q 'result: green (computed from the component outcomes above)'"
-FAIL_CONTEXT=""
-want_auth_untouched "S-8"
-# Reset the composed OMP state so the next cell decides on a clean host.
-rm -rf "$HOME/.omp" "$XDG_DATA_HOME/entwurf/omp-bridge" "$XDG_DATA_HOME/entwurf/omp-mcp" \
-  "$XDG_DATA_HOME/entwurf/omp-config" "$XDG_DATA_HOME/entwurf/omp-receive" \
-  "$XDG_DATA_HOME/entwurf/meta-bridge-omp" "$XDG_DATA_HOME/entwurf/omp-receive"
-
 # ── S-8c: codex PRESENT → setup publishes birth, and stays NON-GREEN until the vendor agrees ──
 # The birth unit's paths are the operator's own, so setup installs it here for real, inside the
 # fixture's HOME/CODEX_HOME/XDG. What setup CANNOT do is answer the vendor's one-time trust
@@ -476,7 +426,7 @@ rm -rf "$HOME/.codex" "$XDG_DATA_HOME/entwurf/codex-mcp" "$XDG_DATA_HOME/entwurf
 # fakes it for the installer's own platform gate. Both directions are pinned so
 # the fixture cannot pass for the wrong reason: the Linux twin below is the SAME
 # sandbox, the SAME stub harnesses and the SAME fixture with one byte different,
-# and S-3/S-8 above are the unfaked real-host Linux evidence.
+# and S-3/S-6 above are the unfaked real-host Linux evidence.
 FAKE_UNAME="$SB/fake-uname-darwin"; mkdir -p "$FAKE_UNAME"
 # Absolute bash in the shebang, same reason as the sibling fixture: a cell may
 # hand this script a PATH that does not carry `env`/`bash` itself.
@@ -492,30 +442,35 @@ printf '%s\n' Linux
 SH
 chmod +x "$FAKE_UNAME_LINUX/uname"
 
-omp_reset() {
-  rm -rf "$HOME/.omp" "$XDG_DATA_HOME/entwurf/omp-bridge" "$XDG_DATA_HOME/entwurf/omp-mcp" \
-    "$XDG_DATA_HOME/entwurf/omp-config" "$XDG_DATA_HOME/entwurf/omp-receive" \
-    "$XDG_DATA_HOME/entwurf/meta-bridge-omp"
+copilot_reset() {
+  rm -rf "$HOME/.copilot" "$XDG_DATA_HOME/entwurf/copilot-bridge" "$XDG_DATA_HOME/entwurf/copilot-mcp" \
+    "$XDG_DATA_HOME/entwurf/copilot-receive" "$XDG_DATA_HOME/entwurf/copilot-statusline" \
+    "$XDG_DATA_HOME/entwurf/meta-bridge-copilot"
 }
 
 # ── S-9a: fake Darwin + DETECTED harnesses → named non-green, install intact ──
-# Two harness FAMILIES on purpose (the pi adapter rail and the four omp units):
-# a rule applied to one backend and not the next is a new defect, not half a fix.
+# Two harness FAMILIES on purpose (the pi adapter rail and the four Copilot units): a rule
+# applied to one backend and not the next is a new defect, not half a fix. Each cell builds
+# its OWN fake vendor from the S-6 factory — the vendor remembers what it installed, so one
+# reused across cells would answer "already installed" to a host whose state was just reset.
 echo "[smoke-setup-verdict] S-9a detected harnesses on an uncertified platform"
 PROJ9="$SB/proj9"; mkdir -p "$PROJ9"
+FAKE_COP9A="$SB/harness/copilot-fake-9a"
+bash "$REPO_DIR/scripts/fake-copilot-vendor.sh" "$FAKE_COP9A" "$REPO_DIR/pi/meta-bridge-copilot/entwurf-meta-receive-copilot/.claude-plugin/plugin.json"
 seed_auth
-set +e; OUT="$(PI_BIN="$SB/harness/pi-ok" OMP_BIN="$FAKE_OMP/omp" ENTWURF_OMP_AGENT_DIR="$HOME/.omp/agent" PATH="$FAKE_UNAME:$FAKE_OMP:$PATH" bash "$REPO_DIR/run.sh" setup "$PROJ9" 2>&1)"; RC=$?; set -e
+set +e; OUT="$(PI_BIN="$SB/harness/pi-ok" COPILOT_BIN="$FAKE_COP9A/copilot" PATH="$FAKE_UNAME:$FAKE_COP9A:$PATH" bash "$REPO_DIR/run.sh" setup "$PROJ9" 2>&1)"; RC=$?; set -e
+FAIL_CONTEXT="$OUT"
 want "S-9a: a detected harness on an uncertified platform owns a nonzero setup exit" "[ '$RC' -ne 0 ]"
 want "S-9a: the pi adapter rail is named non-green, never a cosmetic PASS" \
   "printf '%s' \"\$OUT\" | grep -q 'pi: FAIL' && ! printf '%s' \"\$OUT\" | grep -q 'pi: PASS'"
-want "S-9a: all four omp units are named non-green, none cosmetically PASS" \
-  "printf '%s' \"\$OUT\" | grep -q 'omp-birth: FAIL' && printf '%s' \"\$OUT\" | grep -q 'omp-mcp: FAIL' && printf '%s' \"\$OUT\" | grep -q 'omp-config: FAIL' && printf '%s' \"\$OUT\" | grep -q 'omp-receive: FAIL' && ! printf '%s' \"\$OUT\" | grep -q 'omp-[a-z]*: PASS'"
+want "S-9a: all four Copilot units are named non-green, none cosmetically PASS" \
+  "printf '%s' \"\$OUT\" | grep -q 'copilot-birth: FAIL' && printf '%s' \"\$OUT\" | grep -q 'copilot-mcp: FAIL' && printf '%s' \"\$OUT\" | grep -q 'copilot-receive: FAIL' && printf '%s' \"\$OUT\" | grep -q 'copilot-statusline: FAIL' && ! printf '%s' \"\$OUT\" | grep -q 'copilot-[a-z]*: PASS'"
 want "S-9a: the reason says the wiring WAS written (this is not an install failure)" \
   "printf '%s' \"\$OUT\" | grep -q 'the wiring WAS written and nothing failed to install'"
 want "S-9a: the reason names the RAIL evidence state and the platform" \
   "printf '%s' \"\$OUT\" | grep -q 'NOT CERTIFIED — pending physical host on Darwin'"
 want "S-9a: the reason names the doctor that owns the rail axis, per component" \
-  "printf '%s' \"\$OUT\" | grep -qF \"owned by './run.sh doctor-omp-bridge'\" && printf '%s' \"\$OUT\" | grep -qF \"owned by './run.sh doctor-pi-provider'\""
+  "printf '%s' \"\$OUT\" | grep -qF \"owned by './run.sh doctor-copilot-bridge'\" && printf '%s' \"\$OUT\" | grep -qF \"owned by './run.sh doctor-pi-provider'\""
 want "S-9a: the reason points at the tracking issue" "printf '%s' \"\$OUT\" | grep -q 'Tracking: #78'"
 want "S-9a: it never reads as an install refusal (no unsupported-platform / did-not-complete vocabulary)" \
   "! printf '%s' \"\$OUT\" | grep -qi 'unsupported platform' && ! printf '%s' \"\$OUT\" | grep -q 'did not complete'"
@@ -523,27 +478,30 @@ want "S-9a: the summary is NON-GREEN and names the uncertified components" \
   "printf '%s' \"\$OUT\" | grep -q 'NON-GREEN (FAIL:' && ! printf '%s' \"\$OUT\" | grep -q 'result: green'"
 # The load-bearing half: the installs genuinely SUCCEEDED. Without this the cell
 # would also pass if the platform had merely broken the installers.
-want "S-9a: the wiring really landed — pi project settings plus both omp extensions and the MCP hand" \
-  "[ -f '$PROJ9/.pi/settings.json' ] && [ -d '$HOME/.omp/agent/extensions/entwurf-meta-omp' ] && [ -d '$HOME/.omp/agent/extensions/entwurf-receive-omp' ] && [ -f '$HOME/.omp/agent/mcp.json' ]"
+want "S-9a: the wiring really landed — pi project settings plus the Copilot receiver extension and the MCP hand" \
+  "[ -f '$PROJ9/.pi/settings.json' ] && [ -f '$HOME/.copilot/extensions/entwurf-receive/extension.mjs' ] && grep -q 'entwurf-bridge' '$HOME/.copilot/mcp-config.json' && [ -f '$XDG_DATA_HOME/entwurf/copilot-bridge/install-state.json' ]"
+FAIL_CONTEXT=""
 want_auth_untouched "S-9a"
-omp_reset
+copilot_reset
 
 # ── S-9b: the Linux twin — same fixture, one byte different → still PASS/green ──
 # This is the regression axis that matters most: the certified platform's behavior
 # must not have moved at all.
 echo "[smoke-setup-verdict] S-9b the same detected harnesses on the certified platform"
 PROJ9B="$SB/proj9b"; mkdir -p "$PROJ9B"
+FAKE_COP9B="$SB/harness/copilot-fake-9b"
+bash "$REPO_DIR/scripts/fake-copilot-vendor.sh" "$FAKE_COP9B" "$REPO_DIR/pi/meta-bridge-copilot/entwurf-meta-receive-copilot/.claude-plugin/plugin.json"
 seed_auth
-set +e; OUT="$(PI_BIN="$SB/harness/pi-ok" OMP_BIN="$FAKE_OMP/omp" ENTWURF_OMP_AGENT_DIR="$HOME/.omp/agent" PATH="$FAKE_UNAME_LINUX:$FAKE_OMP:$PATH" bash "$REPO_DIR/run.sh" setup "$PROJ9B" 2>&1)"; RC=$?; set -e
+set +e; OUT="$(PI_BIN="$SB/harness/pi-ok" COPILOT_BIN="$FAKE_COP9B/copilot" PATH="$FAKE_UNAME_LINUX:$FAKE_COP9B:$PATH" bash "$REPO_DIR/run.sh" setup "$PROJ9B" 2>&1)"; RC=$?; set -e
 want "S-9b: the certified platform still exits 0" "[ '$RC' -eq 0 ]"
-want "S-9b: pi and all four omp units still compose as PASS" \
-  "printf '%s' \"\$OUT\" | grep -q 'pi: PASS' && printf '%s' \"\$OUT\" | grep -q 'omp-birth: PASS' && printf '%s' \"\$OUT\" | grep -q 'omp-mcp: PASS' && printf '%s' \"\$OUT\" | grep -q 'omp-config: PASS' && printf '%s' \"\$OUT\" | grep -q 'omp-receive: PASS'"
+want "S-9b: pi and all four Copilot units still compose as PASS" \
+  "printf '%s' \"\$OUT\" | grep -q 'pi: PASS' && printf '%s' \"\$OUT\" | grep -q 'copilot-birth: PASS' && printf '%s' \"\$OUT\" | grep -q 'copilot-mcp: PASS' && printf '%s' \"\$OUT\" | grep -q 'copilot-receive: PASS' && printf '%s' \"\$OUT\" | grep -q 'copilot-statusline: PASS'"
 want "S-9b: a PASS row is byte-identical to the pre-#78 wording (the operator surface did not move)" \
-  "printf '%s' \"\$OUT\" | grep -q 'omp-birth: PASS — birth extension installed — verify: ./run.sh doctor-omp-bridge'"
+  "printf '%s' \"\$OUT\" | grep -q 'copilot-birth: PASS — birth plugin installed — verify: ./run.sh doctor-copilot-bridge'"
 want "S-9b: the computed summary is green and carries no rail-certification wording" \
   "printf '%s' \"\$OUT\" | grep -q 'result: green (computed from the component outcomes above)' && ! printf '%s' \"\$OUT\" | grep -q 'NOT CERTIFIED'"
 want_auth_untouched "S-9b"
-omp_reset
+copilot_reset
 
 # ── S-9c: fake Darwin + NO harness → still green (the macOS CI job's contract) ──
 # The macos-install-surface job asserts exactly this shape on a real Darwin runner:
@@ -554,8 +512,8 @@ PROJ9C="$SB/proj9c"; mkdir -p "$PROJ9C"
 seed_auth
 set +e; OUT="$(PATH="$FAKE_UNAME:$PATH" bash "$REPO_DIR/run.sh" setup "$PROJ9C" 2>&1)"; RC=$?; set -e
 want "S-9c: a harness-free uncertified host still exits 0" "[ '$RC' -eq 0 ]"
-want "S-9c: all six harness probes are still zero-state SKIPs, and the packaged pi-durable carrier still verifies" \
-  "printf '%s' \"\$OUT\" | grep -q 'pi: SKIP' && printf '%s' \"\$OUT\" | grep -q 'claude: SKIP' && printf '%s' \"\$OUT\" | grep -q 'agy: SKIP' && printf '%s' \"\$OUT\" | grep -q 'copilot: SKIP' && printf '%s' \"\$OUT\" | grep -q 'omp: SKIP' && printf '%s' \"\$OUT\" | grep -q 'codex: SKIP' && printf '%s' \"\$OUT\" | grep -q 'pi-durable: PASS'"
+want "S-9c: all five harness probes are still zero-state SKIPs, and the packaged pi-durable carrier still verifies" \
+  "printf '%s' \"\$OUT\" | grep -q 'pi: SKIP' && printf '%s' \"\$OUT\" | grep -q 'claude: SKIP' && printf '%s' \"\$OUT\" | grep -q 'agy: SKIP' && printf '%s' \"\$OUT\" | grep -q 'copilot: SKIP' && printf '%s' \"\$OUT\" | grep -q 'codex: SKIP' && printf '%s' \"\$OUT\" | grep -q 'pi-durable: PASS'"
 want "S-9c: core still PASSes and the computed summary is still green" \
   "printf '%s' \"\$OUT\" | grep -q 'core: PASS' && printf '%s' \"\$OUT\" | grep -q 'result: green (computed from the component outcomes above)'"
 want "S-9c: an absent harness is never given a rail verdict it did not earn" \

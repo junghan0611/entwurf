@@ -2,7 +2,7 @@
  * pi-durable-fresh-preflight — the pre-mutation check a pi-durable fresh call needs (#129 W, L6;
  * `docs/adding-a-harness.md` step 9 clauses 2, 3 and 5).
  *
- * Same question as `omp-fresh-preflight.ts`, at the same moment: before `mux-fresh-call` mutates the
+ * Same question as `copilot-fresh-preflight.ts`, at the same moment: before `mux-fresh-call` mutates the
  * operator's tmux session, is everything the fresh contract needs actually in place? A refusal HERE,
  * before placement, leaves no window behind. A pass here does not promise the window's own pass: the
  * managed verb re-verifies inside the window, whose env is the tmux SERVER's and whose `entwurf` is
@@ -44,7 +44,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import type { PiDurablePackageLayout, PiDurableRuntimeRejectReason } from "./pi-durable-runtime.ts";
 
-/** The bootstrap decoder's task cap (`meta-bridge-omp.ts` OMP_BOOTSTRAP_TASK_MAX_CHARS); the beside
+/** The bootstrap decoder's task cap (`bootstrap-payload.ts` BOOTSTRAP_TASK_MAX_CHARS); the beside
  * test holds the two equal. */
 export const PI_DURABLE_FIRST_INPUT_MAX_CHARS = 16000;
 

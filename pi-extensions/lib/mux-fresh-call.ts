@@ -109,7 +109,6 @@ import {
 	copilotFreshPreflight,
 } from "./copilot-fresh-preflight.ts";
 import {
-	buildOmpBootstrapPayload,
 	composeBackendArgs,
 	composeFreshCallPrompt,
 	FRESH_CALL_BACKENDS,
@@ -124,8 +123,6 @@ import {
 	MODEL_MAX_CHARS,
 	mintNonce,
 	normalizeFreshCallInputs,
-	OMP_BOOTSTRAP_FLAG,
-	OMP_BOOTSTRAP_VERSION,
 	TASK_MAX_CHARS,
 } from "./fresh-call-composition.ts";
 import {
@@ -147,7 +144,6 @@ import {
 	type WindowHandle,
 } from "./mux-placement.ts";
 import { resolveCodexDefaultSocketPath } from "./native-push/codex-ws-client.ts";
-import { OMP_PREFLIGHT_HINT, type OmpPreflightRejectReason, ompFreshPreflight } from "./omp-fresh-preflight.ts";
 import {
 	PI_DURABLE_PREFLIGHT_HINT,
 	type PiDurablePreflightRejectReason,
@@ -169,7 +165,6 @@ import { setupNote } from "./setup-note.ts";
  * arguments to the leaf rather than knowledge inside it.
  */
 export {
-	buildOmpBootstrapPayload,
 	FRESH_CALL_BACKENDS,
 	FRESH_CALL_CALLBACK_TOOL,
 	FRESH_CALL_DELIVERY_TOOL,
@@ -178,8 +173,6 @@ export {
 	isSafeFreshCallModel,
 	MODEL_MAX_CHARS,
 	mintNonce,
-	OMP_BOOTSTRAP_FLAG,
-	OMP_BOOTSTRAP_VERSION,
 	TASK_MAX_CHARS,
 };
 
@@ -236,20 +229,11 @@ export function buildFreshCallPrompt(params: {
  * flag, its recursion fence and its receiver precondition; fresh call reaches Copilot only
  * through it. The cost is named: a Copilot fresh call needs a current `entwurf` on PATH, the
  * way a pi fresh call needs `pi`.
- *
- * `omp` resolves the BARE vendor, and that difference is a measured one rather than an
- * inconsistency. Copilot needs a managed wrapper because the bare CLI starts without
- * `COPILOT_CLI_ENABLED_FEATURE_FLAGS=EXTENSIONS` and skips its extension scan silently — there
- * is a flag only a launcher can carry. omp has no such flag: it always scans its extensions
- * directory, and the one thing it needs beyond that (`tools.xdev: false`) lives in the operator
- * config, which is a PREFLIGHT fact and not something a launcher could supply. Inventing an
- * `entwurf omp` verb here would add a managed surface with nothing to manage.
  */
 export const FRESH_CALL_RUNTIME: Record<FreshCallBackend, string> = {
 	pi: "pi",
 	"claude-code": "claude",
 	copilot: "entwurf",
-	omp: "omp",
 	codex: "codex",
 	// #129/#130: like copilot, a MANAGED verb and never the bare app. The durable app is this
 	// package's carrier and runs under the carrier's resolver; `entwurf pi-durable` is the one fixed
@@ -267,7 +251,6 @@ export type FreshCallRejectReason =
 	| TmuxCwdRejectReason
 	| TmuxSessionRejectReason
 	| CopilotPreflightRejectReason
-	| OmpPreflightRejectReason
 	| PiDurablePreflightRejectReason
 	| CodexPreflightRejectReason
 	| CodexCallerPreflightRejectReason
@@ -497,10 +480,6 @@ export function freshCall(
 		const missing = copilotFreshPreflight(env);
 		if (missing) return { ok: false, reason: missing };
 	}
-	if (params.backend === "omp") {
-		const missing = ompFreshPreflight(env);
-		if (missing) return { ok: false, reason: missing };
-	}
 	if (params.backend === "pi-durable") {
 		// The framed first input is computed here only to MEASURE it against the bootstrap payload
 		// cap; the same pure function composes it again below. The carrier is verified from THIS
@@ -556,7 +535,6 @@ export function freshCall(
 			callerGardenId,
 			nonce,
 		}),
-		bootstrapPayload: buildOmpBootstrapPayload({ callerGardenId, nonce, task }),
 	};
 	const backendArgs = buildBackendArgs(params.backend, composition, model, env, cwd);
 	// THE LAUNCH-DIRECTORY NOTE, AND IT IS A DIAGNOSTIC RATHER THAN A GATE. `[측정 2026-09-16]` a
@@ -640,7 +618,6 @@ const REJECT_HINT: Record<FreshCallRejectReason, string> = {
 	// The Copilot capability reasons keep their repair text on the leaf that decides them, so
 	// the sentence an operator reads cannot drift away from the predicate that produced it.
 	...COPILOT_PREFLIGHT_HINT,
-	...OMP_PREFLIGHT_HINT,
 	...PI_DURABLE_RUNTIME_HINT,
 	...PI_DURABLE_PREFLIGHT_HINT,
 	...CODEX_PREFLIGHT_HINT,

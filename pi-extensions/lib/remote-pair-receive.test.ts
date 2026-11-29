@@ -85,19 +85,19 @@ function mintDurable(nativeSessionId: string): string {
 }
 
 /** A second deliverable citizen OUTSIDE the pair. Sender markers are keyed by owner pid, so a
- * second durable host on this one process would overwrite the first's; an OMP receiver sits
+ * second durable host on this one process would overwrite the first's; a Copilot receiver sits
  * outside the owner join and needs only a live owner. Its deliverability is checked in-case. */
-function mintOmp(nativeSessionId: string): string {
+function mintCopilot(nativeSessionId: string): string {
 	const gardenId = upsertMetaSession({
-		input: { backend: "omp", nativeSessionId, cwd: dirs.cwd, model: null, transcriptPath: null },
+		input: { backend: "copilot", nativeSessionId, cwd: dirs.cwd, model: null, transcriptPath: null },
 		dir: dirs.sessions,
 	}).record.gardenId;
 	writeMetaReceiverMarker({
 		gardenId,
-		backend: "omp",
+		backend: "copilot",
 		nativeSessionId,
 		ownerPid: process.pid,
-		ownerKind: "omp-host",
+		ownerKind: "copilot-extension",
 		armProvenance: "session-start",
 		receiversDir: dirs.receivers,
 	});
@@ -130,7 +130,7 @@ beforeEach(() => {
 	delete process.env.PI_AGENT_ID;
 	delete process.env.ENTWURF_META_SENDER_MARKER;
 	local = mintDurable("1759622400000-0b5e2a4c-1f3d-4e8a-9c7b-2d6f8e1a3c5b");
-	other = mintOmp("1759622499999-6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d");
+	other = mintCopilot("1759622499999-6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d");
 	decl = { remoteGardenId: REMOTE, ssh: "laptop", localGardenId: local };
 });
 

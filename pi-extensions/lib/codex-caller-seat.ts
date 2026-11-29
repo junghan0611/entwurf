@@ -65,7 +65,7 @@ export type CodexCallerSeatRejectReason = "codex-caller-seat-unresolved" | "code
 
 /** The repair text for each refusal, owned by the leaf that decides it so the sentence an
  * operator reads cannot drift away from the predicate that produced it (the same rule the
- * Copilot/OMP/Codex preflight hints follow). */
+ * Copilot/Codex preflight hints follow). */
 export const CODEX_CALLER_SEAT_HINT: Record<CodexCallerSeatRejectReason, string> = {
 	"codex-caller-seat-unresolved":
 		"no pane on this agent's own tmux server shows this Codex thread in its title, so there is no caller seat to open a sibling beside — the TUI may be on another tmux server or outside tmux entirely, its config may not carry `thread-id` in [tui].terminal_title (run `entwurf install-codex-terminal-title`, then `entwurf doctor-codex-terminal-title`), or that server may have `allow-set-title off`, which replaces every pane title with the hostname and hides the id [측정 2026-09-16]",

@@ -47,7 +47,7 @@
  * a backend listed there is one whose hook writes a pid marker, and codex birth writes none.
  */
 
-import { nativePushPaused } from "./entwurf-v2-contract.ts";
+import { backendRetired, nativePushPaused } from "./entwurf-v2-contract.ts";
 import {
 	defaultMetaSessionsDir,
 	describe,
@@ -73,14 +73,10 @@ import { type NativePushAdapter, resolveNativePushAdapter } from "./native-push/
  * citizen's sends are refused as anonymous for a reason nothing in the log names. That was
  * exactly the #46 defect on agy, and copilot joined the list only once its own hook wrote one
  * (#82 RAIL 5b). Membership says a marker may EXIST, never that a reply can land: the reply
- * rail is chosen from `nativePushSupported` at the bridge, not from this list. */
-export const META_SENDER_BACKENDS: readonly MetaBackend[] = [
-	"claude-code",
-	"antigravity",
-	"copilot",
-	"omp",
-	"pi-durable",
-];
+ * rail is chosen from `nativePushSupported` at the bridge, not from this list. `omp` left the list
+ * when OMP support was removed (2026-11-29): a marker an omp host left behind stays on disk and the
+ * pid scan no longer looks for it; `trustMarker` refuses one handed over explicitly. */
+export const META_SENDER_BACKENDS: readonly MetaBackend[] = ["claude-code", "antigravity", "copilot", "pi-durable"];
 
 /** A marker that passed BOTH guards, together with the record that vouches for it. */
 export interface TrustedMetaSender {
@@ -144,8 +140,11 @@ export class EntwurfSenderRecordUnreadableError extends Error {
  * Three distinct outcomes, never collapsed (F10): a DELETED record → null (the marker names
  * nobody); a record that EXISTS but cannot be read → throw EntwurfSenderRecordUnreadableError
  * (the cause is knowable and nameable — swallowing it reported "no marker", the wrong cause);
- * a readable record whose backend/nativeSessionId drifted from the marker → null (stale hint). */
+ * a readable record whose backend/nativeSessionId drifted from the marker → null (stale hint).
+ * A marker naming a RETIRED backend → null before the record is looked at: the marker is a fact on
+ * disk, and no carrier — the pid scan or the explicit marker path — turns it back into a sender. */
 function trustMarker(marker: MetaSenderMarker): TrustedMetaSender | null {
+	if (backendRetired(marker.backend)) return null;
 	if (!metaRecordExistsByGardenId(marker.gardenId)) return null;
 	let identity: MetaIdentity;
 	try {
@@ -252,7 +251,7 @@ export async function probeNativeSenderAlive(
  * entry, so the request-scoped rail below is admitted deliberately rather than by sniffing.
  * The value travels to this resolver as an EXPLICIT ARGUMENT: nothing here reads the
  * environment, and in particular nothing here reads `ENTWURF_BRIDGE_EXTERNAL_AGENT_ID`, which
- * is the omp root-policy label with its own policy attached (`applyOmpBridgeChildRootPolicy`)
+ * is the retired omp entry label, which now refuses the child outright (`retiredOmpBridgeChildRefusal`)
  * and must never double as a codex admission.
  */
 export const CODEX_BRIDGE_PROVENANCE_LABEL = "codex";

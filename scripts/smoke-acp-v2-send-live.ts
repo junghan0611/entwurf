@@ -238,7 +238,7 @@ async function main(): Promise<void> {
 	// for — that join is what refuses a session which switched away in place. A receiver marker
 	// with no sender marker beside it models a state the product now treats as retired, so this
 	// smoke would fail on its own fixture instead of on the rail it exists to prove. Same shape
-	// as smoke-mux-lifecycle-live / smoke-omp-fresh-live, which already seeded both.
+	// as smoke-mux-lifecycle-live, which already seeded both.
 	writeMetaReceiverMarker({
 		gardenId: receiverGid,
 		backend: "claude-code",

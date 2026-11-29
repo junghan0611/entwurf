@@ -154,6 +154,22 @@ export function nativePushPaused(backend: string): boolean {
 	return (NATIVE_PUSH_PAUSED_BACKENDS as readonly string[]).includes(backend);
 }
 
+// ── Retired backends (OMP, 2026-11-29) ───────────────────────────────────────
+// A backend whose support was REMOVED from the product, not paused. Its V3 records stay in the
+// store's backend set — the reader, store certification, the doctor and the peers listing read them
+// unchanged, and nothing here mutates or archives them — but no public entry routes to or from it
+// any more: v2 dispatch refuses every intent by name BEFORE any lock, socket, mailbox or adapter is
+// looked at (pre-probe, observedLiveness null), the sender resolver never looks for its markers, and
+// fresh call cannot open one. A receiver or sender marker such a citizen left behind is a fact on
+// disk, never a reopened route. A fixed constant, not a flag: no env, config or runtime toggle lifts
+// it. This is distinct from NATIVE_PUSH_PAUSED_BACKENDS: a paused backend keeps its rail and stops
+// its traffic; a retired backend has no rail left in this package.
+export const RETIRED_BACKENDS: readonly string[] = ["omp"];
+
+export function backendRetired(backend: string): boolean {
+	return RETIRED_BACKENDS.includes(backend);
+}
+
 // NativePushLiveness = the 3-value liveness the native-push adapter probe yields.
 // The SAME three values as SocketLiveness, reused so there is ONE 3-value liveness
 // vocabulary — but these are NOT socket-bound (봉인 2: "주석만 socket-전용 오독 정정"):
@@ -194,6 +210,7 @@ export const ENTWURF_V2_REJECT_REASONS = [
 	"native-push-target-dead", // 봉인 1: fire-and-forget to a native-push (agy) target whose adapter probe found NO live conversation. Post-probe; observedLiveness = dead.
 	"native-push-probe-indeterminate", // 봉인 1: fire-and-forget to a native-push target whose adapter probe was inconclusive (agy alive but no port served the conv, or a probe error). Post-probe; observedLiveness = indeterminate. Never coerced to dead.
 	"native-push-paused", // #152: fire-and-forget to a native-push backend whose send is paused by product policy (NATIVE_PUSH_PAUSED_BACKENDS — antigravity). Pre-probe, observedLiveness = null: nothing was probed, so no liveness is claimed — never coerced to dead or indeterminate.
+	"backend-retired", // OMP removal (2026-11-29): the target's record names a backend whose support was removed from the product (RETIRED_BACKENDS). Pre-probe, observedLiveness = null: the record answered and nothing was probed, so no liveness is claimed — never coerced to dormant, dead or undeliverable. The record is kept; no route to it exists.
 	"renew-in-progress", // #151 R-2: the target's record carries a `renewing` block — a /renew is moving it to a new native chapter, and until that transition commits (or its operator recovers it) neither chapter is a delivery address. Pre-probe, observedLiveness = null: the record answered, no socket or mailbox was looked at, so no liveness is claimed — never coerced to dormant or dead. NOT `target-locked`: the transition's lock is held only around its own writes, while the record mark outlives it (a failed transition can leave it for good).
 	"bad-target", // R2: absent/typo garden-id (no existing citizen); fresh creation out of v2 scope
 	"record-less-socket", // #50 C4: a gid-shaped non-symlink control socket exists but NO meta-record claims it. The record is the sole address authority (목표 ②), so a bare socket is not an addressable citizen — it is a diagnostic state, refused for EVERY intent before any lock/probe (pre-probe, observedLiveness=null). NOT `bad-target`: something real answers to this gid, and mislabeling it absent would hide the very state the reject exists to surface.
@@ -209,7 +226,8 @@ export type EntwurfV2RejectReason = (typeof ENTWURF_V2_REJECT_REASONS)[number];
 // (address-subject conflict → probing is forbidden), `record-less-socket` (#50 C4:
 // no record ⇒ not a citizen ⇒ no in-domain probe ever runs — the presence hint is
 // a single lstat, not a liveness measurement), `native-push-paused` (#152: the backend's
-// native-push send is paused by policy, so its adapter is never probed), `renew-in-progress` (#151:
+// native-push send is paused by policy, so its adapter is never probed), `backend-retired` (the
+// record's backend was removed from the product, so no rail is probed), `renew-in-progress` (#151:
 // the record itself marks a /renew transition, so neither chapter is probed). `indeterminate` means an
 // in-domain probe was inconclusive (≠ "not looked yet"); `unsupported` means the
 // backend has no predicate (≠ "pre-probe"). So a pre-probe reject's
@@ -228,6 +246,7 @@ export const PRE_PROBE_REJECT_REASONS = [
 	"target-address-conflict",
 	"record-less-socket",
 	"native-push-paused",
+	"backend-retired",
 	"renew-in-progress",
 ] as const satisfies readonly EntwurfV2RejectReason[];
 export type PreProbeRejectReason = (typeof PRE_PROBE_REJECT_REASONS)[number];

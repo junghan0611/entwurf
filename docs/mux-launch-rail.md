@@ -421,7 +421,7 @@ runner로 되돌린다. **그 메시지의 sender envelope이 곧 exact garden i
 surface는 `{backend, model, task}`로 좁게 확장됐고 composition은 shell 없이 runtime별 실측 CLI 방언으로 전달한다.
 Pi는 `--model <provider/model>`, Claude Code는 `--model=<id-or-alias>`, Copilot은 `--model <name>`,
 Codex는 `--remote unix://<default-socket> -C <dir> --model <name> --dangerously-bypass-approvals-and-sandbox`,
-OMP는 positional prompt 대신 bootstrap carrier를 쓴다. command/env carrier나 provider/settings knob는
+pi-durable은 positional prompt 대신 bootstrap carrier를 쓴다. command/env carrier나 provider/settings knob는
 여전히 없다. Launch receipt의 model은 **무엇을 요청했는지**만 증명하며 runtime이 그 model로 turn을
 완료했다는 증거는 callback 뒤 self-report/record 축에서 따로 얻는다.
 두 레일 앞의 dispatch root는 Pi 방언 model이 **이름 붙인 provider**만 본다(#76, GLG 2026-10-21):
@@ -766,7 +766,7 @@ mux-placement                                  -X-> entwurf core
 mux-launch                                     -X-> entwurf core
 mux-placement                                  -X-> mux-launch        (leaf는 혼자 삭제 가능해야 한다)
 mux-launch                                      -> mux-placement
-mux-fresh-call                                  -> mux-launch + mux-placement + classify-tmux-cwd + resolve-tmux-session + copilot-fresh-preflight + omp-fresh-preflight + codex-fresh-preflight(hint/type)
+mux-fresh-call                                  -> mux-launch + mux-placement + classify-tmux-cwd + resolve-tmux-session + copilot-fresh-preflight + codex-fresh-preflight(hint/type)
 mux-resume-call                                 -> mux-launch + mux-placement + classify-tmux-cwd + agent-guidance  (정확한 집합; #154 C1-D가 연 유일한 mux 밖 import)
 classify-tmux-cwd                              -X-> 모든 mux/entwurf 모듈   (공유 분류 leaf; node 표준만 본다)
 resolve-tmux-session                           -X-> 모든 mux/entwurf 모듈   (세션 lookup leaf; import 0, runner 주입)
@@ -845,7 +845,7 @@ This section owns that contract. The herdr and Herdr Core rail documents point h
 - An observed resume (the socket answered, or the receiver re-armed). It keeps its existing receipt; no setup state is inferred from the observation.
 - The Claude Code observations `record-unreadable` and `pane-process-unread`. They are also silent arms, and they are outside this note's scope.
 - Any pi-durable receipt, fresh or resume. They are outside this note's scope; that says nothing about a pi-durable first turn.
-- A Codex, Copilot or OMP launch receipt.
+- A Codex or Copilot launch receipt.
 - A fresh call from inside a Herdr Core terminal, which is refused by name with nothing opened.
 
 **Inputs.** The seat coordinate and the requested start directory that the same receipt already prints, and nothing else. A tmux launch receipt that prints no directory names the seat alone; no directory is derived. On a Pi resume the directory is the launch receipt's requested start cwd, which is the matched transcript header's. A line break or another control character in the seat or the directory is printed as a visible escape in the note, so the note stays two lines; the receipt's own fields and the launch are unchanged.

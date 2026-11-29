@@ -2755,9 +2755,9 @@ describe("pi-durable bootstrap — the packaged compiled closure (needs a built 
 			(m) => m[1] as string,
 		);
 		expect(specifiers.filter((sp) => sp.startsWith("."))).toEqual([
+			"../../mcp/entwurf-bridge/dist/pi-extensions/lib/bootstrap-payload.js",
 			"../../mcp/entwurf-bridge/dist/pi-extensions/lib/meta-session.js",
 			"../../mcp/entwurf-bridge/dist/pi-extensions/lib/pi-durable-owner-fence.js",
-			"../../mcp/entwurf-bridge/dist/pi-extensions/meta-bridge-omp.js",
 			"../../mcp/entwurf-bridge/dist/pi-extensions/meta-bridge-pi-durable.js",
 		]);
 		expect(specifiers.some((sp) => sp.endsWith(".ts"))).toBe(false);

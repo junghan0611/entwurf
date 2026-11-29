@@ -1,0 +1,201 @@
+{
+	"source": "a12ac891 pi-extensions/meta-bridge-omp.ts decodeOmpBootstrapPayload, generated before the module was removed; never regenerate from the new leaf",
+	"constants": {
+		"flag": "entwurf-bootstrap",
+		"version": 2,
+		"taskMaxChars": 16000,
+		"compositionFlag": "entwurf-bootstrap",
+		"compositionVersion": 2
+	},
+	"builtPayload": "{\"v\":2,\"task\":\"built task\"}",
+	"rows": [
+		{
+			"name": "absent",
+			"raw": {
+				"undefined": true
+			},
+			"result": {
+				"ok": false,
+				"reason": "flag-absent"
+			}
+		},
+		{
+			"name": "number",
+			"raw": 7,
+			"result": {
+				"ok": false,
+				"reason": "flag-not-string"
+			}
+		},
+		{
+			"name": "empty-string",
+			"raw": "",
+			"result": {
+				"ok": false,
+				"reason": "flag-not-string"
+			}
+		},
+		{
+			"name": "not-json",
+			"raw": "{v:2",
+			"result": {
+				"ok": false,
+				"reason": "payload-not-json"
+			}
+		},
+		{
+			"name": "json-null",
+			"raw": "null",
+			"result": {
+				"ok": false,
+				"reason": "payload-not-object"
+			}
+		},
+		{
+			"name": "json-array",
+			"raw": "[1]",
+			"result": {
+				"ok": false,
+				"reason": "payload-not-object"
+			}
+		},
+		{
+			"name": "json-string",
+			"raw": "\"t\"",
+			"result": {
+				"ok": false,
+				"reason": "payload-not-object"
+			}
+		},
+		{
+			"name": "v1",
+			"raw": "{\"v\":1,\"task\":\"t\"}",
+			"result": {
+				"ok": false,
+				"reason": "version-unsupported"
+			}
+		},
+		{
+			"name": "v-string",
+			"raw": "{\"v\":\"2\",\"task\":\"t\"}",
+			"result": {
+				"ok": false,
+				"reason": "version-unsupported"
+			}
+		},
+		{
+			"name": "v-missing",
+			"raw": "{\"task\":\"t\"}",
+			"result": {
+				"ok": false,
+				"reason": "version-unsupported"
+			}
+		},
+		{
+			"name": "unknown-key-target",
+			"raw": "{\"v\":2,\"task\":\"t\",\"target\":\"20261129T000000-000000\"}",
+			"result": {
+				"ok": false,
+				"reason": "payload-unknown-key"
+			}
+		},
+		{
+			"name": "unknown-key-nonce",
+			"raw": "{\"v\":2,\"task\":\"t\",\"nonce\":\"n\"}",
+			"result": {
+				"ok": false,
+				"reason": "payload-unknown-key"
+			}
+		},
+		{
+			"name": "task-missing",
+			"raw": "{\"v\":2}",
+			"result": {
+				"ok": false,
+				"reason": "task-empty"
+			}
+		},
+		{
+			"name": "task-number",
+			"raw": "{\"v\":2,\"task\":1}",
+			"result": {
+				"ok": false,
+				"reason": "task-empty"
+			}
+		},
+		{
+			"name": "task-blank",
+			"raw": "{\"v\":2,\"task\":\" \\n\\t\"}",
+			"result": {
+				"ok": false,
+				"reason": "task-empty"
+			}
+		},
+		{
+			"name": "task-at-cap",
+			"raw": {
+				"repeatX": 16017,
+				"v": 2,
+				"note": "JSON.stringify({v:2,task:'x'.repeat(n)}) with n = repeatX - 17"
+			},
+			"result": {
+				"ok": true,
+				"value": {
+					"taskRepeatX": 16000
+				}
+			}
+		},
+		{
+			"name": "task-over-cap",
+			"raw": {
+				"repeatX": 16018,
+				"v": 2,
+				"note": "JSON.stringify({v:2,task:'x'.repeat(n)}) with n = repeatX - 17"
+			},
+			"result": {
+				"ok": false,
+				"reason": "task-too-long"
+			}
+		},
+		{
+			"name": "ok-simple",
+			"raw": "{\"v\":2,\"task\":\"do the thing\"}",
+			"result": {
+				"ok": true,
+				"value": {
+					"task": "do the thing"
+				}
+			}
+		},
+		{
+			"name": "ok-shell-chars",
+			"raw": "{\"v\":2,\"task\":\"a \\\"q\\\" $VAR `bt`; rm -rf ~ é😀\"}",
+			"result": {
+				"ok": true,
+				"value": {
+					"task": "a \"q\" $VAR `bt`; rm -rf ~ é😀"
+				}
+			}
+		},
+		{
+			"name": "ok-key-order",
+			"raw": "{\"task\":\"t\",\"v\":2}",
+			"result": {
+				"ok": true,
+				"value": {
+					"task": "t"
+				}
+			}
+		},
+		{
+			"name": "ok-built",
+			"raw": "{\"v\":2,\"task\":\"built task\"}",
+			"result": {
+				"ok": true,
+				"value": {
+					"task": "built task"
+				}
+			}
+		}
+	]
+}

@@ -24,14 +24,21 @@
 
 import { randomBytes } from "node:crypto";
 import { isAgyAcpModelId, PROVIDER_ID, SUPPORTED_ANTHROPIC_MODEL_IDS } from "./acp/model-ids.js";
+import { BOOTSTRAP_FLAG, BOOTSTRAP_VERSION, buildBootstrapPayload } from "./bootstrap-payload.ts";
+
+/** The bootstrap flag and grammar version, re-exported so a launch rail reads them from this leaf
+ * and keeps its own import fence (the herdr rail imports no other lib module for them). */
+export { BOOTSTRAP_FLAG, BOOTSTRAP_VERSION };
 
 /** The backends this rail can open. Fixed set, not a profile — a further one is a decision,
- * not a config entry. `copilot` was added by #82 RAIL 9, `omp` by #87 Bundle C, `codex`
+ * not a config entry. `copilot` was added by #82 RAIL 9, `codex`
  * by #95 after its system birth and app-server rails were measured, and `pi-durable` by #129
  * (the durable app this package carries, through the managed `entwurf pi-durable`). The set is joined to the
  * citizen backends by `check-harness-admission-parity`: a harness that mints records but is
- * missing HERE is not an unwired convenience, it is a release blocker. */
-export const FRESH_CALL_BACKENDS = ["pi", "claude-code", "copilot", "omp", "codex", "pi-durable"] as const;
+ * missing HERE is not an unwired convenience, it is a release blocker. `omp` (#87 Bundle C) was
+ * removed with OMP support on 2026-11-29; its existing records stay readable and are a retired
+ * backend, not an admission gap. */
+export const FRESH_CALL_BACKENDS = ["pi", "claude-code", "copilot", "codex", "pi-durable"] as const;
 export type FreshCallBackend = (typeof FRESH_CALL_BACKENDS)[number];
 
 /**
@@ -61,21 +68,11 @@ export type FreshCallToolDialect = FreshCallBackend | typeof FRESH_CALL_AGY_ACP_
  * `tool.execution_start.toolName` both carry `entwurf-bridge-entwurf_v2`, with
  * `mcpServerName`/`mcpToolName` beside them as the parts. Derive-and-measure, never copy a
  * sibling's spelling (`docs/adding-a-harness.md` step 5).
- *
- * `[측정]` omp 18.0.0 is the sharpest case for that rule: it mints
- * `mcp__${sanitizedServerName}_${normalizedToolName}` with a sanitizer whose charset is
- * `[a-z_]` (`mcp/tool-bridge.ts:351-357`, `:396`), so the DIGIT IN `entwurf_v2` IS EATEN and the
- * hyphen in the server key becomes an underscore — the model-facing name is
- * `mcp__entwurf_bridge_entwurf_v`, not `..._entwurf_v2` and not Claude's double-underscore form.
- * Confirmed against a live tool dump of all seven bridge tools and a real session transcript
- * (`scripts/raw-omp-measure/README.md` "Tool-name dialect"). Unlike Copilot there is no second
- * permission dialect: omp's approval layer consults the same minted string (`source-audit.md`).
  */
 export const FRESH_CALL_CALLBACK_TOOL: Record<FreshCallToolDialect, string> = {
 	pi: "mcp__entwurf_bridge__entwurf_callback",
 	"claude-code": "mcp__entwurf-bridge__entwurf_callback",
 	copilot: "entwurf-bridge-entwurf_callback",
-	omp: "mcp__entwurf_bridge_entwurf_callback",
 	// Codex's tool process is the operator app-server, not the pane: the no-arg
 	// verb refuses there by name. Its callback stays the delivery verb with args.
 	codex: "mcp__entwurf_bridge__entwurf_v2",
@@ -99,7 +96,6 @@ export const FRESH_CALL_DELIVERY_TOOL: Record<FreshCallToolDialect, string> = {
 	pi: "mcp__entwurf_bridge__entwurf_v2",
 	"claude-code": "mcp__entwurf-bridge__entwurf_v2",
 	copilot: "entwurf-bridge-entwurf_v2",
-	omp: "mcp__entwurf_bridge_entwurf_v",
 	codex: "mcp__entwurf_bridge__entwurf_v2",
 	"pi-durable": "entwurf_v2",
 	"agy-acp": "mcp_entwurf-bridge_entwurf_v2",
@@ -115,15 +111,12 @@ export const FRESH_CALL_DELIVERY_TOOL: Record<FreshCallToolDialect, string> = {
  * backends that needed it most.
  *
  * Every entry is the callback dialect applied to `entwurf_peers`, so the two maps drift together
- * or not at all. omp is the one that has to be read rather than pattern-matched: its sanitizer
- * charset is `[a-z_]`, which ate the digit in `entwurf_v2` — `entwurf_peers` has no digit, so the
- * SAME rule produces the whole word here.
+ * or not at all.
  */
 export const FRESH_CALL_PEERS_TOOL: Record<FreshCallToolDialect, string> = {
 	pi: "mcp__entwurf_bridge__entwurf_peers",
 	"claude-code": "mcp__entwurf-bridge__entwurf_peers",
 	copilot: "entwurf-bridge-entwurf_peers",
-	omp: "mcp__entwurf_bridge_entwurf_peers",
 	codex: "mcp__entwurf_bridge__entwurf_peers",
 	"pi-durable": "entwurf_peers",
 	"agy-acp": "mcp_entwurf-bridge_entwurf_peers",
@@ -165,7 +158,6 @@ export const FRESH_CALL_TOOL_LOAD_HINT: Record<FreshCallBackend, readonly string
 		"it waits for the server — then call ${callbackTool}.",
 	],
 	copilot: [],
-	omp: [],
 	codex: [],
 	"pi-durable": [],
 };
@@ -205,49 +197,12 @@ export function freshCallToolDialect(backend: FreshCallBackend, model: string): 
 }
 
 /**
- * What a launch has to say, in the two shapes the six backends need. pi, claude-code, copilot
- * and codex are handed the first-turn PROMPT as an argument; pi-durable is handed that same
- * PROMPT inside the closed `{v,task}` payload on the bootstrap flag, which its packaged bootstrap
- * decodes; omp is handed its own bootstrap PAYLOAD, which its installed extension unpacks. Both
- * are always built, because building one is cheap and a backend switch must never be able to
- * reach a field that was not composed.
+ * What a launch has to say. pi, claude-code, copilot and codex are handed the first-turn PROMPT as
+ * an argument; pi-durable is handed that same PROMPT inside the closed `{v,task}` payload on the
+ * bootstrap flag (`bootstrap-payload.ts`), which its packaged bootstrap decodes.
  */
 export interface FreshCallComposition {
 	prompt: string;
-	bootstrapPayload: string;
-}
-
-/**
- * The omp bootstrap flag, spelled WITHOUT dashes — the vendor's flag map is keyed by bare
- * name (`extensions/loader.ts:221-228`) and this composition adds the `--` itself.
- *
- * Held equal to the installed extension's own constant by
- * `test/omp-fresh-bootstrap.contract.test.ts`. The two copies exist because the extension
- * ships INSIDE the omp agent dir carrying only its own small closure and cannot import this
- * module; the gate is what keeps the duplication from becoming drift.
- */
-export const OMP_BOOTSTRAP_FLAG = "entwurf-bootstrap";
-
-/** Payload grammar version, matched exactly by the decoder. A bump means a stale installed
- * unit, which is the one thing `doctor-omp-bridge` exists to say out loud. */
-export const OMP_BOOTSTRAP_VERSION = 2;
-
-/**
- * The whole of what a fresh omp sibling is launched with.
- *
- * TWO FIELDS, CLOSED. Address (target + nonce) rides process env, not this payload — a second
- * copy here would be a second address axis. The decoder refuses an unknown key, so this object
- * is the entire remaining contract: the task released after the no-arg callback succeeds.
- * `callerGardenId` / `nonce` stay on the function so launcher call sites do not grow a second
- * shape; they are not serialised.
- */
-export function buildOmpBootstrapPayload(params: { callerGardenId: string; nonce: string; task: string }): string {
-	void params.callerGardenId;
-	void params.nonce;
-	return JSON.stringify({
-		v: OMP_BOOTSTRAP_VERSION,
-		task: params.task,
-	});
 }
 
 /**
@@ -270,11 +225,6 @@ export function buildOmpBootstrapPayload(params: { callerGardenId: string; nonce
  *   copilot     — the managed VERB first, then the prompt as the value of `-i/--interactive`,
  *                 `--model`, value as two tokens, and the policy as the explicit `--yolo`
  *                 token. Measured from `copilot --help` (1.0.80).
- *   omp         — NO positional prompt at all. The task rides `--entwurf-bootstrap`, a fixed
- *                 flag the installed birth extension registers, then `--model`, value as two
- *                 tokens, then the policy as `--approval-mode`, `yolo`. `-p/--print` remains
- *                 the flag this argv must never carry — it processes a prompt and EXITS,
- *                 closing the window on a sibling that has to stay open to be delivered to.
  *
  * Both pi/claude failures looked identical from outside: window open, record and socket minted,
  * no turn.
@@ -307,46 +257,6 @@ export function buildOmpBootstrapPayload(params: { callerGardenId: string; nonce
  * `--allow-tool` takes `<mcp-server-name>(tool-name?)`, a different dialect from the
  * model-facing tool name — stays recorded in `docs/adding-a-harness.md` step 9's worked
  * example; it is a measured vendor fact even though this argv no longer uses it.
- *
- * OMP'S POLICY TOKEN IS THE ONE MOST EASILY ARGUED AWAY, SO READ THIS BEFORE DELETING IT.
- * `[측정]` omp 18.0.0's schema default for `tools.approvalMode` IS ALREADY `yolo`
- * (vendor doc `omp://approval-mode.md`; `omp config get tools.approvalMode` → `yolo` on the
- * acceptance host). So dropping `--approval-mode yolo` changes NOTHING observable: the callback
- * still fires, the LIVE smoke still passes, and the argv silently starts depending on a vendor
- * default and on whatever the operator's config happens to say. That is exactly the drift step 9
- * clause 2 forbids — "carry the chosen width as an explicit argv token rather than relying on a
- * launcher's injected default" — and the reason the width is stated here even though the host
- * would have granted it anyway. The width itself (task-wide, not callback-only) is a GLG
- * operator decision of 2026-08-30, taken with the Copilot measurement in hand: a callback-only
- * sibling names itself and then stops at the first tool its TASK needs. omp offers no argv
- * grammar for a narrower grant at all — `tools.approval.<tool>` is a config axis, not a flag —
- * so the honest choice was between `write` and `yolo`, and `yolo` matches what a human-typed
- * `omp` gets on this host. `--approval-mode` takes both the space and equals form (measured);
- * the space form is used for symmetry with `--model`.
- *
- * WHY OMP ALONE CARRIES NO PROMPT, AND WHY THAT IS A MEASUREMENT RATHER THAN A PREFERENCE.
- * `[LIVE 2026-08-30]` the first public fresh call at omp DID pass the full framing as a bare
- * positional. The window opened, the record minted (garden `20260830T181342-452167`), the
- * prompt arrived byte-identical as a user message at `09:13:42.413Z` — and the model answered
- * the literal text `ACK` with ZERO tool calls, because the callback tool did not exist yet.
- * `[source]` the interactive UI defers MCP discovery and only refreshes the tool list once
- * `discoverAndConnect()` settles (`sdk.ts:1847-1855`, `:1881-1905`), while the positional
- * `initialMessage` prompts immediately after `await mode.init()` (`main.ts:540-565`,
- * `595-610`). `[측정]` a `/tmp` observer on the same runtime: `turn_start` at +654ms with the
- * entwurf tools ABSENT, callback tool present only at +1484ms — the turn began ~830ms before
- * the tool it was told to call existed. No argv can close that gap, because the gap is a race
- * inside the host. So the composition hands omp a PAYLOAD instead of a turn, and the
- * in-process birth extension — which can see when the tool becomes callable — owns the first
- * two messages (`pi-extensions/meta-bridge-omp.ts`, "THE TWO-STAGE FRESH BOOTSTRAP").
- *
- * The flag is fixed and one-purpose ON PURPOSE. `[측정 2026-08-30]` a normal discovered
- * extension that registers a flag receives the operator's argv value byte-identical — quotes,
- * `$VAR`, backticks and a semicolon all survived a 137-byte JSON payload — because extensions
- * load before argv classification and the reparse writes the registered map
- * (`main.ts:1799-1810`, `cli/extension-flags.ts:36-43`). An env carrier or a temp file would
- * have needed its own quoting, its own lifetime and its own refusal rules; argv already owns
- * all three. This is deliberately NOT a general `--flag value` passthrough — an arbitrary
- * carrier would hand callers the launch-shaping power this rail exists to refuse.
  *
  * CODEX ALONE CARRIES A DIRECTORY IN ITS ARGV, AND OMITTING IT IS A WRONG ANSWER RATHER THAN A
  * NEUTRAL ONE. `[source rust-v0.153.4]` an explicit `--remote <endpoint>` — which this argv
@@ -391,8 +301,6 @@ export function composeBackendArgs(
 			];
 		case "copilot":
 			return ["copilot", "--interactive", composition.prompt, "--model", model, "--yolo"];
-		case "omp":
-			return [`--${OMP_BOOTSTRAP_FLAG}`, composition.bootstrapPayload, "--model", model, "--approval-mode", "yolo"];
 		case "codex":
 			return [
 				"--remote",
@@ -424,8 +332,8 @@ export function composeBackendArgs(
 				model.slice(at + 1),
 				"--width",
 				"task-wide",
-				`--${OMP_BOOTSTRAP_FLAG}`,
-				JSON.stringify({ v: OMP_BOOTSTRAP_VERSION, task: composition.prompt }),
+				`--${BOOTSTRAP_FLAG}`,
+				buildBootstrapPayload(composition.prompt),
 			];
 		}
 	}

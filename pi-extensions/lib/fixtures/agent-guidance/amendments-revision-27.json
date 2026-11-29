@@ -1,0 +1,71 @@
+{
+	"previousRevision": 26,
+	"revision": 27,
+	"amendments": [
+		{
+			"key": [
+				"tools",
+				"entwurf_fresh_call",
+				"descriptions",
+				"mcp"
+			],
+			"old": "Open ONE fresh visible sibling beside you and hand it a first task. Rail follows THIS agent's process context: inside herdr (HERDR_ENV=1), request a NEW UNFOCUSED TAB in your workspace: pi/claude-code via agent start, pi-durable via one native layout request; otherwise use the operator's tmux with all six backends (pi, claude-code, copilot, omp, codex, pi-durable). A Herdr Core marker (HC_TERMINAL_ID or HC_TERMINAL_SOCKET) rejects as hc-fresh-unsupported: NOTHING is opened. No fallback: incomplete herdr context rejects by name, never opens unseen tmux. The sibling is asked to call back before its task with the launch nonce; match it and take its garden id from the callback sender envelope. Returns a LAUNCH receipt (owner coordinates + nonce), NOT proof of runtime start, first turn or task delivery. Coordinates are a VIEW, never an address; herdr tab/pane ids can change. Nothing polls. EXISTING citizens: entwurf_v2; entwurf_peers only reports. Model is REQUIRED, passed to runtime CLI: provider/model for pi; id/alias for Claude Code; provider/<exact catalog model id> for pi-durable; pattern for the rest. On tmux, copilot/omp/codex/pi-durable refuse BEFORE window creation if birth, MCP, receive or visible-identity units are absent; pi-durable also refuses installed-carrier/exact-SDK failures; codex needs the operator-owned app-server socket Entwurf never starts. In herdr, copilot/omp/codex reject first; pi-durable runs the same unit/carrier/SDK preflight before layout. Optional placement.tmuxSession is TMUX ONLY: ONE EXISTING session, always wins. Omitted, seat follows the CALLER, not opened backend: a CODEX CALLER opens beside its TUI pane, others in their own session. Missing session: tmux-session-missing, NOTHING is created. Herdr refuses placement by name. No secrets in task: model/task argv are visible to same-user processes.",
+			"new": "Open ONE fresh visible sibling beside you and hand it a first task. Rail follows THIS agent's process context: inside herdr (HERDR_ENV=1), request a NEW UNFOCUSED TAB in your workspace: pi/claude-code via agent start, pi-durable via one native layout request; otherwise use the operator's tmux with all five backends (pi, claude-code, copilot, codex, pi-durable). A Herdr Core marker (HC_TERMINAL_ID or HC_TERMINAL_SOCKET) rejects as hc-fresh-unsupported: NOTHING is opened. No fallback: incomplete herdr context rejects by name, never opens unseen tmux. The sibling is asked to call back before its task with the launch nonce; match it and take its garden id from the callback sender envelope. Returns a LAUNCH receipt (owner coordinates + nonce), NOT proof of runtime start, first turn or task delivery. Coordinates are a VIEW, never an address; herdr tab/pane ids can change. Nothing polls. EXISTING citizens: entwurf_v2; entwurf_peers only reports. Model is REQUIRED, passed to runtime CLI: provider/model for pi; id/alias for Claude Code; provider/<exact catalog model id> for pi-durable; pattern for the rest. On tmux, copilot/codex/pi-durable refuse BEFORE window creation if birth, MCP, receive or visible-identity units are absent; pi-durable also refuses installed-carrier/exact-SDK failures; codex needs the operator-owned app-server socket Entwurf never starts. In herdr, copilot/codex reject first; pi-durable runs the same unit/carrier/SDK preflight before layout. Optional placement.tmuxSession is TMUX ONLY: ONE EXISTING session, always wins. Omitted, seat follows the CALLER, not opened backend: a CODEX CALLER opens beside its TUI pane, others in their own session. Missing session: tmux-session-missing, NOTHING is created. Herdr refuses placement by name. No secrets in task: model/task argv are visible to same-user processes."
+		},
+		{
+			"key": [
+				"tools",
+				"entwurf_fresh_call",
+				"parameters",
+				"model"
+			],
+			"old": "Required runtime model: canonical provider/model for pi (a bare alias is refused), provider/<exact catalog model id> for pi-durable, a Claude Code model id/alias, or a Copilot/OMP/Codex model name. Neither pi nor pi-durable may name the openrouter provider.",
+			"new": "Required runtime model: canonical provider/model for pi (a bare alias is refused), provider/<exact catalog model id> for pi-durable, a Claude Code model id/alias, or a Copilot/Codex model name. Neither pi nor pi-durable may name the openrouter provider."
+		},
+		{
+			"key": [
+				"tools",
+				"entwurf_fresh_call",
+				"parameters",
+				"backend"
+			],
+			"old": "Which fixed runtime to open. Only these six, and only pi/claude-code/pi-durable when this agent runs inside herdr; there is no arbitrary command.",
+			"new": "Which fixed runtime to open. Only these five, and only pi/claude-code/pi-durable when this agent runs inside herdr; there is no arbitrary command."
+		}
+	],
+	"additions": [
+		{
+			"key": [
+				"rejectHints",
+				"backend-retired"
+			],
+			"new": "this citizen's record names a backend whose support was removed from Entwurf (OMP), so this dispatch probed nothing and sent nothing. The record is kept and still listed by entwurf_peers, but no Entwurf rail reaches it any more; this is not a dormant or dead verdict, and retrying will not change it."
+		}
+	],
+	"schemaAmendments": [
+		{
+			"key": [
+				"schemas",
+				"entwurf_fresh_call",
+				"properties",
+				"backend",
+				"enum"
+			],
+			"old": [
+				"pi",
+				"claude-code",
+				"copilot",
+				"omp",
+				"codex",
+				"pi-durable"
+			],
+			"new": [
+				"pi",
+				"claude-code",
+				"copilot",
+				"codex",
+				"pi-durable"
+			]
+		}
+	]
+}

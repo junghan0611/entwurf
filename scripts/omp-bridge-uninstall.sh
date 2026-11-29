@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# omp-bridge-uninstall.sh — the honest inverse of install-omp-bridge (#87).
+# omp-bridge-uninstall.sh — uninstall-omp-bridge: removes the OMP birth extension an
+# earlier Entwurf release installed. OMP support was removed on 2026-11-29; this inverse
+# is kept for hosts that installed it before then (docs/setup-clean-host.md, "Removing an
+# earlier OMP install").
 #
-# HONEST means: remove exactly what the ownership state says this repo installed, and
+# It removes exactly what the ownership state says this package installed, and
 # nothing else. No `--force`, no "clean up anything that looks like ours", no removal of
 # a unit directory we cannot prove we placed. A no-state host is NOT an empty host: it is
 # a host whose ownership we cannot establish, so the answer is a named refusal.
@@ -48,10 +51,13 @@ if [ -d "$ASM" ]; then
   rm -rf "$ASM"
   echo "[omp-bridge-uninstall] removed the assembly: $ASM"
 fi
+# The assembly's parent held nothing else of ours; an operator file there keeps it.
+rmdir "$(dirname "$ASM")" 2>/dev/null || true
 
 rm -f "$STATE_FILE"
 rmdir "$STATE_DIR" 2>/dev/null || true
 echo "[omp-bridge-uninstall] ownership state removed: $STATE_FILE"
-echo "[omp-bridge-uninstall] DONE. Existing omp sessions keep the record they already"
-echo "minted — records are preserved, never deleted (AGENTS.md Hard Rule 8); what stops"
-echo "is any FUTURE birth. The MCP hand is a separate inverse: ./run.sh uninstall-omp-mcp"
+echo "[omp-bridge-uninstall] DONE. Records are preserved, never deleted (AGENTS.md Hard"
+echo "Rule 8): an omp record stays readable and listed, and no Entwurf rail delivers to it."
+echo "The other three inverses are separate: ./run.sh uninstall-omp-receive ·"
+echo "./run.sh uninstall-omp-mcp · ./run.sh uninstall-omp-config"

@@ -41,7 +41,7 @@ import { REPO_DIR } from "./helpers/fresh-call-fixtures.ts";
 const LEAF = "pi-extensions/lib/fresh-call-composition.ts";
 const LEAF_SRC = fs.readFileSync(path.join(REPO_DIR, LEAF), "utf8");
 
-const COMPOSITION: FreshCallComposition = { prompt: "PROMPT", bootstrapPayload: "PAYLOAD" };
+const COMPOSITION: FreshCallComposition = { prompt: "PROMPT" };
 const GID = "20260914T175029-d7b623";
 const NONCE = "mux-fresh-call-deadbeefdeadbeefdeadbeef";
 const TASK = "do the thing";
@@ -52,7 +52,13 @@ describe("the leaf's import fence", () => {
 
 	it("[QK:FRESHCOMP-NODE-ONLY-IMPORTS] the leaf imports only the node standard library and the import-free ACP model-id constants — any other repo-local import here is how the tmux rail would creep back in", () => {
 		expect(specifiers.length).toBeGreaterThan(0);
-		for (const spec of specifiers) expect(spec.startsWith("node:") || spec === "./acp/model-ids.js").toBe(true);
+		// The second admitted module is the `{v,task}` bootstrap payload grammar, on the same terms as
+		// the model ids: it is admitted because it imports nothing, and that is asserted below.
+		const IMPORT_FREE = ["./acp/model-ids.js", "./bootstrap-payload.ts"];
+		for (const spec of specifiers) expect(spec.startsWith("node:") || IMPORT_FREE.includes(spec), spec).toBe(true);
+		const payloadLeaf = fs.readFileSync(path.join(REPO_DIR, "pi-extensions/lib/bootstrap-payload.ts"), "utf8");
+		expect(payloadLeaf).not.toMatch(/^\s*import\s/m);
+		expect(payloadLeaf).not.toMatch(/\brequire\(/);
 		// D1 admits the curated ACP ids from an import-free module, not a module graph: that file must
 		// itself import nothing, or this exception would carry whatever it imports into both rails.
 		const modelIds = fs.readFileSync(path.join(REPO_DIR, "pi-extensions/lib/acp/model-ids.js"), "utf8");
@@ -114,10 +120,6 @@ describe("the tmux rail's bytes did not move when the code did", () => {
 				FRESH_CALL_CALLBACK_TOOL[backend].startsWith("entwurf_"),
 			);
 		}
-		// omp is read, never pattern-matched: its `[a-z_]` sanitizer ate the digit in `entwurf_v2`,
-		// and `entwurf_peers` has no digit, so the same rule keeps the whole word here.
-		expect(FRESH_CALL_CALLBACK_TOOL.omp).toBe("mcp__entwurf_bridge_entwurf_callback");
-		expect(FRESH_CALL_PEERS_TOOL.omp).toBe("mcp__entwurf_bridge_entwurf_peers");
 	});
 
 	it("[QK:FRESHCOMP-ACP-AGY-TOOL-DIALECT] a pi sibling opened on a curated ACP Antigravity model resolves to the names agy mints — one underscore, the server's hyphen kept; anything else under that prefix does not", () => {
@@ -306,7 +308,7 @@ describe("the tmux rail's bytes did not move when the code did", () => {
 		// wrapper's default is this process's own, so the leaf is handed exactly that to keep the
 		// two argvs comparable byte for byte.
 		const launchCwd = () => process.cwd();
-		for (const backend of ["pi", "claude-code", "copilot", "omp", "codex"] as const) {
+		for (const backend of ["pi", "claude-code", "copilot", "codex"] as const) {
 			expect(composeBackendArgs(backend, COMPOSITION, "m/1", socket, launchCwd)).toEqual(
 				buildBackendArgs(backend, COMPOSITION, "m/1", { HOME: "/home/operator" }),
 			);

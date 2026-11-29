@@ -402,7 +402,7 @@ describe("decideDispatch — the frozen invariants (design §5)", () => {
 	// ── 8: unsupported + ff + seam says undeliverable → reject, no plan, no lock ─
 	it("8: unsupported + ff + seam says undeliverable → reject, no plan, no lock", async () => {
 		const t = mkDeps({
-			resolution: { identity: identity("omp"), preProbeAddressConflict: false },
+			resolution: { identity: identity("copilot"), preProbeAddressConflict: false },
 			mailboxDeliverable: false,
 		});
 		const d = await decideDispatch({ target: GID, intent: "fire-and-forget", message: "mail" }, t.deps);

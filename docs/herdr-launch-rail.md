@@ -46,7 +46,7 @@ if params.args.iter().any(|arg| arg.chars().any(char::is_control)) { InvalidArgu
 
 - **메일함 배달**(빈 형제를 먼저 띄우고 프레이밍을 배달): `[측정]` claude 형제가 읽고 수신 확인까지 남긴 뒤 **거부**했다. 출생 주장·nonce·검증금지 문구를 전부 걷어낸 정중한 요청으로 다시 재도 **또 거부**했고, 이유는 문구가 아니라 **권한**이었다 — 방금 빈 채로 태어난 세션에는 검증할 맥락이 없다. 이 거부는 고칠 버그가 아니라 지킬 성질이다.
 - **키 입력**(`agent prompt`): 터미널 입력이다. 이 제품은 형제를 키 입력으로 열지 않는다. `[측정 2026-09-18]` 그 verb가 실제로 무엇을 쓰는지는 §14가 벤더 소스로 잰다 — 2단계 기동 제안이 그 측정으로 닫혔다. **이 문장은 이제 게이트가 진다**: `check-typing-call-fence`가 `pi-extensions/`·`mcp/`의 프로덕션 소스를 코드만 남기고 훑어 타이핑 호출 이름을 찾는다 — 이 레일은 인자와 편지를 짓지 키 입력을 짓지 않으며, **타이핑 호출이 생긴 모듈은 이름으로 거절된다**. 산문은 면제다(규칙을 적은 문장이 곧 그 이름을 담으므로, 산문까지 읽는 스캐너는 자기 법을 지우게 만든다).
-- **벤더 확장 디코더**: omp에는 선례가 있지만 claude-code에는 없다. agent-start 파일럿은 `pi | claude-code`다(`pi-durable`은 agent start가 아니라 §16의 layout 레일로 연다).
+- **벤더 확장 디코더**: 선례는 omp(2026-11-29 지원 제거)에만 있었고 claude-code에는 없다. agent-start 파일럿은 `pi | claude-code`다(`pi-durable`은 agent start가 아니라 §16의 layout 레일로 연다).
 
 ### 채택한 모양
 
@@ -350,7 +350,7 @@ DEFERRED, 1회 아직 connecting). 프레이밍은 "FIRST ACTION … call `entwu
 
 **이 절 이전 판이 §3과 모순돼 있었다.** 같은 문서가 3에서 버린 통로를 14에서 다음 측정으로 제안했다.
 규칙의 소유자는 §3이고, 이 절은 그 제안을 측정으로 닫는다. 첫 턴 경주의 남은 적법한 방향은 **프레이밍이
-도구 목록보다 먼저 서 있게 만드는 축**이다 — omp의 `--entwurf-bootstrap`과 같은 자리이지, 키 입력이 아니다.
+도구 목록보다 먼저 서 있게 만드는 축**이다 — pi-durable의 `--entwurf-bootstrap`과 같은 자리이지, 키 입력이 아니다.
 
 ### 이 레일에서만 드러난 결함 셋 `[전부 수리됨, f7f9d8c]`
 
@@ -395,7 +395,7 @@ XDG 루트 어디에도 없다 — **도구를 두 번 성공시킨 자식조차
 - **순서가 논증이다.** 공유 입력 계약 → cwd 선택과 분류 → `HERDR_SOCKET_PATH`(비어 있지 않은 절대경로, 아니면 `herdr-socket-path-missing` — 추측·탐색·기본값 없음) → 프레이밍 → tmux와 같은 pi-durable preflight(provider 분리 · 첫 입력 상한 · package · carrier/SDK verdict · unit) → 이 패키지 자신의 `run.sh`가 실행 가능한 regular file인지(`pi-durable-launcher-missing`, PATH 조회로 대체하지 않는다) → argv와 env 구성 → 같은 endpoint로 `pane.get` 한 번 → `layout.apply` 한 번. auth·login probe는 없다.
 - **한 endpoint.** caller-pane 읽기와 mutation은 같은 명시 endpoint `HERDR_SOCKET_PATH`로 간다 — CLI로 읽고 socket으로 쓰면 각각 다른 서버에 닿을 수 있고, 거기서 `w1`은 다른 workspace다. 두 연결은 restart/rebind를 가로지르는 server-generation 불변을 **세우지 않는다**: 상속된 env 쌍(`HERDR_PANE_ID`, `HERDR_SOCKET_PATH`)의 유효성과 이 호출 동안의 endpoint 연속성은 이름 붙인 **가정**이고, generation·liveness manager는 더하지 않는다. `pane.get`도 물리적으로는 socket write이므로, 아래의 "정확히 하나"는 언제나 layout **mutation** write 하나를 뜻한다.
 - **요청.** `{workspace_id: <읽은 workspace>, focus: false, root: {type: "pane", cwd: <명시>, command: [<pkg>/run.sh, "pi-durable", "--provider", …, "--entwurf-bootstrap", <payload>], env: {PI_SESSION_ID: "", PI_AGENT_ID: "", <callback 쌍>}}}`. 고정 packet builder 둘뿐이고 `tab_id`·label·split·ratio는 표현할 수 없다. 범용 RPC method·env·argv 공개면은 없다.
-- **payload의 제어문자는 거절이 아니다.** 이 exec 경로에는 자기 Cc 규칙이 없다(pinned `layout_command`는 빈 벡터만 거부). 그래서 기존 `escapeRemainingControlChars`를 bootstrap payload 원소 **자기 층**에 적용해 DEL·C1까지 ASCII `\uXXXX`로 싣고, 기존 decoder(`meta-bridge-omp.ts` `decodeOmpBootstrapPayload`)가 원 프레이밍을 바이트 그대로 돌려받는다. 바깥 request JSON만 이스케이프하면 herdr의 decode가 그것을 다시 literal로 되돌린다. task 안의 NUL도 JSON escape로 전달되며, 실제 exec argv의 NUL과 다르다.
+- **payload의 제어문자는 거절이 아니다.** 이 exec 경로에는 자기 Cc 규칙이 없다(pinned `layout_command`는 빈 벡터만 거부). 그래서 기존 `escapeRemainingControlChars`를 bootstrap payload 원소 **자기 층**에 적용해 DEL·C1까지 ASCII `\uXXXX`로 싣고, 기존 decoder(`bootstrap-payload.ts` `decodeBootstrapPayload`)가 원 프레이밍을 바이트 그대로 돌려받는다. 바깥 request JSON만 이스케이프하면 herdr의 decode가 그것을 다시 literal로 되돌린다. task 안의 NUL도 JSON escape로 전달되며, 실제 exec argv의 NUL과 다르다.
 - **cwd는 항상 명시한다.** herdr의 생략 기본값은 대상 workspace의 **focused pane** cwd(app-api-layouts.rs:343-365)라 caller와 무관하다. 요청 cwd → 알려진 Codex caller의 **record** cwd → (Codex가 아닌 caller만) 이 프로세스 cwd. Codex caller에게 record cwd가 없으면 `codex-caller-cwd-unavailable`이고 프로세스 cwd로 조용히 넘어가지 않는다 — 그 프로세스의 디렉터리는 app-server의 것이다(#95 lane C). herdr의 `cwd`/`foreground_cwd`는 view라 쓰지 않는다. dispatch root는 herdr 쪽 요청을 `...request`가 아니라 **명시 field 목록**으로 만들어 thread id를 넘기지 않고, "record-backed Codex 시민인가"라는 boolean과 그 record cwd만 넘긴다(thread id는 tmux seat 입력으로 남고 tmux 요청은 그대로다). 이것은 Codex-in-herdr placement 인증이 아니다.
 - **파서는 authority-bearing reduction이다**, vendor-schema validator가 아니다. envelope 먼저: top-level non-array object, 정확한 id, `result` XOR `error`(schema가 아니라 Entwurf 자체의 strict acceptance 정책), error arm은 비어 있지 않은 `code` 문자열과 `message` 문자열. `pane_info`는 `pane_id`·`terminal_id`·`tab_id` 비어 있지 않은 문자열, `focused` boolean, `revision` 0 이상 안전 정수, `agent_status`는 **존재만** 확인하고 해석·인증하지 않으며, `pane_id`가 caller와 같고 `workspace_id`가 비어 있지 않아야 한다. pane·layout·root는 non-null non-array object여야 하고, 아니면 거절 또는 unknown이다.
 

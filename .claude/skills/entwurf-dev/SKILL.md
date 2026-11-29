@@ -11,7 +11,7 @@ GLG의 자연어 요청을 현재 세션의 `entwurf_*` 도구로 수행한다. 
 ## 시작 전
 
 - 활성 callable schema가 문서보다 우선한다. 오래된 `owned-outcome`이 보이거나 필요한 fresh/resume schema가 없으면 호출하지 말고 loaded runtime의 교체 필요를 보고한다. 디스크의 source가 실행 중인 bytes라는 뜻은 아니다: [loaded surface](../../../docs/setup-clean-host.md#applying-new-source-to-a-running-host).
-- `entwurf_fresh_call` backend는 정확히 `pi | claude-code | copilot | omp | codex | pi-durable`이고 model은 필수다. 최신 `~/repos/gh/agent-config/MODELS.md`와 활성 schema에서 승인된 모델·실제 billing rail을 확인한다. 확인되지 않은 기본값은 추측하지 않는다. sibling에 OpenRouter를 쓰지 않으며, 이미 승인된 rail에 credential/login probe를 덧붙이지 않는다.
+- `entwurf_fresh_call` backend는 정확히 `pi | claude-code | copilot | codex | pi-durable`이고 model은 필수다. 최신 `~/repos/gh/agent-config/MODELS.md`와 활성 schema에서 승인된 모델·실제 billing rail을 확인한다. 확인되지 않은 기본값은 추측하지 않는다. sibling에 OpenRouter를 쓰지 않으며, 이미 승인된 rail에 credential/login probe를 덧붙이지 않는다.
 - `placement`는 tmux 전용 `{ tmuxSession: "<existing-name>" }`이다. 세션은 만들지 않는다: `tmux-session-missing`, `tmux-session-name-invalid`는 그대로 거절한다. 생략하면 caller의 자리이며 Codex caller는 thread-id가 실린 자기 pane 옆이다. 옛 `codex` 고정 home으로 추측하거나 fallback하지 않는다. Herdr 안에서는 placement를 거절한다. 자세한 경계: [tmux](../../../docs/mux-launch-rail.md), [Herdr](../../../docs/herdr-launch-rail.md).
 - `cwd`는 선택적인 기존 디렉터리의 literal 절대경로다. cross-repo fresh에는 정확한 경로를 주고, 모르면 묻는다. tmux는 `#`를 거절하지만 Herdr는 그렇지 않다. cwd와 placement는 독립이다. launch의 cwd는 요청/선택의 receipt이지 실제 위치 관측이 아니다.
 

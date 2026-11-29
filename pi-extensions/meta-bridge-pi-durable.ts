@@ -236,7 +236,7 @@ export const PI_DURABLE_TOOL_SCHEMAS: Readonly<Record<PiDurableToolName, Readonl
 		properties: {
 			backend: {
 				type: "string",
-				enum: ["pi", "claude-code", "copilot", "omp", "codex", "pi-durable"],
+				enum: ["pi", "claude-code", "copilot", "codex", "pi-durable"],
 				description: ENTWURF_TOOL_GUIDANCE.entwurf_fresh_call.parameters["backend"],
 			},
 			model: {

@@ -283,6 +283,32 @@ const reviewedToolsR26: ReviewedAmendmentLayer = {
 	revision: reviewedR26.revision,
 	amendments: reviewedR26.amendments.filter((a): a is ToolAmendment => a.key[0] === "tools"),
 };
+// Revision 27: OMP support removal. Three amended tool leaves (the fresh_call MCP description, its
+// backend and model parameters), ONE added reject hint (backend-retired) and the first SCHEMA
+// amendment — the fresh_call backend enum loses omp, on the bridge's listed schema and the durable
+// copy alike. Old values are revision 26 and the C0 enum exactly; the new literals were written in the
+// same pass as the producer edit and are reviewed with the commit. The README paragraph owns that
+// provenance.
+const reviewedR27 = JSON.parse(
+	fs.readFileSync(new URL("./fixtures/agent-guidance/amendments-revision-27.json", import.meta.url), "utf8"),
+) as {
+	previousRevision: number;
+	revision: number;
+	amendments: { key: string[]; old: string; new: string }[];
+	additions: { key: ["rejectHints", string]; new: string }[];
+	schemaAmendments: { key: string[]; old: unknown; new: unknown }[];
+};
+const reviewedToolsR27: ReviewedAmendmentLayer = {
+	revision: reviewedR27.revision,
+	amendments: reviewedR27.amendments.filter((a): a is ToolAmendment => a.key[0] === "tools"),
+};
+/** The two fresh_call parameter leaves revision 27 amends. */
+const R27_PARAMETER_KEYS: readonly string[] = [
+	"tools.entwurf_fresh_call.parameters.backend",
+	"tools.entwurf_fresh_call.parameters.model",
+];
+/** Revision 27's one schema leaf: the fresh_call backend enum. */
+const R27_SCHEMA_KEY = "schemas.entwurf_fresh_call.properties.backend.enum";
 /** The two parameter leaves outside entwurf_v2 that a reviewed layer may amend, and only in revision 25. */
 const R25_PARAMETER_KEYS: readonly string[] = [
 	"tools.entwurf_fresh_call.parameters.placement",
@@ -475,6 +501,21 @@ function applyR26(family: string, expected: Record<string, string>): void {
 	}
 }
 
+function applyR27(family: string, expected: Record<string, string>): void {
+	expect(reviewedR27.amendments.map((a) => a.key.join(".")).sort()).toEqual([
+		"tools.entwurf_fresh_call.descriptions.mcp",
+		...R27_PARAMETER_KEYS,
+	]);
+	expect(reviewedR27.additions.map((a) => a.key.join("."))).toEqual(["rejectHints.backend-retired"]);
+	for (const addition of reviewedR27.additions) {
+		if (addition.key[0] !== family) continue;
+		const key = addition.key[1];
+		expect(Object.keys(expected)).not.toContain(key);
+		expect(addition.new.length).toBeGreaterThan(0);
+		expected[key] = addition.new;
+	}
+}
+
 function applyR19(family: string, expected: Record<string, string>): void {
 	expect(reviewedR19.amendments).toHaveLength(3);
 	expect(reviewedR19.amendments.map((a) => a.key.join(".")).sort()).toEqual([
@@ -557,6 +598,10 @@ function currentExpectations() {
 		"tools.entwurf_resume_call.descriptions.durable",
 		"tools.entwurf_resume_call.descriptions.mcp",
 	]);
+	expect(reviewedToolsR27.amendments.map((a) => a.key.join(".")).sort()).toEqual([
+		"tools.entwurf_fresh_call.descriptions.mcp",
+		...R27_PARAMETER_KEYS,
+	]);
 	for (const layer of [
 		reviewedR2,
 		reviewedR3,
@@ -574,6 +619,7 @@ function currentExpectations() {
 		reviewedR24,
 		reviewedToolsR25,
 		reviewedToolsR26,
+		reviewedToolsR27,
 	]) {
 		expect(new Set(layer.amendments.map((a) => a.key.join("."))).size).toBe(layer.amendments.length);
 		for (const amendment of layer.amendments) {
@@ -598,7 +644,8 @@ function currentExpectations() {
 						(layer === reviewedR13 && amendment.key.join(".") === R13_PARAMETER_KEY) ||
 						(layer === reviewedR16 && amendment.key.join(".") === R16_PARAMETER_KEY) ||
 						(layer === reviewedToolsR17 && amendment.key.join(".") === R17_PARAMETER_KEY) ||
-						(layer === reviewedToolsR25 && R25_PARAMETER_KEYS.includes(amendment.key.join("."))),
+						(layer === reviewedToolsR25 && R25_PARAMETER_KEYS.includes(amendment.key.join("."))) ||
+						(layer === reviewedToolsR27 && R27_PARAMETER_KEYS.includes(amendment.key.join("."))),
 				).toBe(true);
 				for (const rail of ["mcp", "durable"] as const) {
 					const parameter = metadata[rail]
@@ -633,7 +680,22 @@ function currentExpectations() {
 	// Revision 21's mcp description was already in the union; its mode parameter is a new key.
 	// Revision 25's intent, message and peers mcp leaves were already in the union; the durable
 	// inbox_read description and the two fresh_call placement parameters are three new keys.
-	expect(declaredKeys.size).toBe(21);
+	// Revision 27's mcp description and backend parameter were already in the union; its model parameter
+	// is a new key.
+	expect(declaredKeys.size).toBe(22);
+	// Revision 27's schema leaf: the fresh_call backend enum, on the listed MCP schema and the durable
+	// copy alike. The old value must be exactly what both carried; no other schema leaf moves.
+	expect(reviewedR27.schemaAmendments.map((a) => a.key.join("."))).toEqual([R27_SCHEMA_KEY]);
+	for (const amendment of reviewedR27.schemaAmendments) {
+		const [, name, , property, field] = amendment.key;
+		const listed = runtime.find((tool) => tool.name === name)!;
+		for (const schema of [listed.inputSchema, metadata.schemas[name] as ToolSchema]) {
+			const leaf = schema.properties[property] as unknown as Record<string, unknown>;
+			expect(leaf[field]).toEqual(amendment.old);
+			expect(amendment.new).not.toEqual(amendment.old);
+			leaf[field] = amendment.new;
+		}
+	}
 	return { metadata, runtime, declaredKeys };
 }
 
@@ -686,10 +748,12 @@ describe("root product guidance — frozen originals plus reviewed current amend
 		expect(reviewedR25.revision).toBe(25);
 		expect(reviewedR26.previousRevision).toBe(reviewedR25.revision);
 		expect(reviewedR26.revision).toBe(26);
-		expect(ENTWURF_GUIDANCE_VERSION.revision).toBe(reviewedR26.revision);
+		expect(reviewedR27.previousRevision).toBe(reviewedR26.revision);
+		expect(reviewedR27.revision).toBe(27);
+		expect(ENTWURF_GUIDANCE_VERSION.revision).toBe(reviewedR27.revision);
 	});
 
-	it("[QK:GUIDANCE-REJECT-HINTS-ORIGINAL] every static reject hint matches C0 plus the declared revision-6, revision-10 and reviewed revision-11 amendments and the reviewed revision-22 addition", () => {
+	it("[QK:GUIDANCE-REJECT-HINTS-ORIGINAL] every static reject hint matches C0 plus the declared revision-6, revision-10 and reviewed revision-11 amendments and the reviewed revision-22 and revision-27 additions", () => {
 		expect(originalRejectHints.sourceSha).toBe("94d0594182cbd9cf0a5c90f4d299cda40d870b8f");
 		const expected = structuredClone(originalRejectHints.hints);
 		expect(reviewedR6.amendments).toHaveLength(1);
@@ -706,6 +770,7 @@ describe("root product guidance — frozen originals plus reviewed current amend
 		applyR22("rejectHints", expected);
 		applyR25("rejectHints", expected);
 		applyR26("rejectHints", expected);
+		applyR27("rejectHints", expected);
 		expect(Object.keys(ENTWURF_REJECT_HINTS).sort()).toEqual(Object.keys(expected).sort());
 		for (const [reason, text] of Object.entries(expected)) {
 			const actual = (ENTWURF_REJECT_HINTS as Readonly<Record<string, string>>)[reason];
@@ -713,7 +778,7 @@ describe("root product guidance — frozen originals plus reviewed current amend
 		}
 		const original = Object.keys(originalRejectHints.hints);
 		const added = Object.keys(expected).filter((reason) => !original.includes(reason));
-		expect(added).toEqual(["renew-in-progress"]);
+		expect(added).toEqual(["renew-in-progress", "backend-retired"]);
 		const changed = original.filter((reason) => expected[reason] !== originalRejectHints.hints[reason]);
 		expect(changed).toEqual(["native-push-target-dead", "native-push-probe-indeterminate", "native-push-paused"]);
 		expect(original.filter((reason) => !changed.includes(reason))).toHaveLength(2);
@@ -845,8 +910,8 @@ describe("root product guidance — frozen originals plus reviewed current amend
 		}
 		expect([...changed].sort()).toEqual([...declaredKeys].sort());
 		expect(allKeys.size).toBe(34);
-		expect(changed.size).toBe(21);
-		expect([...allKeys].filter((key) => !changed.has(key))).toHaveLength(13);
+		expect(changed.size).toBe(22);
+		expect([...allKeys].filter((key) => !changed.has(key))).toHaveLength(12);
 	});
 
 	it("[QK:GUIDANCE-RUNTIME-REVIEWED-FIELDS] actual tools/list matches reviewed descriptions with original full structures/schema/annotations and no metadata", async () => {

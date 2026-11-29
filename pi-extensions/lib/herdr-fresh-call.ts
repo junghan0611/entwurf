@@ -26,8 +26,7 @@
  *     body, changed nothing: it refused on AUTHORITY, not wording. A blank sibling has no reason
  *     to exist yet, so the only thing that can give it one is the channel it was born through.
  *   - keystrokes (`agent prompt`) are terminal input, which this product does not use to launch.
- *   - a vendor extension decoder exists for omp, but not for claude-code, and this pilot is
- *     `pi | claude-code`.
+ *   - no vendor extension decoder exists for claude-code, and this pilot is `pi | claude-code`.
  *
  * So the WHOLE prompt is wrapped as one JSON string literal inside one truthful sentence telling
  * the sibling to decode it. `[측정 2026-09-14, both pilots]` the sibling decodes it, calls the
@@ -52,7 +51,7 @@ import {
 } from "../../scripts/herdr-rails.mjs";
 import { callbackEnvAssignments } from "./callback-env.ts";
 import {
-	buildOmpBootstrapPayload,
+	BOOTSTRAP_VERSION,
 	composeBackendArgs,
 	composeFreshCallFraming,
 	composeFreshCallPrompt,
@@ -61,7 +60,6 @@ import {
 	type FreshCallInputRejectReason,
 	type FreshCallProviderRejectReason,
 	normalizeFreshCallInputs,
-	OMP_BOOTSTRAP_VERSION,
 	TASK_MAX_CHARS,
 } from "./fresh-call-composition.ts";
 import {
@@ -973,7 +971,6 @@ export async function herdrFreshCall(
 
 	const composition: FreshCallComposition = {
 		prompt: encoded.argv,
-		bootstrapPayload: buildOmpBootstrapPayload({ callerGardenId, nonce, task }),
 	};
 	const backendArgs = composeBackendArgs(
 		backend,
@@ -1413,7 +1410,7 @@ export function buildHerdrLayoutLaunchEnv(callback: { target: string; nonce: str
  * the bootstrap payload made Cc-free at ITS OWN layer. `JSON.stringify` escapes C0, `"` and `\` but
  * leaves DEL and C1 literal; escaping only the outer request would be undone by herdr's own decode,
  * so the reversible `\uXXXX` escape is applied to the payload element itself. The bootstrap decoder
- * is `JSON.parse` (meta-bridge-omp.ts `decodeOmpBootstrapPayload`), so the task comes back byte-exact
+ * is `JSON.parse` (`bootstrap-payload.ts` `decodeBootstrapPayload`), so the task comes back byte-exact
  * — asserted here, and a failure is OUR bug, so it throws rather than launch a task we cannot
  * reproduce. No blanket control-character refusal: this exec path has no Cc rule of its own.
  */
@@ -1427,14 +1424,7 @@ export function composeHerdrPiDurableCommand(params: {
 }): string[] {
 	const args = composeBackendArgs(
 		"pi-durable",
-		{
-			prompt: params.prompt,
-			bootstrapPayload: buildOmpBootstrapPayload({
-				callerGardenId: params.callerGardenId,
-				nonce: params.nonce,
-				task: params.task,
-			}),
-		},
+		{ prompt: params.prompt },
 		params.model,
 		() => {
 			throw new Error("herdr-fresh-call: codex is not a herdr backend");
@@ -1452,7 +1442,7 @@ export function composeHerdrPiDurableCommand(params: {
 	const intact =
 		typeof decoded === "object" &&
 		decoded !== null &&
-		(decoded as Record<string, unknown>).v === OMP_BOOTSTRAP_VERSION &&
+		(decoded as Record<string, unknown>).v === BOOTSTRAP_VERSION &&
 		(decoded as Record<string, unknown>).task === params.prompt &&
 		!containsControlChar(payload);
 	if (!intact) {

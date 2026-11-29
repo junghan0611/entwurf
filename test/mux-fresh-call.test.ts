@@ -21,6 +21,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { ENTWURF_FRESH_LAUNCH_REJECT_HINTS } from "../pi-extensions/lib/agent-guidance.ts";
+import { BOOTSTRAP_FLAG, BOOTSTRAP_VERSION } from "../pi-extensions/lib/bootstrap-payload.ts";
 import { CODEX_CALLER_SEAT_HINT } from "../pi-extensions/lib/codex-caller-seat.ts";
 import { CODEX_CALLER_PREFLIGHT_HINT } from "../pi-extensions/lib/codex-fresh-preflight.ts";
 import { FRESH_CALL_PEERS_TOOL } from "../pi-extensions/lib/fresh-call-composition.ts";
@@ -28,7 +29,6 @@ import {
 	buildBackendArgs,
 	buildFreshCallArgs,
 	buildFreshCallPrompt,
-	buildOmpBootstrapPayload,
 	FRESH_CALL_BACKENDS,
 	FRESH_CALL_CALLBACK_TOOL,
 	FRESH_CALL_DELIVERY_TOOL,
@@ -38,8 +38,6 @@ import {
 	freshCall,
 	isSafeFreshCallModel,
 	MODEL_MAX_CHARS,
-	OMP_BOOTSTRAP_FLAG,
-	OMP_BOOTSTRAP_VERSION,
 	renderFreshCall,
 	selectFreshCallSeat,
 	TASK_MAX_CHARS,
@@ -59,7 +57,6 @@ const TASK = "summarise docs/mux-launch-rail.md";
 const PI_MODEL = "entwurf/claude-sonnet-5";
 const CLAUDE_MODEL = "claude-sonnet-5";
 const COPILOT_MODEL = "gpt-5.6-terra";
-const OMP_MODEL = "openai-codex/gpt-5.6-terra";
 const CODEX_MODEL = "gpt-5.6-sol";
 /** provider/<exact catalog id>; the id itself carries `/` and `:` so the FIRST-slash split is observable. */
 const PI_DURABLE_MODEL = "loopback/org/exact:v1";
@@ -85,9 +82,8 @@ function withPiRuntime<T>(run: (env: NodeJS.ProcessEnv) => T): T {
 }
 
 describe("argv dialects", () => {
-	/** The two shapes a launch composes. Three backends read `prompt`; omp reads the payload
-	 * its own installed extension unpacks, and reads NOTHING else. */
-	const COMPOSITION = { prompt: "PROMPT", bootstrapPayload: "PAYLOAD" } as const;
+	/** What a launch composes: the first-turn prompt, which every backend dialect reads. */
+	const COMPOSITION = { prompt: "PROMPT" } as const;
 	const piArgs = buildBackendArgs("pi", COMPOSITION, PI_MODEL);
 	const clArgs = buildBackendArgs("claude-code", COMPOSITION, CLAUDE_MODEL);
 
@@ -129,8 +125,8 @@ describe("argv dialects", () => {
 	});
 
 	it("[QK:FRESHCALL-CWD-BACKEND-CARRIER-SCOPE] the chosen directory reaches the BACKEND dialect only for codex — the other four are byte-identical whatever directory the launch chose, so one vendor's thread-cwd defect cannot rewrite four argvs", () => {
-		for (const backend of ["pi", "claude-code", "copilot", "omp", "pi-durable"] as const) {
-			const model = backend === "omp" ? OMP_MODEL : PI_MODEL;
+		for (const backend of ["pi", "claude-code", "copilot", "pi-durable"] as const) {
+			const model = PI_MODEL;
 			const here = buildBackendArgs(backend, COMPOSITION, model, { HOME: "/home/operator" }, LAUNCH_CWD);
 			const there = buildBackendArgs(backend, COMPOSITION, model, { HOME: "/home/operator" }, "/tmp/scratch-repo");
 			expect(here, backend).toEqual(there);
@@ -236,56 +232,8 @@ describe("argv dialects", () => {
 		for (const a of [...piArgs, ...clArgs, ...cpArgs, ...codexArgs]) expect(a).not.toMatch(/^-(n|c|e|b)$/);
 		// Case matters and is load-bearing: `-c` is tmux's carrier (refused above for every
 		// backend) while `-C` is codex's own `--cd`. Only codex carries one.
-		for (const a of [...piArgs, ...clArgs, ...cpArgs, ...ompArgs]) expect(a).not.toBe("-C");
+		for (const a of [...piArgs, ...clArgs, ...cpArgs]) expect(a).not.toBe("-C");
 		expect(codexArgs).toContain("-C");
-	});
-
-	const ompArgs = buildBackendArgs("omp", COMPOSITION, OMP_MODEL);
-
-	it("[QK:FRESHCALL-OMP-BARE-RUNTIME] omp opens the BARE vendor — unlike copilot there is no launcher-only flag to manage, so inventing a managed verb would add a surface with nothing behind it", () => {
-		expect(FRESH_CALL_RUNTIME.omp).toBe("omp");
-		expect(ompArgs[0]).toBe(`--${OMP_BOOTSTRAP_FLAG}`);
-	});
-
-	it("[QK:FRESHCALL-OMP-ARGV-BOOTSTRAP-FLAG] omp carries the task on the fixed `--entwurf-bootstrap` flag and NO positional prompt — a positional prompt was measured on 2026-08-30 to start the turn ~830ms before the callback tool existed, and the sibling answered `ACK` with zero tool calls", () => {
-		expect(ompArgs).toEqual([`--${OMP_BOOTSTRAP_FLAG}`, "PAYLOAD", "--model", OMP_MODEL, "--approval-mode", "yolo"]);
-		// The positional slot is the regression, pinned negatively: argv[0] is a flag, and the
-		// first-turn framing three other backends pass appears nowhere in this argv.
-		expect(ompArgs[0]?.startsWith("--")).toBe(true);
-		expect(ompArgs).not.toContain("PROMPT");
-		expect(ompArgs).not.toContain("-p");
-		expect(ompArgs).not.toContain("--print");
-	});
-
-	it("[QK:FRESHCALL-OMP-FLAG-IS-ONE-PURPOSE] the bootstrap flag is a single fixed name with a single value — never an env carrier, a command, or an arbitrary caller-shaped passthrough", () => {
-		expect(OMP_BOOTSTRAP_FLAG).toBe("entwurf-bootstrap");
-		// Exactly one occurrence, and its value is the payload rather than anything a caller
-		// could aim somewhere else.
-		expect(ompArgs.filter((a) => a.startsWith(`--${OMP_BOOTSTRAP_FLAG}`))).toHaveLength(1);
-		const at = ompArgs.indexOf(`--${OMP_BOOTSTRAP_FLAG}`);
-		expect(ompArgs[at + 1]).toBe("PAYLOAD");
-		for (const a of ompArgs) expect(a).not.toMatch(/^-(e|c|n|b)$/);
-	});
-
-	it("[QK:FRESHCALL-OMP-PAYLOAD-SHAPE] the payload is the closed {v,task} object — address rides env — and carries no model, path, command or env name", () => {
-		const raw = buildOmpBootstrapPayload({ callerGardenId: GID, nonce: NONCE, task: TASK });
-		expect(JSON.parse(raw)).toEqual({ v: OMP_BOOTSTRAP_VERSION, task: TASK });
-		expect(Object.keys(JSON.parse(raw)).sort()).toEqual(["task", "v"]);
-	});
-
-	it("[QK:FRESHCALL-OMP-EXPLICIT-POLICY] the permission width is an explicit argv token even though omp's schema default is ALREADY yolo — a default that grants the same thing is exactly the drift step 9 clause 2 forbids, and nothing observable would fail if this token were dropped", () => {
-		const policyAt = ompArgs.indexOf("--approval-mode");
-		expect(policyAt).toBeGreaterThan(0);
-		expect(ompArgs[policyAt + 1]).toBe("yolo");
-	});
-
-	it("[QK:FRESHCALL-OMP-CALLBACK-TOOL-DIALECT] omp's model-facing callback name underscores the server key — a sibling's spelling copied here costs the whole first turn", () => {
-		expect(FRESH_CALL_CALLBACK_TOOL.omp).toBe("mcp__entwurf_bridge_entwurf_callback");
-		expect(FRESH_CALL_CALLBACK_TOOL.omp).not.toContain("entwurf_v2");
-		expect(FRESH_CALL_CALLBACK_TOOL.omp).not.toBe(FRESH_CALL_CALLBACK_TOOL["claude-code"]);
-		expect(
-			buildFreshCallPrompt({ backend: "omp", model: "m", task: TASK, callerGardenId: GID, nonce: NONCE }),
-		).toContain("mcp__entwurf_bridge_entwurf_callback");
 	});
 
 	const pdArgs = buildBackendArgs("pi-durable", COMPOSITION, PI_DURABLE_MODEL);
@@ -304,15 +252,14 @@ describe("argv dialects", () => {
 			"org/exact:v1",
 			"--width",
 			"task-wide",
-			`--${OMP_BOOTSTRAP_FLAG}`,
-			JSON.stringify({ v: OMP_BOOTSTRAP_VERSION, task: "PROMPT" }),
+			`--${BOOTSTRAP_FLAG}`,
+			JSON.stringify({ v: BOOTSTRAP_VERSION, task: "PROMPT" }),
 		]);
-		// The payload is the closed {v,task} object and its task is the FRAMING, not the omp payload.
+		// The payload is the closed {v,task} object and its task is the FRAMING.
 		const payload = JSON.parse(pdArgs.at(-1) as string);
 		expect(Object.keys(payload).sort()).toEqual(["task", "v"]);
 		expect(payload.task).toBe(COMPOSITION.prompt);
 		expect(pdArgs).not.toContain("PROMPT");
-		expect(pdArgs).not.toContain("PAYLOAD");
 		expect(() => buildBackendArgs("pi-durable", COMPOSITION, "scripted")).toThrow(/not <provider>\/<model id>/);
 	});
 
@@ -326,8 +273,8 @@ describe("argv dialects", () => {
 		);
 	});
 
-	it("the six backends are the whole fixed set", () => {
-		expect([...FRESH_CALL_BACKENDS].sort()).toEqual(["claude-code", "codex", "copilot", "omp", "pi", "pi-durable"]);
+	it("the five backends are the whole fixed set", () => {
+		expect([...FRESH_CALL_BACKENDS].sort()).toEqual(["claude-code", "codex", "copilot", "pi", "pi-durable"]);
 	});
 });
 
@@ -453,12 +400,6 @@ describe("refusals, before any mutation", () => {
 		"copilot-mcp-hand-missing",
 		"copilot-receive-unit-missing",
 		"copilot-visible-identity-missing",
-		"omp-agent-dir-ambiguous",
-		"omp-birth-unit-missing",
-		"omp-mcp-hand-missing",
-		"omp-receive-unit-missing",
-		"omp-visible-identity-missing",
-		"omp-callback-tool-uncallable",
 	] as const)("refusal renders as a named reason a caller can act on (%s)", (reason) => {
 		const { text, isError } = renderFreshCall({ ok: false, reason });
 		expect(isError).toBe(true);
@@ -561,120 +502,6 @@ describe("copilot capability preflight, decided before any window exists (step 9
 	});
 });
 
-describe("omp capability preflight, decided before any window exists (step 9 clauses 3-5)", () => {
-	/**
-	 * Same argument as the Copilot fixture above: an executable `omp` on PATH, a sandbox HOME,
-	 * and deliberately NO tmux. A capability reason rather than `no-tmux-context` proves the
-	 * decision happened before placement, which is the last thing to run before the mutation.
-	 *
-	 * The fixture writes the config as YAML text rather than through a serializer on purpose —
-	 * the thing under test is a reader of the operator's hand-edited file, and a serializer would
-	 * only ever produce the one shape the reader already handles.
-	 */
-	function withOmpHost<T>(
-		run: (fx: { env: NodeJS.ProcessEnv; agentDir: string; writeConfig: (yaml: string) => void }) => T,
-	): T {
-		const root = fs.mkdtempSync(path.join(os.tmpdir(), "entwurf-fresh-omp-"));
-		try {
-			const home = path.join(root, "home");
-			const bin = path.join(root, "bin");
-			fs.mkdirSync(bin, { recursive: true });
-			fs.writeFileSync(path.join(bin, "omp"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
-
-			const agentDir = path.join(home, ".omp", "agent");
-			const extensions = path.join(agentDir, "extensions");
-			fs.mkdirSync(path.join(extensions, "entwurf-meta-omp"), { recursive: true });
-			fs.mkdirSync(path.join(extensions, "entwurf-receive-omp"), { recursive: true });
-			fs.writeFileSync(
-				path.join(agentDir, "mcp.json"),
-				JSON.stringify({ mcpServers: { "entwurf-bridge": { command: "bash" } } }),
-			);
-			const writeConfig = (yaml: string): void => fs.writeFileSync(path.join(agentDir, "config.yml"), yaml);
-			writeConfig("tools:\n  xdev: false\n");
-			return run({ env: { HOME: home, PATH: bin }, agentDir, writeConfig });
-		} finally {
-			fs.rmSync(root, { recursive: true, force: true });
-		}
-	}
-
-	const call = (env: NodeJS.ProcessEnv): FreshCallResult =>
-		freshCall({ backend: "omp", model: OMP_MODEL, task: TASK, callerGardenId: GID }, env);
-
-	it("a complete omp host is NOT refused by the preflight — it proceeds to the tmux question, which is the leaf's own no-tmux-context here", () => {
-		withOmpHost((fx) => {
-			expect(reasonOf(call(fx.env))).toBe("no-tmux-context");
-		});
-	});
-
-	it("[QK:FRESHCALL-OMP-PREFLIGHT-PREMUTATION] a missing OMP capability is answered BEFORE placement — with no tmux at all the reason is still the capability's, so no window can exist by the time the caller reads it", () => {
-		withOmpHost((fx) => {
-			fs.rmSync(path.join(fx.agentDir, "extensions", "entwurf-meta-omp"), { recursive: true });
-			expect(reasonOf(call(fx.env))).toBe("omp-birth-unit-missing");
-		});
-	});
-
-	it("each of the four installed-unit axes refuses under its OWN name — an operator sent to the wrong installer is worse served than one told nothing", () => {
-		withOmpHost((fx) => {
-			fs.rmSync(path.join(fx.agentDir, "mcp.json"));
-			expect(reasonOf(call(fx.env))).toBe("omp-mcp-hand-missing");
-		});
-		withOmpHost((fx) => {
-			fs.rmSync(path.join(fx.agentDir, "extensions", "entwurf-receive-omp"), { recursive: true });
-			expect(reasonOf(call(fx.env))).toBe("omp-receive-unit-missing");
-		});
-		withOmpHost((fx) => {
-			fs.writeFileSync(path.join(fx.agentDir, "mcp.json"), JSON.stringify({ mcpServers: { other: {} } }));
-			expect(reasonOf(call(fx.env))).toBe("omp-mcp-hand-missing");
-		});
-	});
-
-	it("[QK:FRESHCALL-OMP-XDEV-FAIL-CLOSED] the callback axis demands POSITIVE proof of `tools.xdev: false` — the vendor default is true and true is the broken state, so an absent file, an absent key and an unparseable config all refuse rather than assuming the host is fine", () => {
-		for (const config of [null, "", "tools:\n  approvalMode: yolo\n", "tools:\n  xdev: true\n", "tools: [oops\n"]) {
-			withOmpHost((fx) => {
-				if (config === null) fs.rmSync(path.join(fx.agentDir, "config.yml"));
-				else fx.writeConfig(config);
-				expect(reasonOf(call(fx.env)), `config ${JSON.stringify(config)}`).toBe("omp-callback-tool-uncallable");
-			});
-		}
-	});
-
-	it("[QK:FRESHCALL-OMP-VISIBLE-IDENTITY-DEFAULT-TRUE] visible identity fails the OTHER way — showHookStatus defaults to TRUE, so only an explicit false refuses, and an absent key is a working status line rather than a missing one", () => {
-		withOmpHost((fx) => {
-			fx.writeConfig("tools:\n  xdev: false\nstatusLine:\n  showHookStatus: false\n");
-			expect(reasonOf(call(fx.env))).toBe("omp-visible-identity-missing");
-		});
-		withOmpHost((fx) => {
-			fx.writeConfig("tools:\n  xdev: false\nstatusLine:\n  separator: ascii\n");
-			expect(reasonOf(call(fx.env))).toBe("no-tmux-context");
-		});
-	});
-
-	it("[QK:FRESHCALL-OMP-AGENT-DIR-REFUSES-PI-KNOB] an inherited pi-shaped env knob is a REFUSAL, never a lookup — omp is a pi fork sharing those names, so a value in the environment does not say which harness it addresses and guessing would preflight a directory no live omp reads", () => {
-		withOmpHost((fx) => {
-			for (const knob of ["PI_CODING_AGENT_DIR", "PI_CONFIG_DIR"]) {
-				expect(reasonOf(call({ ...fx.env, [knob]: "/some/where" })), knob).toBe("omp-agent-dir-ambiguous");
-			}
-			// PI_PROFILE alone is ambiguous; OMP_PROFILE beside it resolves the question.
-			expect(reasonOf(call({ ...fx.env, PI_PROFILE: "work" }))).toBe("omp-agent-dir-ambiguous");
-			expect(reasonOf(call({ ...fx.env, PI_PROFILE: "work", OMP_PROFILE: "work" }))).toBe("omp-birth-unit-missing");
-		});
-	});
-
-	it("[QK:FRESHCALL-OMP-PREFLIGHT-AFTER-RUNTIME] a host with no `omp` on PATH hears runtime-unresolved, not a capability reason", () => {
-		withOmpHost((fx) => {
-			fs.rmSync(path.join(fx.agentDir, "extensions", "entwurf-meta-omp"), { recursive: true });
-			expect(reasonOf(call({ ...fx.env, PATH: "/nonexistent-path-for-this-cell" }))).toBe("runtime-unresolved");
-		});
-	});
-
-	it("the preflight is OMP-only: a pi launch on the same bare host is never refused for an OMP unit", () => {
-		const outside = withPiRuntime((env) =>
-			freshCall({ backend: "pi", model: PI_MODEL, task: TASK, callerGardenId: GID }, env),
-		);
-		expect(reasonOf(outside)).toBe("no-tmux-context");
-	});
-});
-
 describe("optional cwd — cross-repo fresh placement (#73)", () => {
 	/** The TARGET session id the argv builder takes since #105 — here the caller's own, which
 	 * is what an omitted `placement` resolves to. */
@@ -710,7 +537,7 @@ describe("optional cwd — cross-repo fresh placement (#73)", () => {
 					TARGET_SESSION,
 					runtime,
 					// Provider-qualified so every backend composes, pi-durable included; the model is not under test.
-					buildBackendArgs(backend, { prompt: "PROMPT", bootstrapPayload: "PAYLOAD" }, "p/m", {
+					buildBackendArgs(backend, { prompt: "PROMPT" }, "p/m", {
 						HOME: "/home/operator",
 					}),
 					undefined,
@@ -934,12 +761,11 @@ describe("optional cwd — cross-repo fresh placement (#73)", () => {
 		}
 	});
 
-	it("[QK:SETUP-NOTE-FRESH-BACKENDS] only pi and Claude Code receipts carry the note: a Codex, Copilot, OMP or pi-durable receipt is the bytes it was before the note existed", () => {
+	it("[QK:SETUP-NOTE-FRESH-BACKENDS] only pi and Claude Code receipts carry the note: a Codex, Copilot or pi-durable receipt is the bytes it was before the note existed", () => {
 		const others = (
 			[
 				["codex", CODEX_MODEL, "/usr/bin/codex"],
 				["copilot", COPILOT_MODEL, "/usr/bin/entwurf"],
-				["omp", OMP_MODEL, "/usr/bin/omp"],
 				["pi-durable", PI_DURABLE_MODEL, "/usr/bin/entwurf"],
 			] as const
 		).flatMap(([backend, model, runtimePath]) => {
@@ -950,14 +776,17 @@ describe("optional cwd — cross-repo fresh placement (#73)", () => {
 					.text,
 			];
 		});
-		expect(others.length).toBe(8);
+		expect(others.length).toBe(6);
 		for (const text of others) {
 			expect(text).not.toContain("setup:");
 			expect(text.endsWith("the window is visible and can be read directly.")).toBe(true);
 		}
-		// sha256 of those eight texts, joined, as renderFreshCall wrote them at bc772e22.
+		// sha256 of those six texts, joined, as renderFreshCall wrote them at bc772e22. The oracle held
+		// eight texts (b5a81012…) until the omp row left with OMP support on 2026-11-29; that digest was
+		// reproduced once more with the omp row cast back in before this six-text digest was taken from
+		// the same run, so it is the same renderer's bytes and not a regenerated expectation.
 		expect(createHash("sha256").update(others.join("\n\u0000\n")).digest("hex")).toBe(
-			"b5a81012e4da1036ca5e2a27016d3e04160b6bfa6d2e472616dc6369024ec21e",
+			"5370c0e9d75286815d1891b52f346ab4d8170b27dfb080efa2b4a5ecdd581fc7",
 		);
 	});
 
@@ -1277,7 +1106,7 @@ describe("optional project seat — cross-session fresh placement (#105)", () =>
 		expect(() => buildFreshCallArgs("org", "/bin/sh", ["PROMPT"], undefined, { target: GID, nonce: NONCE })).toThrow();
 	});
 
-	it("[QK:FRESHCALL-PLACEMENT-BACKEND-PARITY] the seat is not a pi capability — every backend in the fixed set gets the SAME grammar refusal, decided before the runtime is resolved and before the copilot/omp capability preflights, and the SAME `-t` target in argv, because the target session and the backend dialect are separate parameters rather than one branch. The cwd axis (#73) already carries this parity; the seat axis landed with every behavioural assertion in this repo written against `pi` alone, which is exactly the shape in which a later backend branch would go unnoticed", () => {
+	it("[QK:FRESHCALL-PLACEMENT-BACKEND-PARITY] the seat is not a pi capability — every backend in the fixed set gets the SAME grammar refusal, decided before the runtime is resolved and before the capability preflights, and the SAME `-t` target in argv, because the target session and the backend dialect are separate parameters rather than one branch. The cwd axis (#73) already carries this parity; the seat axis landed with every behavioural assertion in this repo written against `pi` alone, which is exactly the shape in which a later backend branch would go unnoticed", () => {
 		// Behavioural half: no tmux, no runtime on PATH, no capability units — the grammar check is
 		// step one, so the reason must be the seat's for ALL four, not just the one that was tested.
 		for (const backend of FRESH_CALL_BACKENDS) {
@@ -1297,7 +1126,7 @@ describe("optional project seat — cross-session fresh placement (#105)", () =>
 			const args = buildFreshCallArgs(
 				TARGET_SESSION,
 				"/bin/sh",
-				buildBackendArgs(backend, { prompt: "PROMPT", bootstrapPayload: "PAYLOAD" }, PI_MODEL),
+				buildBackendArgs(backend, { prompt: "PROMPT" }, PI_MODEL),
 				undefined,
 				{ target: GID, nonce: NONCE },
 			);
@@ -1462,7 +1291,7 @@ describe("module boundaries (structural contracts, source-text by design)", () =
 
 describe("pi-durable capability preflight, decided before any window exists (step 9 clauses 2, 3 and 5)", () => {
 	/**
-	 * Same argument as the omp cells: an executable `entwurf` on PATH, a sandbox HOME and XDG data
+	 * Same argument as the Copilot cells: an executable `entwurf` on PATH, a sandbox HOME and XDG data
 	 * home, and NO tmux. A pi-durable reason rather than `no-tmux-context` proves the decision
 	 * happened before placement. The carrier is this package's own (#130), so its verdict depends on
 	 * the development install, not on anything a cell can place in the environment; the cells use the

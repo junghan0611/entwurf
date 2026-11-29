@@ -194,11 +194,11 @@ jobs:
           cp "$H/.pi/agent/auth.json" "$S/auth.before"
           out=$(HOME="$H" XDG_DATA_HOME="$H/.local/share" XDG_STATE_HOME="$H/.local/state" \
             XDG_CACHE_HOME="$H/.cache" XDG_CONFIG_HOME="$H/.config" PI_CODING_AGENT_DIR="$H/.pi/agent" \
-            PI_BIN="$X" CLAUDE_BIN="$X" AGY_BIN="$X" COPILOT_BIN="$X" OMP_BIN="$X" CODEX_BIN="$X" \
+            PI_BIN="$X" CLAUDE_BIN="$X" AGY_BIN="$X" COPILOT_BIN="$X" CODEX_BIN="$X" \
             "$E" setup "$P" 2>&1) || { printf '%s\n' "$out"; red "setup exited nonzero"; }
           printf '%s\n' "$out"
           grep -q "mode: installed package" <<<"$(head -n 1 <<<"$out")" || red "setup did not name its mode first"
-          for probe in "pi: SKIP" "claude: SKIP" "agy: SKIP" "copilot: SKIP" "omp: SKIP" "codex: SKIP"; do
+          for probe in "pi: SKIP" "claude: SKIP" "agy: SKIP" "copilot: SKIP" "codex: SKIP"; do
             grep -q "$probe" <<<"$out" || red "setup missing '$probe'"
           done
           grep -q "core: PASS" <<<"$out" || red "setup core not PASS"
@@ -278,11 +278,11 @@ jobs:
 
           # setup with pi PRESENT: project + user-scope wiring, every other harness absent.
           X="$S/definitely-absent"
-          out=$(CLAUDE_BIN="$X" AGY_BIN="$X" COPILOT_BIN="$X" OMP_BIN="$X" CODEX_BIN="$X" "$E" setup "$P" 2>&1) \
+          out=$(CLAUDE_BIN="$X" AGY_BIN="$X" COPILOT_BIN="$X" CODEX_BIN="$X" "$E" setup "$P" 2>&1) \
             || { printf '%s\n' "$out"; red "setup exited nonzero"; }
           printf '%s\n' "$out"
           grep -q "pi: PASS" <<<"$out" || red "setup did not wire pi"
-          for probe in "claude: SKIP" "agy: SKIP" "copilot: SKIP" "omp: SKIP" "codex: SKIP"; do
+          for probe in "claude: SKIP" "agy: SKIP" "copilot: SKIP" "codex: SKIP"; do
             grep -q "$probe" <<<"$out" || red "setup missing '$probe'"
           done
           grep -q "result: green (computed from the component outcomes above)" <<<"$out" || red "setup result not green"

@@ -16,8 +16,8 @@
  * The three properties this gate exists to hold, in the order they can fail:
  *
  *   1. ADMISSION IS EXPLICIT. Provenance is an argument, never an environment read — in
- *      particular never `ENTWURF_BRIDGE_EXTERNAL_AGENT_ID`, which is omp's root-policy label
- *      with its own policy attached. A process that merely looks like codex is not codex.
+ *      particular never `ENTWURF_BRIDGE_EXTERNAL_AGENT_ID`, the label an external MCP entry
+ *      carries (under its retired omp value the bridge child is refused). A process that merely looks like codex is not codex.
  *   2. METADATA IS A SELECTOR, NOT AN IDENTITY. The `_meta` block also carries `model` and a
  *      `workspaces` map. Every field of the answer — gardenId, cwd, model, backend — comes from
  *      the RECORD; a caller that could relabel its own citizen by asking would have turned a
@@ -225,7 +225,7 @@ try {
 	ok("another host's provenance → null", resolve(callMeta(THREAD), { provenance: "external-mcp/omp" }) === null);
 	ok("a truthy non-string provenance → null", resolve(callMeta(THREAD), { provenance: true }) === null);
 
-	// The env label is omp's root-policy atom and carries policy of its own. Setting it here
+	// The env label belongs to external MCP entries, not to this rail. Setting it here
 	// proves the codex rail cannot be opened by an environment a native host may hand down.
 	process.env.ENTWURF_BRIDGE_EXTERNAL_AGENT_ID = CODEX_BRIDGE_PROVENANCE_LABEL;
 	process.env.ENTWURF_BRIDGE_NATIVE_HOST = CODEX_BRIDGE_PROVENANCE_LABEL;

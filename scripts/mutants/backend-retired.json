@@ -1,0 +1,50 @@
+{
+	"schemaVersion": 1,
+	"lane": "backend-retired",
+	"mutants": [
+		{
+			"claim": "OMP-RETIRED-V2-NO-ROUTE",
+			"title": "the retired-backend refusal leaves the decider, so v2 to an omp record whose stale receiver marker names a live owner falls through to the mailbox rail and enqueues mail no supported receiver will ever drain",
+			"subject": "pi-extensions/lib/entwurf-v2-decider.ts",
+			"find": ["\tif (backendRetired(identity.backend)) {"],
+			"replace": ["\tif (false) {"],
+			"gate": ["bash", "run.sh", "check-backend-retired"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:OMP-RETIRED-V2-NO-ROUTE]",
+			"signatureSource": "pi-extensions/lib/backend-retired.test.ts"
+		},
+		{
+			"claim": "OMP-RETIRED-SENDER-NO-IDENTITY",
+			"title": "the sender resolver trusts a retired backend's marker again, so an omp marker handed over on the explicit carrier becomes a record-backed sender and its sends carry a garden id once more",
+			"subject": "pi-extensions/lib/meta-sender-identity.ts",
+			"find": ["\tif (backendRetired(marker.backend)) return null;"],
+			"replace": ["\tif (false) return null;"],
+			"gate": ["bash", "run.sh", "check-backend-retired"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:OMP-RETIRED-SENDER-NO-IDENTITY]",
+			"signatureSource": "pi-extensions/lib/backend-retired.test.ts"
+		},
+		{
+			"claim": "OMP-RETIRED-BRIDGE-CHILD-NO-ROOT",
+			"title": "the OMP entry label stops selecting the refusal, so a bridge an old OMP MCP entry starts boots with the vendor's PI_CODING_AGENT_DIR as its garden root — a second store",
+			"subject": "pi-extensions/lib/meta-session.ts",
+			"find": ["\tif (env.ENTWURF_BRIDGE_EXTERNAL_AGENT_ID !== OMP_BRIDGE_PROVENANCE_LABEL) return null;"],
+			"replace": ["\tif (env.ENTWURF_BRIDGE_EXTERNAL_AGENT_ID !== undefined) return null;"],
+			"gate": ["bash", "run.sh", "check-backend-retired"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:OMP-RETIRED-BRIDGE-CHILD-NO-ROOT]",
+			"signatureSource": "pi-extensions/lib/backend-retired.test.ts"
+		},
+		{
+			"claim": "OMP-RETIRED-STORE-READABLE",
+			"title": "omp leaves the V3 citizen backend set, so retirement becomes a store cut: a store that holds omp records no longer certifies and every writer refuses it",
+			"subject": "pi-extensions/lib/meta-session.ts",
+			"find": ["\t\"copilot\",\n\t\"omp\",\n\t\"pi-durable\",\n\t\"openclaw\",\n\t\"pi\",\n] as const;"],
+			"replace": ["\t\"copilot\",\n\t\"pi-durable\",\n\t\"openclaw\",\n\t\"pi\",\n] as const;"],
+			"gate": ["bash", "run.sh", "check-backend-retired"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:OMP-RETIRED-STORE-READABLE]",
+			"signatureSource": "pi-extensions/lib/backend-retired.test.ts"
+		}
+	]
+}

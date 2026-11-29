@@ -1,0 +1,72 @@
+{
+	"schemaVersion": 1,
+	"lane": "omp-uninstall-transition",
+	"mutants": [
+		{
+			"claim": "OMP-UNINSTALL-TAKES-BACK-UNITS",
+			"title": "the birth inverse leaves its assembly behind, so a host that ran every removal command still carries Entwurf-owned OMP bytes with no ownership state left to remove them",
+			"subject": "scripts/omp-bridge-uninstall.sh",
+			"find": ["  rm -rf \"$ASM\""],
+			"replace": ["  :"],
+			"gate": ["bash", "run.sh", "check-omp-uninstall-transition"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:OMP-UNINSTALL-TAKES-BACK-UNITS]",
+			"signatureSource": "scripts/check-omp-uninstall-transition.sh"
+		},
+		{
+			"claim": "OMP-UNINSTALL-CONFIG-BYTE-RESTORE",
+			"title": "the setting inverse clears its state without taking its line back, so the operator is told the config was restored while tools.xdev: false stays in the vendor file",
+			"subject": "scripts/omp-config-xdev.py",
+			"find": ["            lines.remove(line)"],
+			"replace": ["            pass"],
+			"gate": ["bash", "run.sh", "check-omp-uninstall-transition"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:OMP-UNINSTALL-CONFIG-BYTE-RESTORE]",
+			"signatureSource": "scripts/check-omp-uninstall-transition.sh"
+		},
+		{
+			"claim": "OMP-UNINSTALL-MCP-KEEPS-FOREIGN",
+			"title": "the MCP inverse empties the whole server map instead of removing its one key, deleting servers the operator registered",
+			"subject": "scripts/omp-mcp-config.py",
+			"find": ["                servers.pop(SERVER_KEY, None)"],
+			"replace": ["                servers.clear()"],
+			"gate": ["bash", "run.sh", "check-omp-uninstall-transition"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:OMP-UNINSTALL-MCP-KEEPS-FOREIGN]",
+			"signatureSource": "scripts/check-omp-uninstall-transition.sh"
+		},
+		{
+			"claim": "OMP-UNINSTALL-NO-STATE-REFUSES",
+			"title": "the no-state branch is dropped, so a host whose ownership cannot be established is no longer answered with the named refusal that tells the operator nothing there is provably ours",
+			"subject": "scripts/omp-bridge-uninstall.sh",
+			"find": ["if [ ! -f \"$STATE_FILE\" ]; then"],
+			"replace": ["if false; then"],
+			"gate": ["bash", "run.sh", "check-omp-uninstall-transition"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:OMP-UNINSTALL-NO-STATE-REFUSES]",
+			"signatureSource": "scripts/check-omp-uninstall-transition.sh"
+		},
+		{
+			"claim": "OMP-UNINSTALL-CONFIG-DRIFT-REFUSES",
+			"title": "the postimage comparison is dropped, so the setting inverse edits a config the operator changed after install",
+			"subject": "scripts/omp-config-xdev.py",
+			"find": ["    if sha256(current) != state.get(\"postimageSha256\"):"],
+			"replace": ["    if False:"],
+			"gate": ["bash", "run.sh", "check-omp-uninstall-transition"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:OMP-UNINSTALL-CONFIG-DRIFT-REFUSES]",
+			"signatureSource": "scripts/check-omp-uninstall-transition.sh"
+		},
+		{
+			"claim": "OMP-UNINSTALL-FOREIGN-STATE-REFUSES",
+			"title": "the ownership-state reader stops comparing its recorded paths with this installation, so a state written for another agent directory authorises removing this one's unit",
+			"subject": "scripts/omp-bridge-oracle.sh",
+			"find": ["    if os.path.abspath(state[key]) != os.path.abspath(want):"],
+			"replace": ["    if False:"],
+			"gate": ["bash", "run.sh", "check-omp-uninstall-transition"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:OMP-UNINSTALL-FOREIGN-STATE-REFUSES]",
+			"signatureSource": "scripts/check-omp-uninstall-transition.sh"
+		}
+	]
+}

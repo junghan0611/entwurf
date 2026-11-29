@@ -40,6 +40,10 @@
 			"formatter": { "enabled": false }
 		},
 		{
+			"includes": ["scripts/fixtures/omp-uninstall-transition/*.json"],
+			"formatter": { "enabled": false }
+		},
+		{
 			"includes": ["pi/pi-durable/src/**"],
 			"formatter": { "indentWidth": 3 }
 		}

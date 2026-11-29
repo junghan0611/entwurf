@@ -22,7 +22,7 @@ the new generation.
 ## What certification checks
 
 `certifyActiveStore` is shared by the doctor and all identity writers: pi birth,
-Claude's `SessionStart`, Copilot's first-prompt birth hook, OMP's birth extension,
+Claude's `SessionStart`, Copilot's first-prompt birth hook,
 agy's imprint, and `entwurf_register_native`. Every active
 record must be:
 
@@ -44,7 +44,7 @@ are opened without following symlinks; implementation and race proofs live besid
 
 ## Running a cut
 
-First close every pi, Claude Code, Copilot, OMP, and agy session that could own a citizen or
+First close every pi, Claude Code, Copilot, and agy session that could own a citizen or
 transport artifact. Then run:
 
 ```bash

@@ -616,8 +616,9 @@ function runSubcommand(sub: string, env: Record<string, string | undefined>): { 
 //    clean tree — CONTROL-PRE — and that class is caught 5.4 minutes earlier, and for
 //    free, by any gate the deterministic floor already runs. So a mutant-named gate
 //    that sits OUTSIDE `check:full` is the one place where a baseline break can only
-//    be found by paying the 28-minute body. `check-omp-birth-hook` was exactly that
-//    gate, reachable in the whole repo only through qualification's control-pre.
+//    be found by paying the 28-minute body. `check-omp-birth-hook` (removed with OMP on
+//    2026-11-29) was exactly that gate, reachable in the whole repo only through
+//    qualification's control-pre.
 //
 //    The exclusion arm is not a loophole: `scripts/check-setup-qualification.sh` is a
 //    mutation-attribution oracle the manifests invoke DIRECTLY and its own header says

@@ -193,7 +193,7 @@ jobs:
   # the seven garden verbs, and the aggregate `setup` composition reaches a
   # COMPUTED verdict with every harness absent while writing no harness or
   # credential state.
-  # WHAT IT DOES NOT CERTIFY: Claude / Copilot / OMP / agy wiring, the pi provider
+  # WHAT IT DOES NOT CERTIFY: Claude / Copilot / agy wiring, the pi provider
   # rail, any ACP backend, mux, or a single LIVE turn. None of those has a macOS
   # receipt, and this job mints none.
   #
@@ -225,7 +225,7 @@ jobs:
   # WHAT A GREEN RUN HERE CERTIFIES / DOES NOT CERTIFY IS UNCHANGED BY THIS
   # PROMOTION -- see the two paragraphs above this job's steps. Required
   # status widens WHEN a green macOS run is demanded, never WHAT it proves:
-  # Claude/Copilot/OMP/agy wiring, the pi provider rail, any ACP backend, mux,
+  # Claude/Copilot/agy wiring, the pi provider rail, any ACP backend, mux,
   # and a single LIVE turn remain uncertified by this job on any platform.
   #
   # WHY IT LIVES IN ci.yml AND NOT ITS OWN WORKFLOW FILE. A separate workflow file
@@ -278,8 +278,8 @@ jobs:
       - name: packed entwurf check-bridge
         run: '"$RUNNER_TEMP/consumer/node_modules/.bin/entwurf" check-bridge'
       # All-harness-absent `setup`, a SUBSET of the cells the Linux row asserts at
-      # run.sh:3785-3841, through the same five documented presence seams. What the
-      # #86 row names is covered -- five SKIPs, a computed verdict, zero harness and
+      # run.sh:3785-3841, through the same four documented presence seams. What the
+      # #86 row names is covered -- four SKIPs, a computed verdict, zero harness and
       # credential writes -- while two Linux-row cells are deliberately not repeated
       # here: the no-pnpm-bootstrap grep and the `bins: PASS` grep, both of which
       # assert platform-neutral product behaviour the Linux gate already owns. The
@@ -299,11 +299,10 @@ jobs:
             XDG_CACHE_HOME="$H/.cache" XDG_CONFIG_HOME="$H/.config" PI_CODING_AGENT_DIR="$H/.pi/agent" \
             PI_BIN="$RUNNER_TEMP/definitely-absent" CLAUDE_BIN="$RUNNER_TEMP/definitely-absent" \
             AGY_BIN="$RUNNER_TEMP/definitely-absent" COPILOT_BIN="$RUNNER_TEMP/definitely-absent" \
-            OMP_BIN="$RUNNER_TEMP/definitely-absent" \
             "$RUNNER_TEMP/consumer/node_modules/.bin/entwurf" setup "$P" 2>&1)
           printf '%s\n' "$out"
           printf '%s\n' "$out" | head -n 1 | grep -q "mode: installed package"
-          for probe in "pi: SKIP" "claude: SKIP" "agy: SKIP" "copilot: SKIP" "omp: SKIP"; do
+          for probe in "pi: SKIP" "claude: SKIP" "agy: SKIP" "copilot: SKIP"; do
             printf '%s\n' "$out" | grep -q "$probe"
           done
           printf '%s\n' "$out" | grep -q "core: PASS"

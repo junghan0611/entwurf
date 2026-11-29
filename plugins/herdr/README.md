@@ -37,7 +37,7 @@ Entwurf has two installation routes and they are not competitors either. Pick by
 |---|---|---|
 | command | `herdr plugin install junghan0611/entwurf/plugins/herdr` | `npm install -g @junghanacs/entwurf` then `entwurf setup <project>` |
 | where | inside a Herdr session | any shell, tmux, CI, a bare box |
-| harnesses wired | pi and Claude Code, **and only if Herdr has integrated them** | every harness found on the host: pi, Claude Code, Codex, Copilot, Antigravity, OMP, the ACP rail — each reported PASS / SKIP / FAIL |
+| harnesses wired | pi and Claude Code, **and only if Herdr has integrated them** | every harness found on the host: pi, Claude Code, Codex, Copilot, Antigravity, the ACP rail — each reported PASS / SKIP / FAIL |
 | puts `entwurf` on `PATH` | **no** — one `entwurf` link only if you ask for it (`herdr-plugin-expose-operator`) | yes (six bins) |
 | platform | `linux` (`platforms` in the manifest) | the npm package has no `os` restriction |
 | gives you the status overlay | yes | no — that pane is this plugin |
@@ -359,7 +359,7 @@ a wider host wants the direct route (`npm install -g @junghanacs/entwurf`, then 
 |---|---|---|
 | pi (control socket citizen) | ✅ user-scope wiring | ✅ user- or project-scope |
 | Claude Code (self-fetch mailbox) | ✅ MCP registration | ✅ |
-| Codex, Copilot, OMP, Antigravity rails | ❌ | ✅ where the harness is present |
+| Codex, Copilot, Antigravity rails | ❌ | ✅ where the harness is present |
 | ACP rail (`pi --model entwurf/<claude model>`) | ✅ — the pi user-scope wiring registers the provider too | ✅ |
 | plugin-activated integrations | `pi`, `claude-code` — only where Herdr integrated them | not plugin activation; `setup` wires the detected harnesses above |
 | launch rail (independent of install route) | caller context: Herdr has `pi`, `claude-code`, `pi-durable`; tmux has six backends, subject to native prerequisites | the same caller-context rule; tmux also accepts the optional `placement.tmuxSession` expert seat |

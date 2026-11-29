@@ -251,7 +251,7 @@
 				{
 					"synopsis": "setup [project-dir]",
 					"column": 38,
-					"summary": "ONE presence-driven composition (#86): per-component PASS/SKIP/FAIL for pi/claude/agy/copilot/omp/codex + stable dev bins + v2 install smoke. Codex birth/MCP/status-line atoms are composed at user scope; setup stays non-green until the operator trusts the birth declaration once in visible Codex. Absent harness = zero-state SKIP, detected-incomplete = named FAIL + nonzero exit. Never installs a harness, starts a daemon, touches credentials, or writes the vendor trust receipt"
+					"summary": "ONE presence-driven composition (#86): per-component PASS/SKIP/FAIL for pi/claude/agy/copilot/codex + stable dev bins + v2 install smoke. Codex birth/MCP/status-line atoms are composed at user scope; setup stays non-green until the operator trusts the birth declaration once in visible Codex. Absent harness = zero-state SKIP, detected-incomplete = named FAIL + nonzero exit. Never installs a harness, starts a daemon, touches credentials, or writes the vendor trust receipt"
 				},
 				{
 					"synopsis": "release-gate [project-dir] [--cut] [--allow-skip-gemini]",
@@ -307,11 +307,6 @@
 					"synopsis": "check-copilot-birth-hook",
 					"column": 38,
 					"summary": "#82 gate: drives the real Copilot assembler into a temp dir, fires the baked launcher with NO ARGV (the way Copilot's `exec`-string schema forces), and requires a backend:\"copilot\" v3 record + attach + peer row + a SENDER marker the resolver joins back to that record, and still zero mailbox/receiver marker (who-sent needs a shared parent; a receiver needs a doorbell this backend has not got). Hermetic; no Copilot, no model turn"
-				},
-				{
-					"synopsis": "check-omp-birth-hook",
-					"column": 38,
-					"summary": "#87 gate: drives the real OMP assembler into a temp dir, imports the ASSEMBLED index.ts into a MOCK omp host and fires session_start/session_switch. tui mints one backend:\"omp\" record + a sender marker keyed to the host's OWN pid (the one-process join) + the garden id on the status line; print/rpc/json mint NOTHING (hasUI is true on the rpc rows, as in the vendor); switch attaches on the same native id and mints the replacement on a new one; the CERTIFIED receiver reader still finds no marker. Also the four-root joint binding: extension and omp-labeled bridge child resolve the same sessions/mailbox/senders/receivers bundle against test-built literals (never the production resolver as its own oracle), under a poisoned PI_CODING_AGENT_DIR and under four distinct ENTWURF_META_* overrides; the override grammar is absolute-or-~ and both halves plus the doctor refuse anything else by name; and a drifted provenance label selects no root policy at all. Hermetic; no omp, no model turn"
 				},
 				{
 					"synopsis": "check-pi-durable-contact",
@@ -429,11 +424,6 @@
 					"summary": "deterministic gate (0.11 Stage 0 step 3C): backend capability registry (pi/entwurf-capabilities.json) — coverage==META_CITIZEN_BACKENDS + agrees with live META_BACKEND_DESCRIPTORS + strict keyset, no API"
 				},
 				{
-					"synopsis": "check-omp-fresh-preflight",
-					"column": 39,
-					"summary": "#87 C: the OMP fresh preflight reproduces omp_agent_dir and the tools.xdev read in TS (it runs from two emit depths and cannot call a sibling script). This drives the SHIPPED shell/python leaves over the same inputs — refusals included — and requires the TS half to agree, so the reproduction cannot silently drift from the installer's own oracle"
-				},
-				{
 					"synopsis": "check-codex-sender-identity",
 					"column": 39,
 					"summary": "Codex tools/call _meta triple agreement + addressable record join + cross-carrier conflict refusal"
@@ -486,7 +476,7 @@
 				{
 					"synopsis": "check-harness-admission-parity",
 					"column": 43,
-					"summary": "#87 C: the EDGE the two closed parity loops never had. Every citizen backend is fresh-openable or a declared pre-#82 legacy admission whose exception a reader finds in DELIVERY.md — so a post-contract harness that mints records but cannot be opened by entwurf_fresh_call blocks the release package instead of only carrying an `unsupported` note (docs/adding-a-harness.md step 9)"
+					"summary": "#87 C: the EDGE the two closed parity loops never had. Every citizen backend is fresh-openable, a declared pre-#82 legacy admission whose exception a reader finds in DELIVERY.md, or a retired backend (exactly the product's RETIRED_BACKENDS, documented there, with no rail that routes to it) — so a post-contract harness that mints records but cannot be opened by entwurf_fresh_call blocks the release package instead of only carrying an `unsupported` note (docs/adding-a-harness.md step 9)"
 				},
 				{
 					"synopsis": "check-capability-bundle-reach",
@@ -684,6 +674,11 @@
 					"summary": "#152 mutant execution coordinate: run_vitest over paused.test.ts alone — dispatch, sender replyable and entwurf_register_native refuse a paused backend (antigravity) before any probe. Same file check-tests-beside-behavior already runs."
 				},
 				{
+					"synopsis": "check-backend-retired",
+					"column": 37,
+					"summary": "mutant execution coordinate: run_vitest over backend-retired.test.ts alone — a retired backend (omp) keeps readable, listed records while entwurf_v2 refuses it by name before any probe with mailbox, store, receiver and lock bytes unchanged, the sender resolver gives its marker no identity, and a bridge started under its external label exits before creating a meta root. Same file check-tests-beside-behavior already runs."
+				},
+				{
 					"synopsis": "check-chain-terminus-publication",
 					"column": 45,
 					"summary": "mutant execution coordinate: run_vitest over test/chain-terminus-publication.test.ts alone — smoke-entwurf-chain-live's terminus wait ends only on a body AND inbox.signal, inside the same deadline."
@@ -744,19 +739,9 @@
 					"summary": "AGY permission CONTRACT SPACE as a literal table (55 cells): parser-state × operation × settings × ownership × precedence with stated exclusion rules; expectations are hand-written literals, never read from the SUT. Offline/deterministic (deps: python3)"
 				},
 				{
-					"synopsis": "smoke-omp-fresh-live",
-					"column": 39,
-					"summary": "#87 bundle C acceptance, RELEASE MUST: omp opened as ONE visible fresh sibling through the PUBLIC entwurf_fresh_call surface (never raw tmux), exact nonce callback -> garden id from the SENDER ENVELOPE -> record/backend identity -> addressed receive -> lastReadAt -> the drain visible in that same native session's own transcript. Needs LIVE=1 and spends real model turns. Self-deciding: omp outside FRESH_CALL_BACKENDS or without a mailbox rail is a protocol SKIP, which --cut reads as RED"
-				},
-				{
 					"synopsis": "smoke-pi-durable-fresh-live",
 					"column": 39,
 					"summary": "#129 first-admission acceptance, RELEASE MUST: real Pi opens pi-durable through entwurf_fresh_call (managed verb), exact-nonce callback into Pi, Pi→pd addressed receive drained by pd's live turn, pd→Pi dispatch relayed to the collector; pd's actual model + task-wide offering read from its native store (online sqlite backup). LIVE=1; models ENTWURF_PI_DURABLE_FRESH_MODEL / _PI_MODEL (default openai-codex/gpt-6.1-sol)"
-				},
-				{
-					"synopsis": "smoke-omp-receive-live",
-					"column": 39,
-					"summary": "#87 bundle B acceptance: another harness wakes an ALREADY-OPEN omp citizen, which reads its inbox and answers in the same session. Decides its own outcome from the capability registry — omp without a drainable mailbox is a protocol SKIP (no receiver unit exists to arm), which an unattended release-gate reports and `--cut` reads as RED; a registry that claims a receive rail with no acceptance body here is a FAIL"
 				},
 				{
 					"synopsis": "smoke-entwurf-chain-live",
@@ -802,11 +787,6 @@
 					"synopsis": "smoke-copilot-mcp-state",
 					"column": 41,
 					"summary": "Copilot MCP install/doctor/inverse regression. Offline/deterministic"
-				},
-				{
-					"synopsis": "smoke-omp-bridge-state",
-					"column": 41,
-					"summary": "OMP birth-extension install/doctor/inverse regression: placement, stale-writer detection, honest inverse, no-state refusal (structurally VALID as well as foreign), symlink refusal, ambiguous-agent-dir refusal (ledger M6), and a poisoned PI_CODING_AGENT_DIR that attracts no artifact. Fully sandboxed HOME/PI/XDG. Offline/deterministic"
 				},
 				{
 					"synopsis": "smoke-agy-hooks-state",
@@ -921,69 +901,29 @@
 					"summary": "static ownership/config/boot doctor; RED only when install-state exists"
 				},
 				{
-					"synopsis": "install-omp-config",
-					"column": 38,
-					"summary": "#87 follow-on: write the ONE operator setting omp's tool hand requires — `tools.xdev: false` in <omp agent dir>/config.yml. Owns exactly the line(s) it adds (recorded in install-state), refuses a symlinked config, refuses a config it cannot parse, and refuses an EXPLICIT operator `xdev: true` by name rather than overwriting a decision. Without it the vendor default wraps every MCP tool behind `xd://` and the doorbell announces a tool the model cannot call"
-				},
-				{
 					"synopsis": "uninstall-omp-config",
 					"column": 38,
-					"summary": "honest inverse from install-state: takes back exactly the recorded line(s), removes the file only when entwurf created it, REFUSES when the config changed since install"
-				},
-				{
-					"synopsis": "install-omp-bridge",
-					"column": 38,
-					"summary": "#87: install the OMP BIRTH extension into <omp agent dir>/extensions/entwurf-meta-omp (index.ts|js + lib + capability registry). No launcher and no bake — an omp hook is an in-process extension. Refuses when an inherited PI_CODING_AGENT_DIR/PI_CONFIG_DIR/PI_PROFILE makes the target agent dir ambiguous (ledger M6), and refuses ANY pre-existing artifact at the unit path that entwurf holds no ownership state for — a shape is not a proof of ownership"
+					"summary": "One-time transition surface: OMP support was removed on 2026-11-29 and this inverse is kept only for a host that installed it with an earlier release (docs/setup-clean-host.md, Removing an earlier OMP install). Takes back exactly the line(s) the recorded install-state names from <omp agent dir>/config.yml, removes the file only when entwurf created it, REFUSES when the config changed since install"
 				},
 				{
 					"synopsis": "uninstall-omp-bridge",
 					"column": 38,
-					"summary": "honest inverse from install-state (exact unit dir + recorded entry; no-state host REFUSES; state deleted LAST). Records already minted are preserved"
-				},
-				{
-					"synopsis": "doctor-omp-bridge",
-					"column": 38,
-					"summary": "#87: runtime axis (importable unit, writer/registry parity, mint vs sender-marker errors on SEPARATE axes, scope-fence receipts, a root-grammar preflight that goes RED on a relative ENTWURF_META_* override instead of reporting on some other directory, CERTIFIED omp record count via meta-facts under the omp root policy — never a text grep, live omp processes carrying inherited PI_SESSION_ID/PI_AGENT_ID) + ownership axis. PI_CODING_AGENT_DIR is the vendor's own agent dir here and is reported as ignored, never as contamination. Zero records = NOT-YET, never red"
-				},
-				{
-					"synopsis": "install-omp-receive",
-					"column": 38,
-					"summary": "#87 bundle B: install the OMP RECEIVER extension into <omp agent dir>/extensions/entwurf-receive-omp. Own unit, own install-state, own doctor, own inverse. It joins the citizen BIRTH minted in the same process (sender marker for this pid + V3 record + the vendor's current session id, all three or refuse), holds an fs.watch on that citizen's mailbox signal, and rings an ANNOUNCE-ONLY doorbell via pi.sendUserMessage. It never assumes it loads after birth: extension handlers run in directory-name order and a before-sorting unit was MEASURED to see no marker, so the arm retries on a bounded ctx.setInterval cancelled with ctx.clearTimer (the vendor exposes no clearInterval)"
+					"summary": "One-time transition surface: OMP support was removed on 2026-11-29 and this inverse is kept only for a host that installed it with an earlier release (docs/setup-clean-host.md, Removing an earlier OMP install). Removes the birth extension by its install-state (exact unit dir + recorded entry; a no-state host REFUSES; state deleted LAST). Records are preserved"
 				},
 				{
 					"synopsis": "uninstall-omp-receive",
 					"column": 38,
-					"summary": "honest inverse from install-state; records and sender identity untouched. A session that ALREADY armed keeps its marker until its process exits"
-				},
-				{
-					"synopsis": "doctor-omp-receive",
-					"column": 38,
-					"summary": "runtime axis (importable unit, writer parity, arm failures and doorbell failures on SEPARATE axes, who is armed RIGHT NOW through the production marker reader) + ownership axis. Zero armed receivers = NOT-YET, never red. Reports a marker for exactly what a marker proves — a live owner reached the arm emit — and never upgrades that into \"a wake will happen\""
-				},
-				{
-					"synopsis": "omp-receive-facts",
-					"column": 38,
-					"summary": "read-only JSON projection of the omp receive rail: every receiver marker through readMetaReceiverMarker in BOTH readings (live / as-written) plus mailbox counts. The shared oracle so no consumer answers \"is a doorbell held?\" from a filename"
-				},
-				{
-					"synopsis": "install-omp-mcp",
-					"column": 38,
-					"summary": "#87 step 5: write ONE omp-native entwurf-bridge server into <omp agent dir>/mcp.json with env ENTWURF_BRIDGE_EXTERNAL_AGENT_ID=external-mcp/omp. The server key is a PINNED LITERAL, byte-identical to the Claude import's — same-key first-wins at native=100 > claude=80 is what SHADOWS the import (never disabledServers, which kills both). Adopt / create / REFUSE symlink, preimage recorded"
+					"summary": "One-time transition surface: OMP support was removed on 2026-11-29 and this inverse is kept only for a host that installed it with an earlier release (docs/setup-clean-host.md, Removing an earlier OMP install). Removes the receiver extension by its install-state (exact unit dir + recorded entry; a no-state host REFUSES; state deleted LAST). Records are untouched"
 				},
 				{
 					"synopsis": "uninstall-omp-mcp",
 					"column": 38,
-					"summary": "honest inverse from install-state (restores the preimage, or removes a file we created); the Claude import becomes effective again"
+					"summary": "One-time transition surface: OMP support was removed on 2026-11-29 and this inverse is kept only for a host that installed it with an earlier release (docs/setup-clean-host.md, Removing an earlier OMP install). Removes the entwurf-bridge key from <omp agent dir>/mcp.json by its install-state (restores the preimage, or removes a file entwurf created); every other server is kept"
 				},
 				{
-					"synopsis": "doctor-omp-mcp",
-					"column": 38,
-					"summary": "ownership + config + boot doctor, plus the EFFECTIVE-source read (native-wins / native-invalid / import-wins / both-suppressed) — a configuration read, never a runtime receipt. Runtime validity and ownership are SEPARATE axes: foreign provenance, a disabledServers denylist, and a malformed entry under our key are each RED even with no install-state. tools.xdev is a RUNTIME cell: absent file/key applies the vendor default (true, no inline allowlist) and is RED while the native hand is the effective source; xdev false is ok; a covering xdevInlineDevices glob is ok-with-note"
-				},
-				{
-					"synopsis": "smoke-omp-mcp-state",
-					"column": 38,
-					"summary": "OMP MCP install/doctor/inverse regression incl. shadowing, the denylist refusal, target confinement + retarget refusal, and a malformed entry going RED with zero install-state. Fully sandboxed HOME/PI/XDG. Offline/deterministic"
+					"synopsis": "check-omp-uninstall-transition",
+					"column": 42,
+					"summary": "deterministic gate for the four uninstall-omp-* commands: plants a host captured from the last installers (scripts/fixtures/omp-uninstall-transition) in a sandbox and drives the commands through run.sh — units, assemblies and states gone, config.yml byte-identical to its pre-install capture, mcp.json keeping the operator's server; no-state, edited-config, foreign-state, symlink and ambiguous-agent-dir hosts refuse with zero writes. No vendor binary, no host path"
 				},
 				{
 					"synopsis": "install-copilot-receive",
@@ -1247,7 +1187,7 @@
 				{
 					"synopsis": "check-pack-install",
 					"column": 38,
-					"summary": "heavy publish gate (prepublishOnly): actual npm pack + tar -tf + fresh-temp install smoke + the #116 M3-b1 herdr-plugin RUNTIME VERIFIER run against that actual installed tarball (the focused check-herdr-runtime-bootstrap drives a fixture; THIS is where the real package is proven) with the pinned pi SDK (pins derived from the package.json exact production dependency; check-dep-versions binds them) + the npm-installed bridge BOOTS (tools/list) and DELIVERS (tools/call entwurf_v2 → .msg lands) + the installed all-absent and copilot-present (four-unit fake-vendor) `entwurf setup` rows + the INSTALLED generation lifecycle on a seeded previous-generation host (REFUSE before activation writes / zero Claude invocations → installed fresh-cut archives + opens empty → install-meta-bridge PASSES) + the INSTALLED-PACKAGE branch of the Copilot and OMP birth installers actually RUN (compiled entry selected, no raw .ts, and a real birth edge mints a citizen — the half a required-artifact list can never stand in for) + the INSTALLED #129 durable bootstrap (pi/pi-durable/bootstrap.mjs) imported from node_modules: main/openDurableCitizen exported and PACKAGED_BRIDGE_ENTRY = the installed package's own dist entry — import only, no runtime/TUI/birth/bridge started + the #130 pi-durable CARRIER on actual npm consumers (Entwurf-only / aligned host / isolated global): the installed verifier, a consumer-contained resolution oracle with a same-sandbox neighbour control, every physical SDK edge at the pin, a mixed tree refused as pi-durable-sdk-mismatch though it still imports, and the public `entwurf pi-durable` reaching the app's own explicit-model refusal before any birth, also with one explicit `--native-module` (the synthetic fixture, initialized first; a reserved extension name refused before anything opens) (offline, sandbox HOME)"
+					"summary": "heavy publish gate (prepublishOnly): actual npm pack + tar -tf + fresh-temp install smoke + the #116 M3-b1 herdr-plugin RUNTIME VERIFIER run against that actual installed tarball (the focused check-herdr-runtime-bootstrap drives a fixture; THIS is where the real package is proven) with the pinned pi SDK (pins derived from the package.json exact production dependency; check-dep-versions binds them) + the npm-installed bridge BOOTS (tools/list) and DELIVERS (tools/call entwurf_v2 → .msg lands) + the installed all-absent and copilot-present (four-unit fake-vendor) `entwurf setup` rows + the INSTALLED generation lifecycle on a seeded previous-generation host (REFUSE before activation writes / zero Claude invocations → installed fresh-cut archives + opens empty → install-meta-bridge PASSES) + the INSTALLED-PACKAGE branch of the Copilot birth installer actually RUNS (compiled entry selected, no raw .ts, and a real birth edge mints a citizen — the half a required-artifact list can never stand in for) + the INSTALLED #129 durable bootstrap (pi/pi-durable/bootstrap.mjs) imported from node_modules: main/openDurableCitizen exported and PACKAGED_BRIDGE_ENTRY = the installed package's own dist entry — import only, no runtime/TUI/birth/bridge started + the #130 pi-durable CARRIER on actual npm consumers (Entwurf-only / aligned host / isolated global): the installed verifier, a consumer-contained resolution oracle with a same-sandbox neighbour control, every physical SDK edge at the pin, a mixed tree refused as pi-durable-sdk-mismatch though it still imports, and the public `entwurf pi-durable` reaching the app's own explicit-model refusal before any birth, also with one explicit `--native-module` (the synthetic fixture, initialized first; a reserved extension name refused before anything opens) (offline, sandbox HOME)"
 				},
 				{
 					"synopsis": "check-install-container",

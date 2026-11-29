@@ -7,7 +7,7 @@
 			"title": "a second backend is typed into the landlord-home list, so a harness that cannot be opened is admitted without its own contract review",
 			"subject": "scripts/check-harness-admission-parity.ts",
 			"find": ["\topenclaw: [\n\t\t\"DELIVERY.md\","],
-			"replace": ["\tomp: [\"DELIVERY.md\", \"x\"],\n\topenclaw: [\n\t\t\"DELIVERY.md\","],
+			"replace": ["\tcopilot: [\"DELIVERY.md\", \"x\"],\n\topenclaw: [\n\t\t\"DELIVERY.md\","],
 			"gate": ["bash", "run.sh", "check-harness-admission-parity"],
 			"timeoutSeconds": 600,
 			"signature": "[QK:ADMISSION-HOME-CLOSED]",
@@ -31,10 +31,10 @@
 			"title": "OpenClaw is also made fresh-call openable while it stays a landlord home, so one backend carries two admissions",
 			"subject": "pi-extensions/lib/fresh-call-composition.ts",
 			"find": [
-				"export const FRESH_CALL_BACKENDS = [\"pi\", \"claude-code\", \"copilot\", \"omp\", \"codex\", \"pi-durable\"] as const;"
+				"export const FRESH_CALL_BACKENDS = [\"pi\", \"claude-code\", \"copilot\", \"codex\", \"pi-durable\"] as const;"
 			],
 			"replace": [
-				"export const FRESH_CALL_BACKENDS = [\"pi\", \"claude-code\", \"copilot\", \"omp\", \"codex\", \"pi-durable\", \"openclaw\"] as const;"
+				"export const FRESH_CALL_BACKENDS = [\"pi\", \"claude-code\", \"copilot\", \"codex\", \"pi-durable\", \"openclaw\"] as const;"
 			],
 			"gate": ["bash", "run.sh", "check-harness-admission-parity"],
 			"timeoutSeconds": 600,

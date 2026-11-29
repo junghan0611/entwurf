@@ -35,7 +35,7 @@
  *
  * ── What it writes ──
  *
- * The meta roots are REAL, as for smoke-omp-fresh-live: the birth runs inside the launched processes
+ * The meta roots are REAL, as they were for a since-removed OMP fresh smoke: the birth runs inside the launched processes
  * under their own root policy, and no env carrier exists to fence it. This step mints exactly one Pi
  * and one pi-durable citizen (asserted) plus its own fixture record. It kills only its private tmux
  * server, removes only its own fixture markers, and leaves every record, transcript and durable

@@ -47,6 +47,7 @@
 import type { MailboxDeliverabilityResult } from "./entwurf-deliverability.ts";
 import { isOutOfSocketDomainGardenIdConflict } from "./entwurf-facts.ts";
 import {
+	backendRetired,
 	type EntwurfIntent,
 	type EntwurfV2Receipt,
 	isLivenessSupported,
@@ -308,6 +309,14 @@ export async function decideDispatch(input: DispatchInput, deps: DispatchDecider
 	// the record, not the backend, so it stays true if that domain ever widens.
 	if (identity.renewing !== undefined) {
 		return reject(makeRejectReceipt("renew-in-progress", null));
+	}
+
+	// 2c-ter. A RETIRED backend (OMP, 2026-11-29): the record stays readable, but the product no
+	// longer carries any rail for it. Refused by name for EVERY intent, before any lock, socket,
+	// mailbox or adapter probe — so a receiver marker the citizen left behind is never read as a
+	// deliverable mailbox. Pre-probe, observedLiveness null: nothing was measured.
+	if (backendRetired(identity.backend)) {
+		return reject(makeRejectReceipt("backend-retired", null));
 	}
 
 	// 2d. native-push rail (봉인 4): a native-push backend (antigravity) is measured by its

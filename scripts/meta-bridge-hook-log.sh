@@ -16,13 +16,12 @@
 # a prescription pointing at a Claude wake failure that never happened (cross-review,
 # glm, 2026-08-21). Copilot's own recovery rule lives in copilot-bridge-doctor.sh.
 #
-# The OMP birth unit (#87) joins the same file tagged `LEVEL [omp]`, and the rule extends
-# for the same reason plus a sharper one: omp's own scope fence writes a line for EVERY
-# task subagent it refuses (`INFO [omp] scope-refused`), which is the designed answer, and
-# its failures are mint/marker faults on a rail whose recovery token — `create`/`attach` —
-# is not `armed watch` either. omp's recovery rule lives in omp-bridge-doctor.sh. Excluding
-# a backend here is never a way to quiet a red: it is how each doctor keeps judging only
-# the evidence it owns.
+# The OMP birth unit (#87, removed with OMP support on 2026-11-29) wrote to the same file
+# tagged `LEVEL [omp]`. Nothing writes that tag any more, but the log is append-only and a
+# host that ran the unit still carries its lines — a scope refusal for every task subagent,
+# and mint/marker faults whose recovery token was never `armed watch`. They stay excluded so
+# an old omp line cannot turn this doctor red. Excluding a backend here is never a way to
+# quiet a red: it is how each doctor keeps judging only the evidence it owns.
 meta_bridge_hook_log_status() {
   local log="$1"
   local own

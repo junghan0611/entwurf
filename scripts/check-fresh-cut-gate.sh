@@ -412,7 +412,7 @@ fi
 # match, closing the pipe while `awk` is still writing the remaining ~200KB of a 433KB run.sh.
 # `awk` dies of SIGPIPE (141), pipefail promotes that to the pipeline's status, and the `if`
 # takes the ELSE branch — so this tripwire went blind EXACTLY when a sync_auth surface existed
-# and reported "no credential surface remains". Unlike the omp doctor's load-dependent race this
+# and reported "no credential surface remains". Unlike a since-removed OMP doctor's load-dependent race this
 # one was deterministic, because the producer is far larger than the pipe buffer.
 sync_auth_surface_count() {
   awk '!/^[[:space:]]*#/' "$1" | grep -c 'sync_auth' || true

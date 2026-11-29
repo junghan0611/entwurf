@@ -298,7 +298,7 @@ describe("the one fresh-call surface — contracts every caller relies on", () =
 	 * gets for free (preflight inside the leaf, proven by the leaf's own cells) is here a property
 	 * of the call path a public surface drives, and it has to be executed to be believed.
 	 *
-	 * The argument is the same one the copilot/omp pre-mutation cells make: with NO tmux in the
+	 * The argument is the same one the copilot pre-mutation cells make: with NO tmux in the
 	 * environment, a surface that skipped the preflight would answer `no-tmux-context` from the
 	 * placement leaf. Hearing a CODEX capability reason instead proves the decision happened
 	 * before placement — and placement is the last thing that runs before the one mutation.

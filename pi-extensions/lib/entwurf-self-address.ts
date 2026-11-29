@@ -38,7 +38,7 @@
  *   native-push  ← `nativePushSupported(backend)` (the adapter list; NOT wakeMode —
  *                  `direct-inject` also covers codex/pi, which have no native-push adapter)
  *   self-fetch   ← `resolveMailboxWakeModeCapability` (the decider's own mailbox seam)
- *   none         ← neither (omp today: no mailbox drain, no native-push adapter)
+ *   none         ← neither (no mailbox drain, no native-push adapter)
  * Fail-closed: an unsupplied domain is not replyable.
  */
 

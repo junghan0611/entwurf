@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# omp-bridge-oracle.sh — the ONE structural oracle for the OMP birth unit (#87).
-# Sourced by the installer, the inverse and the doctor so "valid assembly", "valid
-# ownership state" and "which agent dir does omp actually read" cannot mean three
-# different things in three files.
+# omp-bridge-oracle.sh — the shared reader behind the four `uninstall-omp-*` inverses.
+# OMP support was removed on 2026-11-29; what is sourced here is only what taking an
+# earlier install back still needs.
 #
 # omp_agent_dir
 #   Resolve the agent directory omp itself would read, or REFUSE. Prints the absolute
@@ -10,17 +9,10 @@
 #   ambiguous. See the function header for why an inherited `PI_*` knob is a refusal
 #   rather than a guess.
 #
-# omp_assembly_valid <asm-root> <unit-name>
-#   rc 0 = the assembly is a complete unit (entry + lib + registry + package.json with
-#   `type: module`); rc 1 with the first failing reason on stderr.
-#
 # omp_state_read <state_file> <unit_dir> <asm>
-#   Fail-closed EXACT-schema reader for the ownership state — one validator for all
-#   three surfaces. rc 0 prints `<unitVersion> <entryName>`; any missing/unknown key,
-#   wrong type, empty string, relative path or constant drift is rc 1.
-#
-# Deliberately BOUNDED: environment, structure, one state schema. Records, markers and
-# hook-log truth stay on the doctor's own axes.
+#   Fail-closed EXACT-schema reader for a unit's ownership state. rc 0 prints
+#   `<unitVersion> <entryName>`; any missing/unknown key, wrong type, empty string,
+#   relative path or constant drift is rc 1.
 
 # The vendor's own agent-dir resolution, reproduced only as far as this lane needs.
 #
@@ -32,11 +24,11 @@
 # WHY A `PI_*` KNOB IS A REFUSAL AND NOT A LOOKUP (ledger M6). omp is a pi fork and kept
 # pi's env vocabulary, so those three variables now steer TWO harnesses: entwurf's own pi
 # rail sandboxes `PI_CODING_AGENT_DIR` (AGENTS.md Hard Rule 12) and omp reads the same
-# name. A value in the installing shell therefore does not say WHICH harness it is
-# addressing. Installing into a directory chosen by that guess is how an operator ends up
-# with a unit no live omp reads, or a unit written into the pi rail's sandbox. `OMP_PROFILE`
+# name. A value in the calling shell therefore does not say WHICH harness it is
+# addressing, and removing from a directory chosen by that guess could edit the pi rail's
+# own agent directory. `OMP_PROFILE`
 # is omp's own name and is honoured; the pi-shaped names refuse, and `ENTWURF_OMP_AGENT_DIR`
-# is the explicit override every gate and smoke passes.
+# is the explicit override.
 omp_agent_dir() {
 	if [ -n "${ENTWURF_OMP_AGENT_DIR:-}" ]; then
 		python3 -c 'import os,sys;print(os.path.abspath(os.path.expanduser(sys.argv[1])))' "$ENTWURF_OMP_AGENT_DIR"
@@ -70,45 +62,6 @@ omp_agent_dir() {
 		esac
 	fi
 	printf '%s\n' "$root/agent"
-}
-
-omp_assembly_valid() {
-	local asm="$1" unit="$2"
-	local dir="$asm/$unit"
-	if [ ! -d "$dir" ]; then
-		echo "assembly has no unit directory: $dir" >&2
-		return 1
-	fi
-	local entry=""
-	if [ -f "$dir/index.ts" ]; then entry="index.ts"; elif [ -f "$dir/index.js" ]; then entry="index.js"; fi
-	if [ -z "$entry" ]; then
-		echo "assembly has no index.ts/index.js entry: $dir (omp discovers a subdirectory extension by that name, discovery/helpers.ts:700-710)" >&2
-		return 1
-	fi
-	local libext="ts"
-	[ "$entry" = "index.js" ] && libext="js"
-	for required in "package.json" "entwurf-capabilities.json" "lib/meta-session.$libext" "lib/session-id.js"; do
-		if [ ! -f "$dir/$required" ]; then
-			echo "assembly is missing $required: $dir/$required" >&2
-			return 1
-		fi
-	done
-	# `type: module` is not cosmetic on the installed-package shape: an ESM `index.js`
-	# under a directory with no nearest package.json type field is read as CommonJS.
-	if ! DIR_ENV="$dir" python3 - <<'PY'
-import json, os, sys
-pkg = json.load(open(os.path.join(os.environ["DIR_ENV"], "package.json")))
-if pkg.get("type") != "module":
-    print(f"assembly package.json type is {pkg.get('type')!r}, want the literal \"module\"", file=sys.stderr)
-    sys.exit(1)
-if not isinstance(pkg.get("version"), str) or not pkg["version"]:
-    print("assembly package.json has no non-empty version", file=sys.stderr)
-    sys.exit(1)
-PY
-	then
-		return 1
-	fi
-	return 0
 }
 
 omp_state_read() {

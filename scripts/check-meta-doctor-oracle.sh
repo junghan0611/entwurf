@@ -546,12 +546,11 @@ fi
 cp "$TMP/hook-log-precopilot.bak" "$AGENT/meta-bridge-hook.log"
 
 # M9c — an OMP line in the shared hook log must not move this doctor either (#87). The
-# omp birth unit is an in-process EXTENSION, and its scope fence writes a line for every
-# task subagent it refuses, so this file now carries a second rail's routine traffic. Its
-# ERROR lines are mint/marker faults on that rail and its recovery token is
-# `create`/`attach`, never `armed watch` — so counting them here would redden the CLAUDE
-# doctor for a fault it does not own and cannot prescribe a fix for. Same expect-GREEN
-# shape as M9b: the defect this guards makes a HEALTHY host go red.
+# omp birth unit left with OMP support on 2026-11-29, but the log is append-only: a host
+# that ran it still carries its lines, including ERROR lines for mint/marker faults whose
+# recovery token was `create`/`attach`, never `armed watch`. Counting them here would
+# redden the CLAUDE doctor for a fault it does not own and cannot prescribe a fix for.
+# Same expect-GREEN shape as M9b: the defect this guards makes a HEALTHY host go red.
 cp "$AGENT/meta-bridge-hook.log" "$TMP/hook-log-preomp.bak"
 {
   echo "2026-08-27T00:00:02.000Z ERROR [omp] upsert failed (edge=session_start, native=01a042da-537a-7770-a275-7b8162eecca4): store refused"

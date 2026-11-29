@@ -115,7 +115,6 @@ describe("fresh-call provider contract (#76)", () => {
 			["claude-code", "openrouter/anything"],
 			["codex", "openrouter/gpt-6.1-sol"],
 			["copilot", "terra"],
-			["omp", "openrouter/x"],
 			["pi-durable", "gpt-6.1-sol"],
 		] as const) {
 			expect(freshCallProviderRefusal(backend, model), `${backend} ${model}`).toBeNull();

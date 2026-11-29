@@ -47,7 +47,7 @@
  *
  * WHY VALIDATION IS STRICT AND NOT TOLERANT. Every other birth entry in this repo
  * accepts a partially-known envelope because its vendor gave it one (Copilot carries
- * no transcript and no model; omp's shape varies by mode). Codex gives all five axes
+ * no transcript and no model). Codex gives all five axes
  * on every SessionStart, so a MISSING or non-absolute one is not a thin envelope — it
  * is an envelope this unit did not come from, and minting a citizen from it would
  * write a record no live thread can be joined back to. The refusal is cheap and the

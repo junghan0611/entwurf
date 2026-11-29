@@ -1,0 +1,11 @@
+{
+  "action": "inserted-xdev-key",
+  "configPath": "@HOME@/.omp/agent/config.yml",
+  "fileExistedBefore": true,
+  "insertedLines": [
+    "  xdev: false"
+  ],
+  "installedAt": "2026-11-29T11:37:47+0900",
+  "postimageSha256": "f0c9e52b5584ded5e1e7cf48c9a1e4038283434d8d98a34ce0eb75d41c50dace",
+  "schemaVersion": 1
+}

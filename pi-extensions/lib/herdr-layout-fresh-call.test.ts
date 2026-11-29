@@ -13,7 +13,7 @@
  * 0.9.5 `pane get` reply (G3-B1 s06), the success is the recorded `layout.apply` reply shape (G2
  * positive), and the refused write is the recorded NUL-byte error reply (G2 negative), each with its
  * id re-keyed to this call. The bootstrap round trip is judged by the EXISTING decoder
- * (`meta-bridge-omp.ts` `decodeOmpBootstrapPayload`), not by the encoder's own self-check.
+ * (`bootstrap-payload.ts` `decodeBootstrapPayload`), not by the encoder's own self-check.
  *
  * Each claim is its own test title, because `run_vitest` attributes a mutant kill from the failed
  * TEST TITLE (run.sh:104-113):
@@ -52,7 +52,7 @@ import {
 	HERDR_FRESH_CALL_BACKENDS,
 	HERDR_LAYOUT_LAUNCH_BACKENDS,
 } from "../../scripts/herdr-rails.mjs";
-import { decodeOmpBootstrapPayload } from "../meta-bridge-omp.ts";
+import { decodeBootstrapPayload } from "./bootstrap-payload.ts";
 import { composeFreshCallPrompt } from "./fresh-call-composition.ts";
 import {
 	boundHerdrDiagnostic,
@@ -715,7 +715,7 @@ describe("herdr layout fresh call (#157 A-L1)", () => {
 			nonce: NONCE,
 			task,
 		});
-		const decoded = decodeOmpBootstrapPayload(command.at(-1));
+		const decoded = decodeBootstrapPayload(command.at(-1));
 		ok(
 			"composed: run.sh, the pi-durable verb, a Cc-free payload the decoder returns exactly",
 			command[0] === runtime &&
@@ -729,7 +729,7 @@ describe("herdr layout fresh call (#157 A-L1)", () => {
 		const launched = await launch({ task });
 		const sent = launched.writes[0];
 		const received = sent?.request.params.root?.command ?? [];
-		const receivedDecode = decodeOmpBootstrapPayload(received.at(-1));
+		const receivedDecode = decodeBootstrapPayload(received.at(-1));
 		ok(
 			"launched: herdr decodes the request to the same argv, and the task survives that decode too",
 			launched.result.ok &&
@@ -910,7 +910,7 @@ describe("herdr layout fresh call (#157 A-L1)", () => {
 				HERDR_LAYOUT_LAUNCH_BACKENDS.every((b) => !(HERDR_AGENT_START_BACKENDS as readonly string[]).includes(b)) &&
 				sorted(HERDR_FRESH_CALL_BACKENDS) === sorted([...HERDR_AGENT_START_BACKENDS, ...HERDR_LAYOUT_LAUNCH_BACKENDS]),
 		);
-		for (const backend of ["codex", "copilot", "omp"]) {
+		for (const backend of ["codex", "copilot"]) {
 			const refused = await launch({ backend });
 			ok(
 				`${backend}: herdr-backend-unsupported, no socket, no CLI`,

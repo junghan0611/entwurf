@@ -12,7 +12,7 @@
  * logs each call. B's entry then runs the production dispatch into B's real mailbox. The remote
  * PATH is this process's PATH; the real one is U4's to measure.
  *
- * A2 is an OMP citizen: its receiver sits outside the durable owner join, and its sender marker is
+ * A2 is a Copilot citizen: its receiver sits outside the durable owner join, and its sender marker is
  * handed to its bridge through the existing explicit carrier `ENTWURF_META_SENDER_MARKER` (as
  * check-pi-durable-receive does), so A's pid-keyed marker and A2's never meet in one pid scan.
  *
@@ -128,24 +128,24 @@ function declareRoutes(self: Host, routes: [string, string, string, string][]): 
 	);
 }
 
-function makeOmpCitizen(host: Host, nativeSessionId: string): { gid: string; cwd: string; senderMarker: string } {
+function makeCopilotCitizen(host: Host, nativeSessionId: string): { gid: string; cwd: string; senderMarker: string } {
 	const cwd = path.join(host.home, "project-2");
 	fs.mkdirSync(cwd, { recursive: true });
 	const gid = upsertMetaSession({
-		input: { backend: "omp", nativeSessionId, cwd, model: null, transcriptPath: null },
+		input: { backend: "copilot", nativeSessionId, cwd, model: null, transcriptPath: null },
 		dir: path.join(host.agent, "meta-sessions"),
 	}).record.gardenId;
 	writeMetaReceiverMarker({
 		gardenId: gid,
-		backend: "omp",
+		backend: "copilot",
 		nativeSessionId,
 		ownerPid: process.pid,
-		ownerKind: "omp-host",
+		ownerKind: "copilot-extension",
 		armProvenance: "session-start",
 		receiversDir: path.join(host.agent, "meta-receivers"),
 	});
 	const senderMarker = writeMetaSenderMarker({
-		backend: "omp",
+		backend: "copilot",
 		gardenId: gid,
 		nativeSessionId,
 		cwd,
@@ -160,7 +160,7 @@ beforeEach(() => {
 	a = makeHost("host-a", "1759622400000-0b5e2a4c-1f3d-4e8a-9c7b-2d6f8e1a3c5b");
 	b = makeHost("host-b", "1759622499999-6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d");
 	d = makeHost("host-d", "1759622555555-1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d");
-	a2 = makeOmpCitizen(a, "1759622466666-2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e");
+	a2 = makeCopilotCitizen(a, "1759622466666-2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e");
 	bin = path.join(root, "bin");
 	fs.mkdirSync(bin);
 	sshLog = path.join(root, "ssh.log");

@@ -57,7 +57,7 @@
 		},
 		{
 			"claim": "SELFADDR-NO-FALLBACK-SELF-FETCH",
-			"title": "buildTrustedMetaSenderEnvelope falls every non-native-push backend back to self-fetch (omp renders a mailboxPath nothing drains)",
+			"title": "buildTrustedMetaSenderEnvelope falls every non-native-push backend back to self-fetch (a backend with neither rail renders a mailboxPath nothing drains)",
 			"subject": "mcp/entwurf-bridge/src/index.ts",
 			"find": [
 				"\tconst metaDeliveryDomain: MetaDeliveryDomain = nativePushSupported(identity.backend)",

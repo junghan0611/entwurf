@@ -29,6 +29,7 @@ const REJECT_HINT_REASONS = [
 	"native-push-probe-indeterminate",
 	"native-push-paused",
 	"renew-in-progress",
+	"backend-retired",
 ] as const;
 
 export type RejectHintReason = (typeof REJECT_HINT_REASONS)[number];

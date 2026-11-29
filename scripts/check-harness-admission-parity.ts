@@ -28,9 +28,13 @@
  *   (b) a PRE-#82 admission, named here AND described as such in the delivery matrix; or
  *   (c) a landlord home (#160 S6): the vendor owns the lifecycle and Entwurf only addresses an
  *       existing pinned home — a CLOSED list, documented, with its own receipt step in the
- *       release MUST tier (section 5).
+ *       release MUST tier (section 5); or
+ *   (d) a RETIRED backend (OMP, 2026-11-29): support was removed, its records stay readable, and
+ *       no route reaches or leaves one — the product's own `RETIRED_BACKENDS`, documented
+ *       (section 6). It was step-9 supported until its removal; it is listed here so that a
+ *       readable record set is never mistaken for an admission gap.
  *
- * There is no fourth state. A post-#82 harness that is a citizen but none of these makes this
+ * There is no fifth state. A post-#82 harness that is a citizen but none of these makes this
  * gate red, which is what stops the release package rather than only the docs.
  *
  * ── Why the exception is a literal here plus a sentence there ──
@@ -52,6 +56,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { RETIRED_BACKENDS } from "../pi-extensions/lib/entwurf-v2-contract.ts";
+import { META_SENDER_BACKENDS } from "../pi-extensions/lib/meta-sender-identity.ts";
 import { META_CITIZEN_BACKENDS, type MetaCitizenBackend } from "../pi-extensions/lib/meta-session.ts";
 import { FRESH_CALL_BACKENDS } from "../pi-extensions/lib/mux-fresh-call.ts";
 import { RESUME_BACKENDS } from "../pi-extensions/lib/resume-launch-identity.ts";
@@ -105,6 +111,18 @@ const LANDLORD_HOME: Partial<Record<MetaCitizenBackend, [file: string, sentence:
 /** The reviewed closed list. Growing it is a contract change, made here and in the docs together. */
 const LANDLORD_HOME_REVIEWED = ["openclaw"];
 
+/**
+ * Retired backends (OMP, 2026-11-29): support removed, records kept. Same [file, sentence] shape as
+ * the two lists above. The set itself is not typed here a second time — section 6 holds this list
+ * equal to the product's `RETIRED_BACKENDS`, the constant dispatch and the sender resolver read.
+ */
+const RETIRED: Partial<Record<MetaCitizenBackend, [file: string, sentence: string]>> = {
+	omp: [
+		"DELIVERY.md",
+		"Retired on 2026-11-29: OMP support was removed from the product. Its V3 records stay readable and listed, but no Entwurf rail delivers to, replies to or opens an `omp` citizen, so it is a retired backend, not a step-9 supported harness and not an admission gap",
+	],
+};
+
 const fresh = new Set<string>(FRESH_CALL_BACKENDS);
 const legacy = Object.keys(PRE_82_LEGACY);
 const home = Object.keys(LANDLORD_HOME);
@@ -114,7 +132,7 @@ const home = Object.keys(LANDLORD_HOME);
 //    first line in the repo that reads both constants at once.
 // ---------------------------------------------------------------------------
 const unaccounted = META_CITIZEN_BACKENDS.filter(
-	(b) => !fresh.has(b) && !(b in PRE_82_LEGACY) && !(b in LANDLORD_HOME),
+	(b) => !fresh.has(b) && !(b in PRE_82_LEGACY) && !(b in LANDLORD_HOME) && !(b in RETIRED),
 );
 ok(
 	"[QK:ADMISSION-FRESH-PARITY] every citizen backend is either openable by entwurf_fresh_call or a declared pre-#82 legacy admission — a post-contract harness that mints records but cannot be opened is not admissible, and an `unsupported` note is not a partial-release permit (docs/adding-a-harness.md step 9). Unaccounted: " +
@@ -202,6 +220,34 @@ for (const backend of home) {
 	ok(
 		`[QK:ADMISSION-HOME-RELEASE-MUST] ${backend}'s first-admission receipt step runs exactly once in release_gate through run_live_step, so a missing receipt is a SKIP the cut refuses — parity green alone is not admission (${steps.length} step(s))`,
 		steps.length === 1 && (steps[0]?.trimStart().startsWith("run_live_step ") ?? false),
+	);
+}
+
+// ---------------------------------------------------------------------------
+// 6. Retired backends: exactly the product's own constant, documented, and with
+//    every route closed — a retired backend that is still openable, still a
+//    sender or still resumable is not retired, and one no record may name has no
+//    reason to be listed.
+// ---------------------------------------------------------------------------
+const retired = Object.keys(RETIRED);
+ok(
+	`[QK:ADMISSION-RETIRED-IS-PRODUCT-SET] the retired list is exactly the product's RETIRED_BACKENDS — the gate excuses nothing dispatch does not refuse. Got ${JSON.stringify(retired)} vs ${JSON.stringify(RETIRED_BACKENDS)}`,
+	JSON.stringify([...retired].sort()) === JSON.stringify([...RETIRED_BACKENDS].sort()),
+);
+for (const backend of retired) {
+	const [file, sentence] = RETIRED[backend as MetaCitizenBackend] as [string, string];
+	ok(
+		`[QK:ADMISSION-RETIRED-DOCUMENTED] ${backend}'s retirement is carried by a sentence an operator can read in ${file}, not only by this gate's literal`,
+		fs.readFileSync(path.join(REPO_DIR, file), "utf8").includes(sentence),
+	);
+	ok(
+		`[QK:ADMISSION-RETIRED-NO-ROUTE] ${backend} is still a citizen backend whose records read, and is outside fresh call, same-id resume, the sender marker scan and both other admissions`,
+		(META_CITIZEN_BACKENDS as readonly string[]).includes(backend) &&
+			!fresh.has(backend) &&
+			!(RESUME_BACKENDS as readonly string[]).includes(backend) &&
+			!(META_SENDER_BACKENDS as readonly string[]).includes(backend) &&
+			!(backend in PRE_82_LEGACY) &&
+			!(backend in LANDLORD_HOME),
 	);
 }
 

@@ -1219,7 +1219,7 @@ livewrite_schema() { # $1=meta-session.<ext> → v3|v2|v1|absent
 # 12-hex digest, portable. NOT `sha256sum` (coreutils, absent on macOS) and NOT
 # `shasum -a 256` — that would be a second digest convention, while python3 is already
 # a hard prerequisite of this whole doctor (line 31 reads install-state through it). So
-# this reuses the python3 hashlib form omp-receive-doctor.sh:99 already ships. An absent
+# this uses the python3 hashlib form a since-removed OMP doctor first shipped. An absent
 # file still yields `------------`, and a hashing failure now falls into that same
 # placeholder instead of an empty string — either way the parity rows below read it as
 # drift and go red, which is the fail-closed side.

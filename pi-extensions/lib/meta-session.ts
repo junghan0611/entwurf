@@ -179,52 +179,13 @@ export const META_BACKEND_DESCRIPTORS: Record<MetaBackend, MetaBackendDescriptor
 		deliveryLevel: "D6",
 		nativeIdLabel: "sessionId",
 	},
-	// SELF-FETCH citizen since #87 bundle B (oh-my-pi v18.0.0). An omp "hook" is an
-	// in-process EXTENSION (`--hook` aliases `--extension`), so BOTH units run inside the
-	// omp host: the birth unit mints on `session_start`/`session_switch`, and the receiver
-	// unit arms a mailbox watch in the same process and rings the doorbell.
-	//   self-fetch  The doorbell announces and the model drains its own inbox with
-	//             `entwurf_inbox_read` — that read is the receipt, and the notice never
-	//             carries the body. `[LIVE 2026-08-30, oracle, omp 18.0.0]` the vendor's
-	//             own wake surface was measured rather than inherited:
-	//             `pi.sendUserMessage(text,{deliverAs:"user"})` (on the FACTORY object, not
-	//             the event ctx) called on an IDLE tui session with zero typing started a
-	//             real turn — `agent_start` +31ms, `turn_start` +64ms, `turn_end` +2.45s,
-	//             model reply in the transcript. It was `direct-inject` while no process
-	//             held a watch; that label was the honest "not a drainable mailbox" bucket,
-	//             and it stopped being true when the receiver unit landed.
-	//             Replyability is still a fact about a LIVE marker, never a constant of this
-	//             backend: with no armed receiver every dispatch is refused
-	//             `mailbox-undeliverable`, which is exactly what an omp host with the birth
-	//             unit and no receiver unit still gets.
-	//   D6        the PRODUCT grade, earned by the LIVE roundtrip of 2026-08-30 on oracle
-	//             (omp 18.0.0). The code landing was NOT the evidence — this number moved
-	//             when the receipt did (`adding-a-harness.md` step 8(c)):
-	//             garden `20260830T140819-116f6a`, `lastEnqueuedAt 05:08:20.555Z` /
-	//             `lastReadAt 05:08:23.958Z`, doorbell rung on an idle session with zero
-	//             typing, and the citizen's OWN transcript carrying
-	//             `mcp__entwurf_bridge_entwurf_inbox_read` for its own garden id — the join
-	//             that makes the drain a fact about THAT session rather than about the clock.
-	//             D3 is PROVEN here rather than pending: with two live omp citizens armed
-	//             (pids 3154765 / 3154835) a single addressed enqueue rang exactly one
-	//             doorbell, and the sibling persisted no transcript and kept an empty
-	//             mailbox. That is the cell the Copilot row still lists as PENDING.
-	//             D7 is PARTIAL, deliberately: `lastReadAt` is observable without scraping,
-	//             but the reply itself is only visible in the transcript, and no completion
-	//             taxonomy or long-haul operation was measured.
-	//             D8 is PARTIAL: fresh-only ring (dedupe), `/new` unarm, watch-error unarm,
-	//             vanished-signal unarm and the identity-guarded teardown are implemented and
-	//             pinned hermetically by `check-omp-receive-arm`; ordering under load, loop
-	//             guards and crash recovery are not measured.
-	//             Replyability stays a fact about a LIVE marker: with no armed receiver every
-	//             dispatch is still refused `mailbox-undeliverable` — re-proved on the same
-	//             day against a garden id whose session had just been replaced by `/new`.
-	//   sessionId the native join key: `ReadonlySessionManager.getSessionId()`
-	//             (`session-manager.ts:1946-1948`), a UUIDv7 minted at
-	//             `mintSessionId()` `:95-97` — NOT the transcript filename, which is
-	//             `<iso>_<uuidv7>.jsonl` (`:1134-1137`). Measured LIVE 2026-08-27:
-	//             host `01a042da-537a-7770-a275-7b8162eecca4`
-	//             (`scripts/raw-omp-measure/README.md` M1).
+	// RETIRED backend (OMP support removed 2026-11-29; `RETIRED_BACKENDS` in
+	// entwurf-v2-contract.ts). The row stays because the records do: a V3 `omp` record must keep
+	// certifying, reading and listing, and every reader of this table is total over
+	// `META_BACKENDS`. Its values are the grade the backend held when it was retired (self-fetch,
+	// D6, measured on oracle 2026-08-30, omp 18.0.0), not a capability any rail offers now —
+	// dispatch refuses a retired backend by name before it reads a wake mode. The measurements
+	// behind that grade are history: `scripts/raw-omp-measure/README.md` and CHANGELOG 0.16.0.
 	omp: {
 		backend: "omp",
 		wakeMode: "self-fetch",
@@ -1904,161 +1865,35 @@ export function resolveRecordArmLocksDir(opts: { sessionsDir?: string; recordArm
 }
 
 // ---------------------------------------------------------------------------
-// OMP meta-root policy (#87 B1) — ADDITIVE, and only for backend `omp`.
+// Retired OMP bridge child (OMP support removed 2026-11-29).
 //
-// THE COLLISION THIS CLOSES. `PI_CODING_AGENT_DIR` has two owners. To entwurf it
-// means "pi's persistence root", and `piAgentDir()` above derives all four garden
-// roots from it. To the OMP vendor it means "my agent dir": `setProfile` exports it
-// in-process for every named profile (`oh-my-pi` v18.0.0 `packages/utils/src/dirs.ts:452-473`,
-// reached from `cli.ts:342-360`), so a plain `omp --profile work` sets it. An OMP
-// birth that resolved its roots through `piAgentDir()` would therefore mint its record
-// and marker into a DIFFERENT garden store — and if the value came from a pi sandbox,
-// into that sandbox. Record-authority violation (Hard Rules 2 and 7), reachable on an
-// ordinary vendor workflow rather than an exotic one.
-//
-// WHY A BUNDLE OF FOUR AND NOT TWO. Splitting mailbox from receivers is the dangerous
-// cell: dispatch can trust an armed receiver marker in one root and enqueue into the
-// mailbox of the other while the real watcher drains the first — FALSE DELIVERABILITY.
-// So the four move together or not at all. Birth (bundle A) writes only sessions and
-// senders; receive (bundle B) consumes mailbox and receivers from this same object.
-//
-// WHAT IT DELIBERATELY DOES NOT DO. It does not change `piAgentDir()` or any
-// `defaultMeta*Dir()` — every existing backend keeps byte-identical behaviour, and pi's
-// own sandboxing still relocates through `PI_CODING_AGENT_DIR`. It honours the four
-// entwurf-owned `ENTWURF_META_*_DIR` overrides INDEPENDENTLY, so Hard Rule 12 sandboxing
-// stays usable. It bakes no absolute path into any record, marker, install-state or MCP
-// entry, and it introduces no new authority carrier: the roots are computed, never stored.
+// An OMP-native MCP entry that an earlier install wrote still launches `entwurf-bridge` with this
+// exact provenance label and with OMP's own `PI_CODING_AGENT_DIR` (the vendor's agent dir). The
+// #87 B1 root policy used to repair that one env before any root was resolved; with OMP support
+// removed there is nothing left to repair it FOR, and simply dropping the policy would let such a
+// child resolve its garden roots under the vendor's directory — a second store. So the label now
+// selects a refusal instead: the child exits before any root, record, marker or mailbox is read or
+// written. EXACT equality on the raw label, as before; no other child is affected.
 // ---------------------------------------------------------------------------
 
-/** The four Entwurf-owned meta roots, resolved as ONE indivisible bundle. */
-export interface MetaRootBundle {
-	sessionsDir: string;
-	mailboxDir: string;
-	sendersDir: string;
-	receiversDir: string;
-}
-
-/** The env shape these pure resolvers read. `process.env` satisfies it. */
-export type MetaRootEnv = Record<string, string | undefined>;
-
-/**
- * The exact provenance label the omp-native MCP entry carries
- * (`scripts/omp-mcp-config.py` `EXTERNAL_AGENT_ID`). It is what lets a bridge CHILD know
- * it is an OMP child — the same string both sides pin, never re-spelled.
- */
+/** The exact provenance label an OMP-native MCP entry carries (written by the retired installer). */
 export const OMP_BRIDGE_PROVENANCE_LABEL = "external-mcp/omp";
 
-/** `HOME` as the process that owns this env sees it; `os.homedir()` returns exactly this
- * on POSIX when HOME is set, so a real process and a composed child env agree. */
-function metaRootHome(env: MetaRootEnv): string {
-	const home = env.HOME;
-	return home !== undefined && home.length > 0 ? home : os.homedir();
-}
+/** The named refusal a bridge child started under an OMP entry exits with. */
+export const OMP_BRIDGE_RETIRED_REASON = "omp-backend-retired";
 
 /**
- * THE shared OMP root policy — one pure function, two consumers (the in-process birth
- * extension and the OMP-labeled bridge child). Agreement is by CONSTRUCTION, not by two
- * places computing the same thing: both read this leaf, and both see the same HOME and the
- * same four overrides because the vendor composes the child env as parent + entry env
- * (`oh-my-pi` `packages/coding-agent/src/mcp/transports/stdio.ts:575-607`) and that entry
- * env is provenance-only.
+ * `null` for every bridge child except one carrying the OMP label, which gets the refusal text.
+ * Pure: reads only the given env, resolves nothing, writes nothing.
  */
-export class MetaRootPolicyError extends Error {
-	constructor(message: string) {
-		super(message);
-		this.name = "MetaRootPolicyError";
-	}
-}
-
-/**
- * The unambiguous base the OMP bundle hangs off when no override is set. Separate from
- * {@link ompMetaRoots} because it must NEVER throw: the hook log is a diagnostic, and a
- * policy refusal still has to be visible somewhere.
- */
-export function ompMetaRootBase(env: MetaRootEnv = process.env, home: string = metaRootHome(env)): string {
-	// NEVER `piAgentDir()` here: for backend omp that variable is the VENDOR's agent dir.
-	return path.join(home, ".pi", "agent");
-}
-
-/**
- * THE OVERRIDE GRAMMAR IS NARROW ON PURPOSE: absolute, or `~` / `~/…`. Anything else —
- * a relative path, or `~user` — is a NAMED REFUSAL, not a resolution.
- *
- * Why fail closed rather than resolve: this bundle has to mean the same thing in two
- * processes that do not share a working directory. `path.resolve` on a relative value
- * silently makes CWD an authority, and the OMP extension's cwd is whatever the operator
- * launched omp from while the doctor's is the repository (`run_ts` cd's there). `[측정]`
- * the same `ENTWURF_META_SESSIONS_DIR=relative-records` resolved to two different stores
- * that way, so the doctor could report NOT-YET off an empty directory while the extension's
- * real store held records (#87 A2, Terra review). Refusing is what keeps cwd from becoming
- * a garden-root carrier. `~` is allowed because it expands from HOME, which both halves
- * share by construction.
- *
- * The refusal is shared: extension and OMP-labeled bridge child both reach it through this
- * one leaf, so neither can proceed on a value the other would read differently.
- */
-export function ompMetaRoots(env: MetaRootEnv = process.env, home: string = metaRootHome(env)): MetaRootBundle {
-	const base = ompMetaRootBase(env, home);
-	const surface = (key: string, leaf: string): string => {
-		const override = env[key];
-		if (override === undefined || override === "") return path.join(base, leaf);
-		if (override === "~" || override.startsWith("~/")) return path.resolve(expandTildeIn(override, home));
-		if (path.isAbsolute(override)) return path.resolve(override);
-		throw new MetaRootPolicyError(
-			`omp meta-root policy refuses ${key}=${JSON.stringify(override)}: a garden root must be absolute or ~-rooted ` +
-				"(`~` or `~/…`). A relative value would resolve against each process's own working directory, and the omp " +
-				"extension and its doctor do not share one — set an absolute path, or unset it to use the default under HOME.",
-		);
-	};
-	return {
-		sessionsDir: surface("ENTWURF_META_SESSIONS_DIR", "meta-sessions"),
-		mailboxDir: surface("ENTWURF_META_MAILBOX_DIR", "meta-mailbox"),
-		sendersDir: surface("ENTWURF_META_SENDERS_DIR", "meta-senders"),
-		receiversDir: surface("ENTWURF_META_RECEIVERS_DIR", "meta-receivers"),
-	};
-}
-
-/**
- * The bridge CHILD half of the same policy, applied to that child's own environment.
- *
- * A bridge child selects this by the exact provenance label its managed entry carries —
- * no probing, no guessing, and no effect on any other harness's child. It then does two
- * things, in this order and before any lazy default-root consumer has run:
- *
- *   1. removes the foreign `PI_CODING_AGENT_DIR` from THIS PROCESS only. The OMP HOST
- *      keeps it — there it is the vendor's own agent dir and deleting it would rewrite
- *      vendor path semantics — but the child has no vendor lookup left to do.
- *   2. pins the four `ENTWURF_META_*_DIR` overrides to this leaf's answer, so every
- *      `defaultMeta*Dir()` consumer in the bridge reads the OMP bundle literally rather
- *      than recomputing something that merely happens to match. Idempotent: an override
- *      the operator already set was honoured by the leaf and is written back unchanged.
- *
- * These four are entwurf's OWN documented override vocabulary, set in our own process —
- * not a new carrier, not a record field, not a marker.
- *
- * The in-process birth extension cannot use this and must not try: it runs INSIDE the omp
- * host, so mutating that process's env is exactly the thing forbidden above. It passes
- * explicit directories from {@link ompMetaRoots} instead.
- */
-export function applyOmpBridgeChildRootPolicy(
-	env: MetaRootEnv = process.env,
-	home?: string,
-): { applied: boolean; roots: MetaRootBundle | null } {
-	// EXACT equality on the RAW label (#87 A3). Trimming was a courtesy that let a
-	// whitespace-drifted entry — one `doctor-omp-mcp` and the writer both call foreign —
-	// still select OMP root mutation in its child. The writer emits the literal and the
-	// doctor compares the literal; this compares the literal too, so all three agree on
-	// what "our entry" means.
-	if (env.ENTWURF_BRIDGE_EXTERNAL_AGENT_ID !== OMP_BRIDGE_PROVENANCE_LABEL) {
-		return { applied: false, roots: null };
-	}
-	const roots = ompMetaRoots(env, home ?? metaRootHome(env));
-	delete env.PI_CODING_AGENT_DIR;
-	env.ENTWURF_META_SESSIONS_DIR = roots.sessionsDir;
-	env.ENTWURF_META_MAILBOX_DIR = roots.mailboxDir;
-	env.ENTWURF_META_SENDERS_DIR = roots.sendersDir;
-	env.ENTWURF_META_RECEIVERS_DIR = roots.receiversDir;
-	return { applied: true, roots };
+export function retiredOmpBridgeChildRefusal(env: Record<string, string | undefined>): string | null {
+	if (env.ENTWURF_BRIDGE_EXTERNAL_AGENT_ID !== OMP_BRIDGE_PROVENANCE_LABEL) return null;
+	return (
+		`${OMP_BRIDGE_RETIRED_REASON}: this entwurf-bridge was started by an OMP MCP entry ` +
+		`(ENTWURF_BRIDGE_EXTERNAL_AGENT_ID=${OMP_BRIDGE_PROVENANCE_LABEL}). OMP support was removed from Entwurf, ` +
+		"so this child resolves no garden root and reads or writes no record, marker or mailbox. " +
+		"Remove the entry with `entwurf uninstall-omp-mcp`."
+	);
 }
 
 /**
