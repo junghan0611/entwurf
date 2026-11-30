@@ -146,6 +146,17 @@
 			"timeoutSeconds": 60,
 			"signature": "[QK:RESUME-ID-ACP-AGY-ADMITTED]",
 			"signatureSource": "scripts/check-resume-launch-identity.ts"
+		},
+		{
+			"claim": "RESUME-ID-ACP-MAPPED-MODEL-CHANGE",
+			"title": "the emitted-pair guard is dropped, so a bare Claude id that changed on the path is routed to the entwurf bridge on its last model — an ACP binding inferred from a transcript (#177 M)",
+			"subject": "pi-extensions/lib/resume-launch-identity.ts",
+			"find": ["\tif (provider === PROVIDER_ID && identity.modelChangedOnPath) {"],
+			"replace": ["\tif (provider === PROVIDER_ID && identity.modelChangedOnPath && false) {"],
+			"gate": ["bash", "run.sh", "check-resume-launch-identity"],
+			"timeoutSeconds": 60,
+			"signature": "[QK:RESUME-ID-ACP-MAPPED-MODEL-CHANGE]",
+			"signatureSource": "scripts/check-resume-launch-identity.ts"
 		}
 	]
 }

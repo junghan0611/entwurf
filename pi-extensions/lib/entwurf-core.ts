@@ -198,64 +198,134 @@ export interface ResolvedTarget {
 const SESSION_READ_CHUNK_BYTES = 64 * 1024;
 
 /**
- * Recorded session identity — the resume authority (NEXT.md "Authority
- * separation"):
- *   - model authority = the session's FIRST `model_change` (provider + modelId),
- *     NOT the last assistant message's `model` field. A session that drifted to
- *     a different model on a later `model_change` is corrupt for our purposes
- *     (entwurf children run `pi -p --model <M>` non-interactively, so a healthy
- *     entwurf session has exactly one model_change) — refuse rather than follow
- *     the drift.
+ * Recorded session identity — the resume authority (#177 M; before it, NEXT.md
+ * "Authority separation" of #28):
+ *   - model authority = the LAST `model_change` on the transcript's RESUME PATH —
+ *     the entry chain Pi itself restores when it reopens the file: the leaf is the
+ *     last entry in file order (1.6.1 `session-manager.js` `_buildIndex`), and the
+ *     path walks `parentId` from that leaf to the root (`buildSessionPath`). A
+ *     `model_change` on an abandoned `/tree` branch is not on that path and is not
+ *     read; a `model_change` before the leaf's branch point is. The last assistant
+ *     message's `model` field is NOT consulted (that was #28's finding: it is an
+ *     execution result, not a selection; Pi's own projection honours it, the launch
+ *     passes `--model` explicitly and so overrides that projection anyway).
+ *   - one native provider on the whole path. Every `model_change` on the resume
+ *     path must name the SAME provider as the last one; a different provider
+ *     anywhere on the path (a move between providers) is refused by name. Model
+ *     VERSION changes inside one NATIVE provider — `gpt-6-astra` → `gpt-6.2-astra` —
+ *     are what Pi's `/model` records for a living citizen and resume to the last one.
+ *     A model change inside the `entwurf` provider is refused here, and the caller
+ *     refuses one whose EMITTED pair is `entwurf` (a bare Claude id routed to the
+ *     bridge): an ACP binding is not inferred from the transcript.
+ *   - the structure is proven, never repaired. A header `version` ≥ 2 file whose
+ *     entry lacks an `id`, a `parentId` naming no entry, or a resume path that
+ *     carries no `model_change` while the file has one elsewhere is refused by
+ *     name — no first-model fallback, no file-order fallback, no silent stop where
+ *     Pi would silently stop. A `version` < 2 file (no ids) is the linear chain the
+ *     SDK's own v1→v2 migration makes of it. `record.model` is an observation and
+ *     plays no part here (the record is the ADDRESS authority, not the model one).
  *   - the session NAME is pi's (LOCKED PROTOCOL 2) and is not read at all. The
  *     old name-mirror integrity check and the `requireEntwurf` name-tag
  *     authorization are gone (#50 C3): resume authorization is record existence,
  *     and transcript integrity is the caller's header-id ↔ record.nativeSessionId
  *     check (resume-launch-identity.resolveResumeLaunchIdentity — the leaf that
  *     outlived the spawn-bg factory it used to sit in).
+ *
+ * Known, deliberately unhandled (#177 M observation): the launch hands Pi
+ * `--provider <p> --model <id>` and Pi's `resolveCliModel` matches the exact id
+ * inside that provider first, then FUZZY (`includes`) — a model id the catalog no
+ * longer carries can silently land on a superstring id. That is a property of the
+ * native catalog this module must not copy (AGENTS Hard Rule 17) and predates this
+ * contract (the first model_change had the same exposure); #128 covers only the
+ * `entwurf` provider.
  */
 export interface RecordedSessionIdentity {
 	/** JSONL header `id` (pi's own session id — the record's `nativeSessionId`). */
 	sessionId?: string;
 	/** JSONL header `cwd` (cold-resume authority). */
 	cwd?: string;
-	/** First `model_change` provider. */
+	/** Provider of the last `model_change` on the resume path (one provider on the whole path). */
 	provider: string;
-	/** First `model_change` modelId. */
+	/** modelId of the last `model_change` on the resume path. */
+	modelId: string;
+	/**
+	 * True when the resume path carries more than one distinct modelId (a `/model` inside one
+	 * provider). A native provider resumes to the last one; the caller refuses it when the pair it
+	 * would EMIT is `entwurf` (a bare Claude id routed to the bridge, #128's pair), because an ACP
+	 * session's binding is not inferred from the transcript (#177 M).
+	 */
+	modelChangedOnPath: boolean;
+}
+
+/** One `model_change` as the resume-path walk sees it. */
+interface RecordedModelChange {
+	provider: string;
 	modelId: string;
 }
 
 /**
  * Single streamed pass over a session JSONL extracting the resume identity.
- * Returns `null` when the session has no `model_change` (never reached an
+ * Returns `null` when the session has no `model_change` at all (never reached an
  * identity) so callers can refuse with their own "no recorded model" result.
- * **Throws** `SessionIdentityError` on model-identity drift (a later
- * `model_change` differs from the first). This is the fail-fast that replaces
- * the old "follow the last assistant message's model" behavior.
+ * **Throws** `SessionIdentityError` when the resume path cannot be proven or
+ * leaves one native provider — see the contract above. The whole line set is
+ * read once; only `id`/`parentId` and the `model_change` payloads are kept.
  */
 export function readSessionIdentity(sessionFile: string): RecordedSessionIdentity | null {
 	let headerId: string | undefined;
 	let headerCwd: string | undefined;
-	let first: { provider: string; modelId: string } | undefined;
-	let drift: { provider: string; modelId: string } | undefined;
+	let headerVersion: number | undefined;
+	/** `id` → `parentId` for every entry carrying a string id, in file order. */
+	const parentOf = new Map<string, string | null>();
+	/** `id` → the `model_change` payload, for those entries only. */
+	const modelChangeOf = new Map<string, RecordedModelChange>();
+	/** The last entry with a string id in file order — Pi's leaf after `_buildIndex`. */
+	let leafId: string | undefined;
+	/** Entries after the header that carry no string `id` (v1 shape, or damage in v2+). */
+	let idless = 0;
+	/** v1 shape: no ids, the file order is the chain (what the SDK's v1→v2 migration makes). */
+	const linear: RecordedModelChange[] = [];
+	let anyModelChange = false;
 
 	const onLine = (line: string): void => {
 		const t = line.trim();
 		if (!t) return;
-		let e: { type?: string; id?: unknown; cwd?: unknown; provider?: unknown; modelId?: unknown };
+		let e: {
+			type?: string;
+			id?: unknown;
+			parentId?: unknown;
+			version?: unknown;
+			cwd?: unknown;
+			provider?: unknown;
+			modelId?: unknown;
+		};
 		try {
 			e = JSON.parse(t);
 		} catch {
-			return;
+			return; // the SDK's loader skips malformed lines too (parseSessionEntryLine)
 		}
 		if (e.type === "session") {
 			if (typeof e.id === "string" && e.id) headerId = e.id;
 			if (typeof e.cwd === "string" && e.cwd) headerCwd = e.cwd;
-		} else if (e.type === "model_change") {
+			if (typeof e.version === "number") headerVersion = e.version;
+			return;
+		}
+		let change: RecordedModelChange | undefined;
+		if (e.type === "model_change") {
 			const provider = typeof e.provider === "string" ? e.provider : "";
 			const modelId = typeof e.modelId === "string" ? e.modelId : "";
-			if (!provider || !modelId) return;
-			if (!first) first = { provider, modelId };
-			else if ((provider !== first.provider || modelId !== first.modelId) && !drift) drift = { provider, modelId };
+			if (provider && modelId) {
+				change = { provider, modelId };
+				anyModelChange = true;
+			}
+		}
+		if (typeof e.id === "string" && e.id) {
+			parentOf.set(e.id, typeof e.parentId === "string" && e.parentId ? e.parentId : null);
+			leafId = e.id;
+			if (change) modelChangeOf.set(e.id, change);
+		} else {
+			idless++;
+			if (change) linear.push(change);
 		}
 	};
 
@@ -291,17 +361,75 @@ export function readSessionIdentity(sessionFile: string): RecordedSessionIdentit
 		}
 	}
 
-	if (!first) return null;
+	if (!anyModelChange) return null;
 
-	if (drift) {
+	// The resume path, root → leaf, as the SDK restores it. A v1 file (header `version`
+	// absent or < 2) has no ids: the SDK's migration chains it in file order, so do we.
+	const treeShaped = (headerVersion ?? 1) >= 2;
+	let onPath: RecordedModelChange[];
+	if (!treeShaped) {
+		onPath = linear;
+	} else {
+		if (idless > 0) {
+			throw new SessionIdentityError(
+				`Session "${sessionFile}" (version ${headerVersion}) has ${idless} entr${idless === 1 ? "y" : "ies"} without an id — ` +
+					`a tree-shaped transcript whose entries cannot be chained is not a resume path entwurf can prove; refusing to resume.`,
+			);
+		}
+		const walked: RecordedModelChange[] = [];
+		const seen = new Set<string>();
+		let cursor: string | null = leafId ?? null;
+		while (cursor !== null) {
+			if (seen.has(cursor)) {
+				throw new SessionIdentityError(
+					`Session "${sessionFile}" resume path loops at entry ${cursor} — refusing to resume a transcript whose chain never reaches a root.`,
+				);
+			}
+			seen.add(cursor);
+			const change = modelChangeOf.get(cursor);
+			if (change) walked.push(change);
+			if (!parentOf.has(cursor)) {
+				throw new SessionIdentityError(
+					`Session "${sessionFile}" resume path names parent entry ${cursor} which the transcript does not contain — ` +
+						`the chain Pi would restore is broken; refusing to resume rather than guess where it stops.`,
+				);
+			}
+			cursor = parentOf.get(cursor) ?? null;
+		}
+		walked.reverse();
+		onPath = walked;
+	}
+
+	if (onPath.length === 0) {
 		throw new SessionIdentityError(
-			`Session "${sessionFile}" model-identity drift: first model_change=${first.provider}/${first.modelId} ` +
-				`but a later model_change=${drift.provider}/${drift.modelId}. Resume identity is locked to the first ` +
-				`model_change; a differing later change is treated as corrupt/drift — refusing to resume.`,
+			`Session "${sessionFile}" has a model_change, but none on its resume path (the chain from the last entry to its root) — ` +
+				`the model that path would restore is unrecorded; refusing to resume rather than fall back to another branch's model.`,
 		);
 	}
 
-	return { sessionId: headerId, cwd: headerCwd, provider: first.provider, modelId: first.modelId };
+	const last = onPath[onPath.length - 1] as RecordedModelChange;
+	const foreign = onPath.find((c) => c.provider !== last.provider);
+	if (foreign) {
+		throw new SessionIdentityError(
+			`Session "${sessionFile}" resume path crosses providers: a model_change=${foreign.provider}/${foreign.modelId} ` +
+				`on the same path as the last model_change=${last.provider}/${last.modelId}. Resume follows the last ` +
+				`model_change only while every model_change on the path names that one native provider — refusing to resume.`,
+		);
+	}
+
+	const modelChangedOnPath = onPath.some((c) => c.modelId !== last.modelId);
+	// Inside the `entwurf` provider the model names the ACP backend the bridge bound at birth; a
+	// later `/model` there is not a version bump but a second backend behind one transcript
+	// (model-lock refuses it live). What the bridge bound is not inferred here — refused by name.
+	if (modelChangedOnPath && last.provider === "entwurf") {
+		throw new SessionIdentityError(
+			`Session "${sessionFile}" changes model inside the \`entwurf\` provider on its resume path ` +
+				`(${onPath.map((c) => c.modelId).join(" → ")}). An ACP session is bound to one backend; which one ` +
+				`this transcript is bound to is not inferred from it — refusing to resume.`,
+		);
+	}
+
+	return { sessionId: headerId, cwd: headerCwd, provider: last.provider, modelId: last.modelId, modelChangedOnPath };
 }
 
 // ============================================================================

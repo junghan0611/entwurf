@@ -5,8 +5,10 @@
  *   - T-grammar    the garden-id grammar (session-id.js SSOT): validator +
  *                  generator shape + timestamp format, all on fixed inputs. This
  *                  is the RECORD's gardenId shape now, not pi's session id.
- *   - T-identity   readSessionIdentity: first model_change is the model authority;
- *                  drift fail-fast; the session NAME is pi's and is never read
+ *   - T-identity   readSessionIdentity: the LAST model_change on the transcript's
+ *                  resume path (Pi's leaf → parentId chain) is the model authority,
+ *                  one native provider on the whole path, structure refused not
+ *                  repaired (#177 M); the session NAME is pi's and is never read
  *                  (#50 C3 — the old name-mirror/`requireEntwurf` refusals are
  *                  asserted GONE, not just untested).
  *   - T-resident   the 🪛 status label (model-lock lifecycle signal).
@@ -32,8 +34,14 @@ import path from "node:path";
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "psa-session-identity-"));
 process.env.PI_CODING_AGENT_DIR = tmp;
 
-const { isValidSessionId, generateSessionId, formatSessionTimestamp, computeResidentStatusLabel, readSessionIdentity } =
-	await import("../pi-extensions/lib/entwurf-core.ts");
+const {
+	isValidSessionId,
+	generateSessionId,
+	formatSessionTimestamp,
+	computeResidentStatusLabel,
+	readSessionIdentity,
+	SessionIdentityError,
+} = await import("../pi-extensions/lib/entwurf-core.ts");
 
 let n = 0;
 const ok = (cond: unknown, msg: string) => {
@@ -42,16 +50,6 @@ const ok = (cond: unknown, msg: string) => {
 };
 const eq = (a: unknown, b: unknown, msg: string) => {
 	assert.equal(a, b, msg);
-	n++;
-};
-const throws = (fn: () => void, label: string) => {
-	let threw = false;
-	try {
-		fn();
-	} catch {
-		threw = true;
-	}
-	assert.ok(threw, `expected throw: ${label}`);
 	n++;
 };
 const noThrow = (fn: () => void, label: string) => {
@@ -86,52 +84,250 @@ try {
 	ok(isValidSessionId(genId), "generated id passes the validator");
 	eq(formatSessionTimestamp(new Date(2026, 5, 3, 19, 12, 45)), "20260603T191245", "timestamp value (local)");
 
-	// ---- T-identity: resume identity authority = FIRST model_change ----
+	// ---- T-identity: resume identity authority = the resume path's LAST model_change (#177 M) ----
 	const sessionsBase = path.join(tmp, "sessions");
 	const msg = (m: Record<string, unknown>) =>
 		`${JSON.stringify({ type: "message", message: { role: "assistant", ...m } })}\n`;
-	// (NEXT.md "Authority separation": model authority is the first model_change,
-	// NOT the last assistant message's model. Drift fail-fast. The session NAME is
-	// pi's — #50 C3 removed the name-mirror integrity throws, asserted below.)
+	// The reader follows the chain Pi restores (leaf = last entry in file order, then parentId
+	// to the root) and takes that path's LAST model_change; one native provider on the whole
+	// path; the last assistant message's model is never consulted; structure is refused, not
+	// repaired. The session NAME is pi's — #50 C3 removed the name-mirror integrity throws,
+	// asserted below. v1 fixtures (no header version, no ids) stay linear like the SDK's own
+	// v1→v2 migration; the tree cells write v3 entries by hand with explicit ids.
 	const idDir = path.join(sessionsBase, "--identity-cwd--");
 	fs.mkdirSync(idDir, { recursive: true });
 	const mc = (provider: string, modelId: string) => `${JSON.stringify({ type: "model_change", provider, modelId })}\n`;
 	const sessionLine = (id: string, cwd: string) => `${JSON.stringify({ type: "session", id, cwd })}\n`;
 	const infoLine = (name: string) => `${JSON.stringify({ type: "session_info", name })}\n`;
+	// v3 (tree-shaped) builders: every entry carries id + parentId exactly as the SDK writes them.
+	const session3 = (id: string, cwd: string) => `${JSON.stringify({ type: "session", version: 3, id, cwd })}\n`;
+	const mc3 = (id: string, parentId: string | null, provider: string, modelId: string) =>
+		`${JSON.stringify({ type: "model_change", id, parentId, provider, modelId })}\n`;
+	const msg3 = (id: string, parentId: string | null, m: Record<string, unknown>) =>
+		`${JSON.stringify({ type: "message", id, parentId, message: { role: "assistant", content: "x", ...m } })}\n`;
+	const label3 = (id: string, parentId: string | null, targetId: string) =>
+		`${JSON.stringify({ type: "label", id, parentId, targetId, label: "l" })}\n`;
+	const write = (sid: string, body: string): string => {
+		const file = path.join(idDir, `2026-06-03T22-00-00-000Z_${sid}.jsonl`);
+		fs.writeFileSync(file, body);
+		return file;
+	};
+	const refuses = (fn: () => void, pattern: RegExp, label: string) => {
+		let caught: unknown;
+		try {
+			fn();
+		} catch (e) {
+			caught = e;
+		}
+		assert.ok(caught instanceof SessionIdentityError, `${label} — expected SessionIdentityError`);
+		assert.match(caught.message, pattern, `${label} — refusal names its cause`);
+		n++;
+	};
 
-	// 1. first model_change = A, later ASSISTANT message reports model B →
-	//    identity follows the first model_change (A), never the assistant message.
+	// ---- T-resume-path (#177 M): the chain Pi restores, its last model_change, one provider ----
+	// 7. v3 linear, same provider, a later VERSION: the resume model is the last model_change
+	//    (gpt-6-astra → gpt-6.2-astra is the operating shape that was refused before #177 M).
+	const idH = "20260603T220000-7777aa";
+	const fileH = write(
+		idH,
+		session3(idH, "/identity/h") +
+			mc3("m1", null, "openai-codex", "gpt-6-astra") +
+			msg3("a1", "m1", {}) +
+			mc3("m2", "a1", "openai-codex", "gpt-6.2-astra") +
+			msg3("a2", "m2", {}),
+	);
+	const recH = readSessionIdentity(fileH);
+	eq(
+		recH?.modelId,
+		"gpt-6.2-astra",
+		"[QK:SI-RESUME-PATH-LAST-MODEL] identity: same-provider version change resumes to the LAST model_change on the path, not the first",
+	);
+	eq(recH?.provider, "openai-codex", "identity(path): provider of the last model_change");
+
+	// 8. v1 linear (no ids): the SDK's v1→v2 migration chains the file in order, so the last
+	//    model_change in file order is the last on the path.
+	const idI = "20260603T220000-8888aa";
+	const fileI = write(
+		idI,
+		sessionLine(idI, "/identity/i") + mc("openai-codex", "gpt-6-astra") + mc("openai-codex", "gpt-6.2-astra"),
+	);
+	eq(
+		readSessionIdentity(fileI)?.modelId,
+		"gpt-6.2-astra",
+		"[QK:SI-V1-LINEAR-LAST] identity: a v1 (id-less) file is the linear chain, last model_change wins",
+	);
+
+	// 9. /tree: a model_change on an ABANDONED branch is later in the file than the leaf's branch
+	//    point, but not on the leaf's chain — the path's model is the one before the branch point.
+	//    (Both the same provider so only the walk, not the provider rule, decides.)
+	const idJ = "20260603T220000-9999aa";
+	const fileJ = write(
+		idJ,
+		session3(idJ, "/identity/j") +
+			mc3("m1", null, "openai-codex", "gpt-6-astra") +
+			msg3("a1", "m1", {}) +
+			mc3("mx", "a1", "openai-codex", "gpt-6.2-astra") +
+			msg3("ax", "mx", {}) +
+			msg3("a2", "a1", {}),
+	);
+	eq(
+		readSessionIdentity(fileJ)?.modelId,
+		"gpt-6-astra",
+		"[QK:SI-TREE-WALK-NOT-FILE-ORDER] identity: the leaf's parentId chain decides, not the last model_change in file order (abandoned /tree branch ignored)",
+	);
+
+	// 10. v3: the last ASSISTANT message names another model (same provider) — not consulted.
+	//     (Pi's own projection would honour it; the launch's explicit --model overrides that.)
+	const idK = "20260603T220000-aaaa11";
+	const fileK = write(
+		idK,
+		session3(idK, "/identity/k") +
+			mc3("m1", null, "openai-codex", "gpt-6-astra") +
+			msg3("a1", "m1", { provider: "openai-codex", model: "gpt-6.2-astra" }),
+	);
+	eq(
+		readSessionIdentity(fileK)?.modelId,
+		"gpt-6-astra",
+		"[QK:SI-ASSISTANT-MODEL-IGNORED] identity: an assistant message's model field is an execution result, never the resume selection",
+	);
+
+	// 11. one provider on the WHOLE path: A(p1) → B(p2) → A'(p1) is refused even though the
+	//     first and last agree — the path passed through another provider (an ACP stay the
+	//     bridge may have bound elsewhere is not inferred here, #174 / model-lock).
+	const idL = "20260603T220000-bbbb11";
+	const fileL = write(
+		idL,
+		session3(idL, "/identity/l") +
+			mc3("m1", null, "openai-codex", "gpt-6-astra") +
+			mc3("m2", "m1", "entwurf", "claude-opus-5") +
+			mc3("m3", "m2", "openai-codex", "gpt-6.2-astra"),
+	);
+	refuses(
+		() => readSessionIdentity(fileL),
+		/crosses providers.*entwurf\/claude-opus-5/,
+		"[QK:SI-ONE-PROVIDER-ON-PATH] identity: a path through another provider is refused even when first and last providers agree",
+	);
+	//     …while X → Y → X INSIDE one provider (the model-lock revert shape) resolves to X.
+	const idM = "20260603T220000-cccc11";
+	const fileM = write(
+		idM,
+		session3(idM, "/identity/m") +
+			mc3("m1", null, "openai-codex", "gpt-6-astra") +
+			mc3("m2", "m1", "openai-codex", "gpt-6.2-astra") +
+			mc3("m3", "m2", "openai-codex", "gpt-6-astra"),
+	);
+	eq(
+		readSessionIdentity(fileM)?.modelId,
+		"gpt-6-astra",
+		"identity: X→Y→X inside one provider resolves to the last (X), no refusal",
+	);
+
+	// 11b. the same shape INSIDE the `entwurf` provider is not a version bump: the model names the
+	//      ACP backend the bridge bound, and that binding is not inferred here → refused by name.
+	const idMM = "20260603T220000-cdcd11";
+	const fileMM = write(
+		idMM,
+		session3(idMM, "/identity/mm") +
+			mc3("m1", null, "entwurf", "claude-opus-5-5") +
+			mc3("m2", "m1", "entwurf", "claude-sonnet-5-5"),
+	);
+	refuses(
+		() => readSessionIdentity(fileMM),
+		/inside the `entwurf` provider/,
+		"[QK:SI-ENTWURF-MODEL-CHANGE-REFUSES] identity: a model change inside the entwurf provider is refused, never resumed on the last ACP model",
+	);
+	eq(recH?.modelChangedOnPath, true, "identity(path): a native version change reports modelChangedOnPath");
+
+	// 12. a path with NO model_change while the file has one elsewhere (a new root after
+	//     resetLeaf) → refused by name, never the other branch's / first model.
+	const idN = "20260603T220000-dddd11";
+	const fileN = write(
+		idN,
+		session3(idN, "/identity/n") +
+			mc3("m1", null, "openai-codex", "gpt-6-astra") +
+			msg3("a1", "m1", {}) +
+			msg3("r2", null, {}),
+	);
+	refuses(
+		() => readSessionIdentity(fileN),
+		/none on its resume path/,
+		"[QK:SI-NO-FIRST-MODEL-FALLBACK] identity: a resume path without a model_change is refused, not resolved from another branch's model",
+	);
+
+	// 13. a parentId naming no entry: Pi's own walk would stop silently and resume; entwurf
+	//     refuses by name (0 such files among 5172 host transcripts on 2026-11-30, NEXT--177).
+	const idO = "20260603T220000-eeee11";
+	const fileO = write(
+		idO,
+		session3(idO, "/identity/o") + mc3("m1", null, "openai-codex", "gpt-6-astra") + msg3("a1", "ghost", {}),
+	);
+	refuses(
+		() => readSessionIdentity(fileO),
+		/does not contain/,
+		"[QK:SI-DANGLING-PARENT-REFUSES] identity: a broken parentId chain is refused, not walked as far as it goes",
+	);
+
+	// 14. a version ≥ 2 file with an id-less entry is damage, not a v1 file: refused, never
+	//     read linearly.
+	const idP = "20260603T220000-ffff11";
+	const fileP = write(
+		idP,
+		session3(idP, "/identity/p") + mc3("m1", null, "openai-codex", "gpt-6-astra") + mc("openai-codex", "gpt-6.2-astra"),
+	);
+	refuses(
+		() => readSessionIdentity(fileP),
+		/without an id/,
+		"[QK:SI-IDLESS-TREE-REFUSES] identity: a tree-shaped transcript with an id-less entry is refused, not read in file order",
+	);
+
+	// 15. a `label` entry as the leaf (Pi's _buildIndex makes the last entry the leaf whatever
+	//     its type): the chain continues through its parentId.
+	const idQ = "20260603T220000-abab11";
+	const fileQ = write(
+		idQ,
+		session3(idQ, "/identity/q") +
+			mc3("m1", null, "openai-codex", "gpt-6-astra") +
+			mc3("m2", "m1", "openai-codex", "gpt-6.2-astra") +
+			label3("l1", "m2", "m1"),
+	);
+	eq(readSessionIdentity(fileQ)?.modelId, "gpt-6.2-astra", "identity: a label leaf chains through its parentId");
+
+	// ---- T-identity (pre-#177 cells kept): assistant message, cross-provider, name-blind, null ----
+	// 1. v1 linear: one model_change A, a later ASSISTANT message reports model B →
+	//    identity is A: the assistant message is an execution result, not a selection.
 	const idA = "20260603T220000-1111aa";
-	const fileA = path.join(idDir, `2026-06-03T22-00-00-000Z_${idA}.jsonl`);
-	fs.writeFileSync(
-		fileA,
+	const fileA = write(
+		idA,
 		sessionLine(idA, "/identity/a") +
 			mc("openai-codex", "gpt-5.5") +
 			msg({ content: "drifted", model: "claude-opus-5", provider: "entwurf" }),
 	);
 	const recA = readSessionIdentity(fileA);
-	eq(recA?.provider, "openai-codex", "identity: provider = first model_change (not assistant message)");
-	eq(recA?.modelId, "gpt-5.5", "identity: modelId = first model_change (not assistant message)");
+	eq(recA?.provider, "openai-codex", "identity: provider = model_change (not assistant message)");
+	eq(recA?.modelId, "gpt-5.5", "identity: modelId = model_change (not assistant message)");
 	eq(recA?.cwd, "/identity/a", "identity: cwd from header");
 
-	// 2. later model_change differs from the first → drift fail-fast.
+	// 2. a later model_change on ANOTHER provider → refused by name (cross-provider path).
 	const idB = "20260603T220000-2222bb";
-	const fileB = path.join(idDir, `2026-06-03T22-00-00-000Z_${idB}.jsonl`);
-	fs.writeFileSync(
-		fileB,
+	const fileB = write(
+		idB,
 		sessionLine(idB, "/identity/b") + mc("entwurf", "claude-opus-5") + mc("openai-codex", "gpt-5.5"),
 	);
-	throws(() => readSessionIdentity(fileB), "identity: later model_change drift → fail-fast");
+	refuses(
+		() => readSessionIdentity(fileB),
+		/crosses providers/,
+		"identity: cross-provider model_change on the path → refused",
+	);
 
 	// 3. the session NAME is pi's (LOCKED PROTOCOL 2, #50 C3): a name whose
-	//    provider/model disagrees with the first model_change is NOT entwurf's to
+	//    provider/model disagrees with the model_change is NOT entwurf's to
 	//    judge — identity must resolve from the transcript alone, no throw.
 	const idC = "20260603T220000-3333cc";
 	const fileC = path.join(idDir, `2026-06-03T22-00-00-000Z_${idC}.jsonl`);
 	const mismatchName = `${idC}==entwurf/claude-opus-5--x__entwurf`;
 	fs.writeFileSync(fileC, sessionLine(idC, "/identity/c") + mc("openai-codex", "gpt-5.5") + infoLine(mismatchName));
 	noThrow(() => readSessionIdentity(fileC), "identity: name provider/model disagreement is pi's business — no throw");
-	eq(readSessionIdentity(fileC)?.modelId, "gpt-5.5", "identity: model still resolves from first model_change");
+	eq(readSessionIdentity(fileC)?.modelId, "gpt-5.5", "identity: model still resolves from the model_change");
 
 	// 4. same for a name carrying a different sessionId than the header: the name
 	//    is display/search metadata owned by pi; entwurf reads only header + model_change.
@@ -144,9 +340,8 @@ try {
 
 	// 5. clean session (a name present + single model_change) → identity, no throw.
 	const idE = "20260603T220000-5555ee";
-	const fileE = path.join(idDir, `2026-06-03T22-00-00-000Z_${idE}.jsonl`);
-	fs.writeFileSync(
-		fileE,
+	const fileE = write(
+		idE,
 		sessionLine(idE, "/identity/e") +
 			mc("entwurf", "claude-sonnet-5") +
 			infoLine("whatever pi named it") +
@@ -155,13 +350,12 @@ try {
 	noThrow(() => readSessionIdentity(fileE), "identity: clean session does not throw");
 	const recE = readSessionIdentity(fileE);
 	eq(recE?.provider, "entwurf", "identity(clean): provider");
-	eq(recE?.modelId, "claude-sonnet-5", "identity(clean): modelId from first model_change");
+	eq(recE?.modelId, "claude-sonnet-5", "identity(clean): modelId from the model_change");
 
 	// 6. no model_change → null (caller refuses with its own no-recorded-model result).
 	const idF = "20260603T220000-6666ff";
-	const fileF = path.join(idDir, `2026-06-03T22-00-00-000Z_${idF}.jsonl`);
-	fs.writeFileSync(
-		fileF,
+	const fileF = write(
+		idF,
 		sessionLine(idF, "/identity/f") + msg({ content: "no model_change", model: "x", provider: "y" }),
 	);
 	eq(readSessionIdentity(fileF), null, "identity: no model_change → null");

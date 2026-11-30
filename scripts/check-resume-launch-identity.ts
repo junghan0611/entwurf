@@ -138,7 +138,7 @@ function main(): void {
 		);
 		ok("1: resume cwd = transcript header authority (#9 cold-resume)", launch.cwd === cwd);
 		ok(
-			"1: resume model/provider = first model_change",
+			"1: resume model/provider = the transcript's resume-path model_change",
 			launch.model === "gpt-5.4" && launch.provider === "openai-codex",
 		);
 		// (No arity/shape assertion here on purpose: "the garden id is the only input" is carried
@@ -237,6 +237,52 @@ function main(): void {
 					current.identity?.backend === "pi" &&
 					current.identity.provider === "entwurf" &&
 					current.identity.model === "claude-sonnet-5-5",
+			);
+		}
+
+		// 4f. #177 M — a model change on the resume path: under a NATIVE provider the last model opens
+		// (the ASTRA shape); when the EMITTED pair is `entwurf` (a bare Claude id recorded under
+		// another provider routes to the bridge) it is refused by name, even between two curated ids.
+		{
+			const mcLine = (provider: string, modelId: string): string =>
+				`${JSON.stringify({ type: "model_change", provider, modelId })}\n`;
+			const settle = (gid: string): { identity?: ReturnType<typeof resolveResumeLaunchIdentity>; err?: unknown } => {
+				try {
+					return { identity: resolveResumeLaunchIdentity(gid) };
+				} catch (err) {
+					return { err };
+				}
+			};
+			const astra = settle(
+				mintRecord(
+					"0199d5d5-1111-4222-8333-444455556666",
+					writeTranscript(
+						"native-version.jsonl",
+						sessionLine("0199d5d5-1111-4222-8333-444455556666") +
+							mcLine("openai-codex", "gpt-6-astra") +
+							mcLine("openai-codex", "gpt-6.2-astra"),
+					),
+				),
+			);
+			const acpMapped = settle(
+				mintRecord(
+					"0199d6d6-1111-4222-8333-444455556666",
+					writeTranscript(
+						"acp-mapped-change.jsonl",
+						sessionLine("0199d6d6-1111-4222-8333-444455556666") +
+							mcLine("anthropic", "claude-opus-5-5") +
+							mcLine("anthropic", "claude-sonnet-5-5"),
+					),
+				),
+			);
+			ok(
+				"4f: a native same-provider version change resumes on the LAST model, while a model change whose emitted pair is entwurf is refused by name [QK:RESUME-ID-ACP-MAPPED-MODEL-CHANGE]",
+				astra.identity?.backend === "pi" &&
+					astra.identity.provider === "openai-codex" &&
+					astra.identity.model === "gpt-6.2-astra" &&
+					acpMapped.err instanceof Error &&
+					!(acpMapped.err instanceof AcpModelNotCuratedError) &&
+					acpMapped.err.message.includes("changed model on its resume path"),
 			);
 		}
 

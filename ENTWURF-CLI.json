@@ -286,7 +286,7 @@
 				{
 					"synopsis": "check-entwurf-session-identity",
 					"column": 42,
-					"summary": "deterministic gate for record-era session identity (garden-id grammar + readSessionIdentity: first-model_change authority, name-blind — #50 C3), no API"
+					"summary": "deterministic gate for record-era session identity (garden-id grammar + readSessionIdentity: resume-path last-model_change authority, one native provider on the path — #177 M; name-blind — #50 C3), no API"
 				},
 				{
 					"synopsis": "check-meta-session",

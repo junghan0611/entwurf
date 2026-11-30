@@ -1,0 +1,124 @@
+{
+	"schemaVersion": 1,
+	"lane": "session-identity",
+	"mutants": [
+		{
+			"claim": "SI-RESUME-PATH-LAST-MODEL",
+			"title": "the resume model is the FIRST model_change on the path again, so a citizen that moved from gpt-6-astra to gpt-6.2-astra inside one provider reopens on the retired version",
+			"subject": "pi-extensions/lib/entwurf-core.ts",
+			"find": ["\tconst last = onPath[onPath.length - 1] as RecordedModelChange;"],
+			"replace": ["\tconst last = onPath[0] as RecordedModelChange;"],
+			"gate": ["bash", "run.sh", "check-entwurf-session-identity"],
+			"timeoutSeconds": 60,
+			"signature": "[QK:SI-RESUME-PATH-LAST-MODEL]",
+			"signatureSource": "scripts/check-entwurf-session-identity.ts"
+		},
+		{
+			"claim": "SI-V1-LINEAR-LAST",
+			"title": "a v1 (id-less) transcript is cut to its first model_change instead of the linear chain the SDK's own v1→v2 migration makes of it",
+			"subject": "pi-extensions/lib/entwurf-core.ts",
+			"find": ["\t\tonPath = linear;"],
+			"replace": ["\t\tonPath = linear.slice(0, 1);"],
+			"gate": ["bash", "run.sh", "check-entwurf-session-identity"],
+			"timeoutSeconds": 60,
+			"signature": "[QK:SI-V1-LINEAR-LAST]",
+			"signatureSource": "scripts/check-entwurf-session-identity.ts"
+		},
+		{
+			"claim": "SI-TREE-WALK-NOT-FILE-ORDER",
+			"title": "the parentId walk is replaced by 'the last model_change in file order', so a /model on an abandoned /tree branch — later in the file, not on Pi's resume path — becomes the resume model",
+			"subject": "pi-extensions/lib/entwurf-core.ts",
+			"find": ["\t\twalked.reverse();", "\t\tonPath = walked;"],
+			"replace": ["\t\tonPath = [...modelChangeOf.values()];"],
+			"gate": ["bash", "run.sh", "check-entwurf-session-identity"],
+			"timeoutSeconds": 60,
+			"signature": "[QK:SI-TREE-WALK-NOT-FILE-ORDER]",
+			"signatureSource": "scripts/check-entwurf-session-identity.ts"
+		},
+		{
+			"claim": "SI-ASSISTANT-MODEL-IGNORED",
+			"title": "the last assistant message's model field is read as a selection again — the #28 finding reversed: an execution result picks the resume model",
+			"subject": "pi-extensions/lib/entwurf-core.ts",
+			"find": [
+				"\t\tif (e.type === \"model_change\") {",
+				"\t\t\tconst provider = typeof e.provider === \"string\" ? e.provider : \"\";",
+				"\t\t\tconst modelId = typeof e.modelId === \"string\" ? e.modelId : \"\";"
+			],
+			"replace": [
+				"\t\tconst am = (e as { message?: { role?: unknown; provider?: unknown; model?: unknown } }).message;",
+				"\t\tif (e.type === \"model_change\" || (e.type === \"message\" && am?.role === \"assistant\")) {",
+				"\t\t\tconst provider = typeof e.provider === \"string\" ? e.provider : typeof am?.provider === \"string\" ? am.provider : \"\";",
+				"\t\t\tconst modelId = typeof e.modelId === \"string\" ? e.modelId : typeof am?.model === \"string\" ? am.model : \"\";"
+			],
+			"gate": ["bash", "run.sh", "check-entwurf-session-identity"],
+			"timeoutSeconds": 60,
+			"signature": "[QK:SI-ASSISTANT-MODEL-IGNORED]",
+			"signatureSource": "scripts/check-entwurf-session-identity.ts"
+		},
+		{
+			"claim": "SI-ONE-PROVIDER-ON-PATH",
+			"title": "the one-provider rule is dropped, so a path that passed through another provider (an entwurf/ACP stay included) resumes as if it had never left — the boundary model-lock and #174 keep is inferred away",
+			"subject": "pi-extensions/lib/entwurf-core.ts",
+			"find": ["\tconst foreign = onPath.find((c) => c.provider !== last.provider);"],
+			"replace": ["\tconst foreign = undefined;"],
+			"gate": ["bash", "run.sh", "check-entwurf-session-identity"],
+			"timeoutSeconds": 60,
+			"signature": "[QK:SI-ONE-PROVIDER-ON-PATH]",
+			"signatureSource": "scripts/check-entwurf-session-identity.ts"
+		},
+		{
+			"claim": "SI-NO-FIRST-MODEL-FALLBACK",
+			"title": "a resume path without a model_change falls back to the first model_change anywhere in the file, so a new root after resetLeaf reopens on another branch's model",
+			"subject": "pi-extensions/lib/entwurf-core.ts",
+			"find": ["\tif (onPath.length === 0) {"],
+			"replace": [
+				"\tif (onPath.length === 0) onPath = [...modelChangeOf.values(), ...linear].slice(0, 1);",
+				"\tif (onPath.length === 0) {"
+			],
+			"gate": ["bash", "run.sh", "check-entwurf-session-identity"],
+			"timeoutSeconds": 60,
+			"signature": "[QK:SI-NO-FIRST-MODEL-FALLBACK]",
+			"signatureSource": "scripts/check-entwurf-session-identity.ts"
+		},
+		{
+			"claim": "SI-DANGLING-PARENT-REFUSES",
+			"title": "a parentId naming no entry stops the walk silently where the SDK stops, so a transcript whose chain entwurf cannot prove resumes on whatever the truncated path carried",
+			"subject": "pi-extensions/lib/entwurf-core.ts",
+			"find": [
+				"\t\t\tif (!parentOf.has(cursor)) {",
+				"\t\t\t\tthrow new SessionIdentityError(",
+				"\t\t\t\t\t`Session \"${sessionFile}\" resume path names parent entry ${cursor} which the transcript does not contain — ` +",
+				"\t\t\t\t\t\t`the chain Pi would restore is broken; refusing to resume rather than guess where it stops.`,",
+				"\t\t\t\t);",
+				"\t\t\t}"
+			],
+			"replace": ["\t\t\tif (!parentOf.has(cursor)) break;"],
+			"gate": ["bash", "run.sh", "check-entwurf-session-identity"],
+			"timeoutSeconds": 60,
+			"signature": "[QK:SI-DANGLING-PARENT-REFUSES]",
+			"signatureSource": "scripts/check-entwurf-session-identity.ts"
+		},
+		{
+			"claim": "SI-IDLESS-TREE-REFUSES",
+			"title": "a tree-shaped transcript with an id-less entry is demoted to the v1 linear reading instead of refused, so damage is read in file order",
+			"subject": "pi-extensions/lib/entwurf-core.ts",
+			"find": ["\tconst treeShaped = (headerVersion ?? 1) >= 2;"],
+			"replace": ["\tconst treeShaped = idless === 0 && (headerVersion ?? 1) >= 2;"],
+			"gate": ["bash", "run.sh", "check-entwurf-session-identity"],
+			"timeoutSeconds": 60,
+			"signature": "[QK:SI-IDLESS-TREE-REFUSES]",
+			"signatureSource": "scripts/check-entwurf-session-identity.ts"
+		},
+		{
+			"claim": "SI-ENTWURF-MODEL-CHANGE-REFUSES",
+			"title": "a model change inside the entwurf provider is read as a version bump, so a transcript whose ACP backend changed reopens on the last model with a binding nobody proved",
+			"subject": "pi-extensions/lib/entwurf-core.ts",
+			"find": ["\tif (modelChangedOnPath && last.provider === \"entwurf\") {"],
+			"replace": ["\tif (modelChangedOnPath && last.provider === \"entwurf\" && !modelChangedOnPath) {"],
+			"gate": ["bash", "run.sh", "check-entwurf-session-identity"],
+			"timeoutSeconds": 60,
+			"signature": "[QK:SI-ENTWURF-MODEL-CHANGE-REFUSES]",
+			"signatureSource": "scripts/check-entwurf-session-identity.ts"
+		}
+	]
+}

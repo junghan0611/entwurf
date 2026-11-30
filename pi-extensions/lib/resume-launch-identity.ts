@@ -204,8 +204,8 @@ function resolveClaudeCodeLaunchIdentity(
  * Hence {@link readAddressableMetaIdentity} rather than the plain targeted read (#52) —
  * a resume is exactly the moment a record stops being data and becomes an address.
  *
- * Everything else is unchanged authority: readSessionIdentity (first model_change) for
- * provider/model/cwd, getEntwurfExplicitExtensions for bridge re-injection (#29 fail-fast).
+ * Everything else is unchanged authority: readSessionIdentity (the last model_change on the
+ * transcript's resume path, one native provider on it — #177 M) for provider/model/cwd, getEntwurfExplicitExtensions for bridge re-injection (#29 fail-fast).
  * Throws on anything that makes a resume impossible — a stale/foreign transcript, a
  * deleted session file, an unrecorded model, an unresolvable ACP bridge. Every throw
  * names its own cause; none of them degrades into a silent no-op.
@@ -286,6 +286,17 @@ export function resolveResumeLaunchIdentity(gardenId: string): LaunchIdentity {
 	// `cortex-claude-sonnet-5`. The record and transcript stay as they are; the resume is refused.
 	const provider = explicitExtensions.provider ?? identity.provider;
 	const model = explicitExtensions.modelOverride ?? resumeModel;
+	// #177 M: a model change on the resume path reopens on the last model only under a NATIVE
+	// provider. When the pair the launch would EMIT is `entwurf` — a bare Claude id recorded under
+	// another provider routes to the bridge — the transcript's models name ACP backends, and which
+	// one the bridge bound is not inferred from it. Judged on the emitted pair, like #128 below.
+	if (provider === PROVIDER_ID && identity.modelChangedOnPath) {
+		throw new Error(
+			`resume-launch-identity: ${gardenId} changed model on its resume path and the launch would route it to ` +
+				`provider \`${PROVIDER_ID}\` (recorded ${identity.provider}/${resumeModel}) — an ACP session is bound to one ` +
+				`backend and that binding is not inferred from the transcript; refusing to resume.`,
+		);
+	}
 	if (provider === PROVIDER_ID && !isCuratedAcpModelId(model)) throw new AcpModelNotCuratedError(model);
 	return {
 		backend: "pi",

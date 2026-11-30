@@ -619,6 +619,14 @@ const operatorCmds = [...targets].filter(([cmd, ts]) => !isDevGate(cmd) && ts.le
 			receipt:
 				"scripts/check-harness-admission-parity.ts state (d): RETIRED held equal to RETIRED_BACKENDS, its DELIVERY.md sentence, and no fresh-call, sender or delivery route",
 		},
+		// #177 M (2026-11-30): resume follows the last model_change on the transcript's resume path
+		// (Pi's leaf→parentId chain) inside one native provider; the first-model_change lock is retired.
+		{
+			old: "readSessionIdentity: first-model_change authority, name-blind — #50 C3), no API",
+			next: "readSessionIdentity: resume-path last-model_change authority, one native provider on the path — #177 M; name-blind — #50 C3), no API",
+			receipt:
+				"pi-extensions/lib/entwurf-core.ts readSessionIdentity and scripts/check-entwurf-session-identity.ts T-resume-path (QK:SI-RESUME-PATH-LAST-MODEL, SI-TREE-WALK-NOT-FILE-ORDER, SI-ONE-PROVIDER-ON-PATH); mutant lane scripts/mutants/session-identity.json",
+		},
 	];
 	const respelled = oldUsage.split("\n").filter((l) => respell(l) !== l).length;
 	let expectedCatalog = oldUsage.split("\n").map(respell).join("\n");

@@ -98,7 +98,8 @@ is the correct behaviour for a workbench — persistent identity is not its job.
 - **Named lifecycle verbs.** `entwurf_fresh_call` opens a sibling that does not exist yet;
   `entwurf_resume_call` reopens a dormant **pi**, **pi-durable** or **Claude Code** citizen under the
   same id in a tmux window, with the record as the sole address authority: Pi uses its identity-checked recorded
-  transcript's session-header cwd and first `model_change` provider/model through the launch resolver
+  transcript's session-header cwd and the last `model_change` on its resume path (Pi's leaf→parentId
+  chain, one native provider on the whole path — #177 M) through the launch resolver
   (no record/host cwd fallback); pi-durable's native session is reserved for one launched child to
   adopt (#157 B3); Claude Code uses the record session id/cwd without restoring model or permission
   flags. The call submits no prompt. Called from inside Herdr it reopens a **pi** citizen in a new

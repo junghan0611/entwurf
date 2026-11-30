@@ -770,7 +770,8 @@ check_shell_quote() {
 check_entwurf_session_identity() {
   # Deterministic gate for the record-era session identity contract: garden-id
   # grammar (validator/generator — the RECORD's gardenId shape), readSessionIdentity
-  # (first model_change authority, drift fail-fast, name-blind — #50 C3), and the
+  # (resume-path last-model_change authority, one provider on the path, structure
+  # refused not repaired — #177 M; name-blind — #50 C3), and the
   # 🪛 status label. Isolates the sessions base to a temp dir. No backend, no API,
   # no spawn.
   run_ts scripts/check-entwurf-session-identity.ts
