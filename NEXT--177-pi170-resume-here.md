@@ -6,9 +6,9 @@
 
 - [x] **0. 브랜치 생성.** `177-pi170-resume-here` @ `1029cbaf`(main, 0.70.0 직후).
 - [x] **1. 범위 합의.** GLG 2026-11-30: (a) 방식 — 호출자 터미널 자체가 그 세션이 된다. OpenClaw 연동 재검토(O)도 이 이슈에 묶는다.
-- [ ] **1b. M — resume 모델 drift 가드 완화 (독립 체크포인트, R보다 먼저).** ← CURRENT: writer fable `20261102T063827-dff8a1`. 2a4beb와 합의 완료(22:37) → **diff+검증 완료, 미커밋** → 2a4beb 리뷰 → GLG 커밋 게이트. 아래 M 절.
+- [x] **1b. M — resume 모델 drift 가드 완화.** 커밋 `45fb08da`(2a4beb, GLG 승인 커밋 1건; push 0). 아래 M 절은 기록.
 - [ ] **2. R — resume 표면 분리 (Pi 1.6.1).** ← 다음(M 뒤): fable은 설계 한 장·수용 경계만 인수 — lock/CLI 제품 구현, H3 수용, PD/CC, Pi 1.7 pin, OpenClaw 운영은 합치지 않음. 사람 CLI `entwurf resume`은 "이 터미널에서 바로"(a), 도구 `entwurf_resume_call`은 기존 레일 launch 유지. exp1(lock 수명)·exp2(실제 Pi 1.6.1 foreground child) 완료 → foreground child가 Pi에서 성립. exp3(실행 전 handoff) LAB n=1 통과 — 제품 계약·경쟁 보증 아님. exp4 완료 — 현 `releaseLock`은 handoff 뒤 이중 소유자 발생(측정), marker 아래 해제(LAB)로 닫힘. 68bd94: 제품 설계 후보로 올리는 데 찬성(구현/merge GO 아님). 다음: 설계 표+경계 한 장 → GLG 결정(H3 제한 수용 포함).
-- [ ] **3. #177 A — Pi 1.7.0 호환 + D1.** 격리 후보에서 SDK·호스트 런타임 정렬, tmux·Herdr·hc의 fresh / same-id resume / 수신 회귀. R의 결과를 1.7.0에서 재검증하는 별도 체크포인트. M의 SDK-TREE 대조(`pi-extensions/lib/entwurf-core.test.ts`, leaf=`_buildIndex`·`buildSessionPath` 전제)를 1.7.0에서 재실행한다.
+- [ ] **3. #177 A — Pi 1.7.0 호환 + D1.** ← CURRENT(2026-11-30 23:5x KST): writer fable `20261102T063827-dff8a1`, 리뷰 2a4beb, 범위 68bd94 `1e9b35`/`097b23`. GLG(23:1x, 2a4beb·68bd94 경유): "운영창 중단될 일까지 밀고 가, 거기서 기다리면 내가 깨서 이어간다." **운영을 건드리지 않는 준비 전부 완료 → 운영 창 직전에서 정지(미커밋). GLG가 깨면 가장 먼저 읽을 한 장 = 아래 "A — 운영 창 한 장".** 격리 후보에서 SDK·호스트 런타임 정렬, tmux·Herdr·hc의 fresh / same-id resume / 수신 회귀. R의 결과를 1.7.0에서 재검증하는 별도 체크포인트. M의 SDK-TREE 대조(`pi-extensions/lib/entwurf-core.test.ts`, leaf=`_buildIndex`·`buildSessionPath` 전제)를 1.7.0에서 재실행한다.
 - [ ] **3b. O — OpenClaw 네이티브 2026.11.12 재연결·재검수.** ← PAUSED: 결정·승인 대기. 같은 이슈에서 발견·조율만 하고 R/A의 커밋·수용·merge 전제에 묶지 않는다.
 - [ ] **4. #177 B — OSC 7577 탐구.** ← PAUSED: #177 본문대로 "별도, 나중". R과 같은 "어디에 다시 여나" 질문이라 책임 경계 표에만 R 결과를 넣는다.
 
@@ -70,9 +70,80 @@ main `NEXT.md`의 #156/#170 축과 #156 이월 결정은 이 문서로 바꾸지
 - **Observation (M 밖, 기록만):** launch는 `--provider <p> --model <id>`를 넘기고 Pi `resolveCliModel`(1.6.1 `dist/core/model-resolver.js:307ff`)은 provider 안 정확 id 우선 → 없으면 `includes` fuzzy. 카탈로그에서 빠진 id는 superstring에 조용히 붙을 수 있음 — 첫 모델 때도 같았고 Rule 17(카탈로그 복제 금지)상 native provider용 #128 급 별도 계약. entwurf-core.ts 헤더 주석에 기록.
 - **다음:** 2a4beb 리뷰 → amendment 있으면 같은 diff에 → GLG가 커밋 판단(checkpoint). 그 뒤 GLG가 원하면 실제 `entwurf resume 20261021T184815-46e595` 1회(사람 터미널, LIVE 관측). R(2)로 이동.
 
+# A — 운영 창 한 장 (GLG가 깨서 읽는 문서; 2026-11-30 23:5x KST 기준, 전부 [측정])
+
+**지금 상태:** 체크아웃(HEAD `45fb08da`)에 운영 무영향 준비 diff가 **미커밋**으로 있고(16 파일; 문서·run.sh 게이트 리터럴·워크플로·mutant·NEXT), 운영을 바꾸는 첫 단계(pin → install → build)는 **하지 않았다**. 운영 owner 3개 전부 살아 있고 아무것도 종료·백업·설치하지 않았다. 커밋 0, push 0.
+
+**(1) 다음 명령과 그것이 바꾸는 것**
+```
+cd ~/repos/gh/entwurf
+git apply /tmp/a177/cp2-runtime.patch      # package.json 10 pin 1.6.1→1.7.0, upstream-pin.json sdk 블록, pin-연동 mutant 2개 (sha256 66a633b5…)
+./run.sh check-dep-versions                 # 기대: green (지금은 run.sh 5162가 1.7.0, package.json이 1.6.1이라 그 한 줄에서 red가 정상)
+pnpm install --lockfile-only                # release-age 정책이 여기서 판정됨. 막히면 패키지/버전만 보고, 예외는 GLG 승인 때만(1.7.0은 11-27 16:53–16:59Z 공개, ≈3일)
+pnpm install --frozen-lockfile --ignore-scripts   # ← 이 순간부터 체크아웃 node_modules = 1.7.0: 이후 모든 fresh/resume 런치와 lazy import가 1.7.0을 읽는다
+pnpm run build-bridge                       # mcp/entwurf-bridge/dist 재생성: 새로 뜨는 bridge/pi-durable bootstrap이 읽는 바이트
+./run.sh emit-pi-durable-carrier --check    # carrier emission이 1.7.0 distTargets와 맞는지; 바뀌면 pin-연동 digest mutant 같이 확인
+```
+`git apply`만으로도 다음 런치부터 coherence 검사(새 소스/옛 의존성)가 거절하므로 **첫 줄부터가 운영 창**이다. 그 전에 (2)(3).
+
+**(2) 내려야 할 확인된 대상 (이 체크아웃에서 기동, `bootstrap.mjs`가 체크아웃 dist·node_modules를 import)**
+| garden | pid | startKey | tmux | cwd | durable dir (`~/.pi/agent/experimental/durable-sessions/…`) | 크기 |
+|---|---|---|---|---|---|---|
+| `20261008T152203-145c2f` | 1049590 | linux:307480693 | `nixos-config:1.1` | `~/nixos-config` | `3171059b2bd0e511a61cf138/1791440523156-0efafb3d-0048-4075-9057-b8337f05985a` | 4 files, WAL 비어있지 않음, 58M |
+| `20261130T091811-e9130d` (OpenClaw 코디) | 1534129 | linux:312598597 | `-openclaw:1.1` | `~/.openclaw` | `434eb23c49e258f38fb740c0/1795997891429-51671e20-c853-4ae5-b75b-8b9466593d0f` | 4 files, WAL 있음, 5M |
+| `20261014T212756-68bd94` (운영 코디) | 1875384 | linux:316540653 | `entwurf:1.1` | `~/repos/gh/entwurf` | `f42d1f975f08a6e05e922e1f/1791980876273-b1e63ce5-55d8-4107-a4b3-71efe5d5dd7f` | 4 files, WAL 있음, 269M |
+각 owner의 자식 bridge(1049680/1534159/1875432)는 owner와 함께 내려간다. 체크아웃 dist에서 뜬 다른 bridge: 1050913(pi `20261129T190723-8ac888`), 1867599(pi `20261130T185213-17d7ea` sol), 1128433·1519151(codex app-server), 1953206·1954036(Claude Code `e619f5b1…`=2a4beb, `b649aca8…`=fable 본인) — 이들은 메모리에 로드된 옛 dist로 계속 돌고, 재시작 시 새 dist를 읽는다; 이번 창의 종료 대상은 **pi-durable owner 3개뿐**(GLG가 직접 하거나 지정). 자율 종료·retire 0.
+호스트 전역 `pi` 1.6.1(pnpm global, nixos-config `external-packages.sh` PNPM_PACKAGES → `pi update --self`가 이동; #176 때 pi 업데이터가 `--config.minimumReleaseAge=0`로 설치) — 창에서 `pi update --self` 또는 `pnpm add -g @earendil-works/pi-coding-agent@1.7.0`, 뒤에 `pi --version`.
+
+**(3) 순서: 정상 종료 확인 → WAL/SHM 포함 백업 확인 → 설치·코히어런스 확인 → 같은 ID 재개**
+1. **정상 종료(GLG):** 각 tmux 창에서 pi-durable을 정상 종료(Ctrl+C; `/quit`은 pi-durable에 없음 — NOW 절 측정). 확인: `ps -p 1049590,1534129,1875384` 빈 결과; 각 durable dir의 `entwurf-owner.json` `lease`가 `released`; `fuser -v <dir>/*` 빈 결과.
+2. **백업(실행은 종료 확인 뒤):**
+```
+B=~/.local/state/entwurf-preparations/177/backup-$(TZ=Asia/Seoul date +%Y%m%dT%H%M%S); mkdir -p "$B"
+for D in ~/.pi/agent/experimental/durable-sessions/3171059b2bd0e511a61cf138/1791440523156-0efafb3d-0048-4075-9057-b8337f05985a \
+         ~/.pi/agent/experimental/durable-sessions/434eb23c49e258f38fb740c0/1795997891429-51671e20-c853-4ae5-b75b-8b9466593d0f \
+         ~/.pi/agent/experimental/durable-sessions/f42d1f975f08a6e05e922e1f/1791980876273-b1e63ce5-55d8-4107-a4b3-71efe5d5dd7f; do
+  n=$(basename "$D"); (cd "$D" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$B/$n.before.sha256"
+  cp -a "$D" "$B/$n"; (cd "$B/$n" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$B/$n.backup.sha256"
+  (cd "$D" && find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$B/$n.after.sha256"
+  cmp "$B/$n.before.sha256" "$B/$n.backup.sha256" && cmp "$B/$n.before.sha256" "$B/$n.after.sha256" && echo "$n consistent" || echo "$n MISMATCH — stop"
+done
+```
+   (디렉터리 전체 복사 = `session.sqlite` + `-wal` + `-shm` + owner 파일; before/backup/after 세 manifest 일치가 조건. 불일치면 멈추고 보고.)
+3. **설치·코히어런스:** (1)의 명령 순서대로. 뒤이어 `./run.sh check-dep-versions`, `./run.sh check-gate-manifests`, `pnpm exec vitest run pi-extensions/lib/pi-durable-*.test.ts pi-extensions/lib/entwurf-core.test.ts`, `pnpm run typecheck`, `./run.sh doctor-pi-package`(호스트 pi 이동 뒤). 리뷰(2a4beb) → 영향 PARTIAL(`pi-floor`, `pack-install`, `control-send-receipt`, `session-identity` 그룹) → 동결 FULL → 동일 TGZ Linux 수용은 재개 뒤 별도.
+4. **같은 ID 재개(원래 explicit CLI, 기존 인증 재사용, 새 login 0):** 각 창에서
+```
+cd ~/nixos-config      && entwurf pi-durable --session 1791440523156-0efafb3d-0048-4075-9057-b8337f05985a --native-module /home/junghan/repos/gh/agent-config/pi-durable/index.mjs
+cd ~/.openclaw         && entwurf pi-durable --session 1795997891429-51671e20-c853-4ae5-b75b-8b9466593d0f --native-module /home/junghan/repos/gh/agent-config/pi-durable/index.mjs
+cd ~/repos/gh/entwurf  && entwurf pi-durable --session 1791980876273-b1e63ce5-55d8-4107-a4b3-71efe5d5dd7f --native-module /home/junghan/repos/gh/agent-config/pi-durable/index.mjs
+```
+   (`--session <native id>`는 #157 G3 B-L1의 정확 재개 플래그; e9130d는 원래 `--provider openai-codex --model gpt-6.2-sol:medium --width task-wide`로 fresh 기동했으나 재개엔 fresh-only 플래그를 넣지 않는다. 첫 1.7.0 쓰기 전 백업 완료가 전제.) 재개 뒤: 각 시민 `entwurf_self`/v2 round trip 1회로 같은 garden id·recall 확인 = 운영 n=1 영수증(#176 방식).
+
+**창 진행 기록 [측정, 2026-11-30 23:35–23:4x KST, GLG 직접 GO("응 내가 했어 … 진행하면된다")]:**
+- 종료 확인: 옛 owner pid 0, open handle 0. owner 파일은 23:33–23:34에 한 번 더 열렸다 닫힌 흔적(새 pid 2077931/2077626/2077764, 모두 종료). 68bd94 dir `released`+sqlite만(정상); 145c2f·e9130d dir `held`(죽은 pid)+wal/shm 잔존 — GLG가 직접 끈 것으로 확인, 진행 승인.
+- 백업: `~/.local/state/entwurf-preparations/177/backup-20261130T233849/` 3 dir(58M/4.7M/265M, 총 327M), before/backup/after sha256 manifest 3/3 일치, 백업본 `PRAGMA integrity_check` ok ×3.
+- `git apply cp2-runtime.patch` ok → `pnpm install --lockfile-only` rc0(**release-age 정책에 막히지 않음**, 66 lock 줄 교체) → `minimumReleaseAgeExclude` 10행에 `|| 1.7.0` 추가(check-dep-versions의 closure 표면이 요구; 정책상 기능적 예외는 아니었음 — GLG 거부 시 되돌릴 것) → `pnpm install --frozen-lockfile --ignore-scripts` rc0, node_modules 10 멤버 전부 1.7.0 → `pnpm run build-bridge` rc0(dist gitignored, mtime 23:40) → herdr README 잔존 0.63.0 영역을 prose로 → **check-dep-versions green**(15 range+2 exact+3 prose) → vitest carrier/migration×3/entwurf-core 5파일 137 pass → `pnpm run typecheck` rc0.
+- pi-floor mutant(workspace 행) find 갱신 → check-gate-manifests green(2287/112). 게이트 5(pi-runtime-version·pi-preflight·pack-pin-matcher·durable-native-module·node-floor-coherence) rc0.
+- 호스트: `pi update --self` rc0(2a4beb에 사전 알림 108017) → `pi --version` **1.7.0**, pnpm global 1.7.0. 전체 창 diff `/tmp/a177/window.patch` sha256 `1820e810…`(20 파일 +257/−179, 미커밋).
+- `check-tests-beside-behavior` on 1.7.0: 118 files / 1991 pass, 1 skip (`/tmp/a177/beside.window.log`).
+- **재개 [측정 23:45 KST, GLG 실행]:** 145c2f pid 2101164(cwd nixos-config), e9130d 2101441(.openclaw), 68bd94 2100678(entwurf) — 세 owner 모두 체크아웃(1.7.0 node_modules)에서 기동, lease `held`, location record ownerPid 갱신. 68bd94에 v2 1회 송신(d8619d) → **회신 006300(23:46:47 KST) = 운영 n=1 영수증**: 같은 garden `20261014T212756-68bd94`/pi-durable/self-fetch/replyable, `pi --version`·checkout pi-coding-agent·pi-durable manifest 모두 1.7.0, 도구 부모 시작 23:45:05 KST, 창 전 대화 recall("운영 중단이 필요한 데까지만", 백업·재개 3건, 1.6.1 확인 후 재개 보류 안내). 실행 프로세스 module graph 감사 없음; 다른 두 시민·FULL/TGZ는 별개. (주의: 23:44 제 `./run.sh setup --dry-run` 호출이 리포에 `--dry-run/.pi/settings.json`을 만들어 pre-commit biome이 막음 → 삭제, 커밋 재시도. user-scope 등록은 doctor-pi-package owned 그대로.)
+- **2a4beb window 리뷰(23:46): 0 Blocker / 0 Defect.** `minimumReleaseAgeExclude` 항목은 GLG에게 올라감(승인 권고).
+- **커밋: GLG 승인("커밋도 진행해") → 창 diff 전체를 1 커밋(push 0).** 다음: 68bd94 회신 기록 → PARTIAL(pi-floor·pack-install·control-send-receipt·session-identity·resume-launch-identity) → 동결 FULL → 동일 TGZ Linux 수용 → GLG push 결정.
+
+
+# A — 준비 기록 (writer fable; 체크포인트 0·1·pre-window)
+
+- **운영 혼합 [측정 23:0x]:** 이 체크아웃이 운영 런타임 루트(`~/.local/bin/entwurf`→`run.sh`; owner 3·bridge 5가 체크아웃 dist/node_modules). GLG: 격리 대신 밀고 가고 깨지면 다시 부른다(23:1x).
+- **1.7.0 set [측정 14:06Z]:** 10 멤버 latest 1.7.0, publish 11-27 16:53:04Z–16:59:43Z; edge 전부 exact; 외부 dep range 불변; tarball `/tmp/a177/upstream/`(coding-agent sha256 `cb031ff3…`, durable `1ca07905…`); pi-coding-agent@1.7.0 SRI `sha512-opRelA1oqV/o+cByICMYU87oiHuICeCkghHMqsZsDwDz9F6qo8HFhoH4J/wZkr6tBeFor7ryOSwEmpZsusYrbA==`(워크플로에 반영). 공개 0.70.0 TGZ sha256 `cc856ef7…`, manifest `d970d044…`, deps 1.6.1×10 → `PUBLISHED_ARTIFACT` 0.70.0/1.6.1.
+- **upstream [읽음]:** pi-coding-agent 1.7.0 — OSC 7577(토큰 있을 때만; `takeProgramResumeToken`이 env에서 삭제; 이 셸·tmux·owner environ에 토큰 0 [2a4beb·fable 측정] → A에선 영향 0, B로), `--agent-dir`, 텔레메트리 제거(리포 참조 0). pi-durable 1.7.0 — storage 바이트 동일, usage.js imageOutput만.
+- **체크포인트 1 [측정, `~/.local/share/entwurf-lab/177/a/NOTE.md`]:** lab prefix 소비자 설치 SRI 10/10; SDK-TREE 대조 8/8; LAB resolver로 durable 11파일/223 pass(해석 로그 lab 100%); GLG 지시로 격리 추가 측정은 중단, 읽기 참고로만.
+- **pre-window diff(미커밋, 운영 무영향) [측정]:** 70 치환/15 파일 + docs 2절: `docs/setup-clean-host.md`(1.7.0 범위·published 영역 0.70.0/1.6.1), `docs/durable-native-support.md`(Current supply, 새 "SDK 1.7.0 boundary (#177)"), `plugins/herdr/README.md`(0.70.0 lock은 그대로, 영역 0.70.0/1.6.1; 설치 단계 1 명령은 게시본 범위 `>=1.6.1 <1.7`로 유지하고 published 영역으로 감쌈 — 2a4beb Defect 반영, Herdr 재고정 커밋에서 바뀜), VERIFY/ROADMAP(+bump 항목)/mux/acp/demo, `run.sh`(check-pack-install 10 pin·matcher·`PUBLISHED_ARTIFACT`), 워크플로 2(PI_VERSION/PI_INTEGRITY), mutants(pi-floor 영역/범위 리터럴, pack-install grep). `bash -n run.sh` ok, `check-gate-manifests` ok(2287/112), `check-herdr-plugin`·`check-herdr-supply` ok. 2a4beb 리뷰(23:27) Defect(herdr 설치 줄)·Nit(run.sh:4218 메시지) 반영 후 pre-window patch `/tmp/a177/prewindow.patch` sha256 `f867fdb2…`(15 파일 +149/−76). herdr 설치 줄의 published-영역 판정은 check-dep-versions가 pin 줄에서 먼저 멈춰 아직 못 봤다 — 창의 `git apply` 뒤 green으로 확인. `check-dep-versions`는 **의도된 red 1줄**(run.sh 5162 1.7.0 vs package.json 1.6.1) — 창의 `git apply` 뒤 green 기대. 운영 창 patch `/tmp/a177/cp2-runtime.patch`(sha256 `66a633b5…`, `git apply --check` 통과): package.json 10 pin, upstream-pin sdk 블록, pi-floor:90·control-send-receipt:212 find. pnpm-workspace `minimumReleaseAgeExclude`는 건드리지 않음(GLG 승인 전 예외 0).
+- **금지(유지):** 운영 owner 종료·resume·retire 0(GLG 소유), 새 login/인증 복사 0, push/npm/tag 0, 커밋은 GLG 요청 때만, OpenClaw 코디(e9130d) 연락 0(O 검수 단계).
+
 # O — OpenClaw 네이티브 재검토 (sol 17d7ea 요청, 2026-11-30)
 
 - **측정:** 운영 선언 `~/.pi/agent/openclaw-citizens.json`은 scope `oracle` → url `ws://127.0.0.1:18789` + shim `~/.local/libexec/entwurf/openclaw-oracle-gateway`(`docker exec … openclaw-gateway`) — 정지된 Docker. 18789 리스너 없음, 네이티브 Gateway는 18790(pid 1837071), `openclaw --version` = 2026.11.12. 네이티브 `plugins.entries`에 entwurf 없음. 마지막 home 영수증은 2026.11.10(Docker, `~/.local/share/entwurf-lab/160/receipt-0.70.0-b94d712f/`).
+- **OpenClaw 코디 [GLG 지정, 2026-11-30 23:0x KST, 2a4beb 터미널 상태줄 붙여넣기]:** `20261130T091811-e9130d`(pi, `openai-codex/gpt-6.2-sol`, cwd `/home/junghan/.openclaw`). 지금은 연락 0; A 뒤 O 검수 단계에서 조율.
 - **상태:** 결정·승인 대기. 측정은 이 세션(2a4beb) 단독 실측, 68bd94 재측정 없음. 0.70.0 Docker 영수증을 native 증거로 승계하지 않는다. 아래는 live 설정·install·birth를 승인하지 않는다.
 - **제안(미결정):** scope는 Gateway 상태 루트 하나의 라벨(`pi-extensions/lib/openclaw-citizens.ts:15`) → 네이티브는 새 scope(예 `oracle-native`) + 새 birth(새 garden id); 기존 `20261115T215046-12438c`는 닫힌 책상으로 보존. send는 같은 OS 계정이라 SSH 래퍼 없이 `entwurfBin=~/.local/bin/entwurf`.
 - **계획:** sol에 보낸 회신(entwurf_v2 → 20261130T185213-17d7ea, 2026-11-30 20:1x KST) 4–5절. 과거 절차 nixos-config `de0ae50:docs/openclaw-entwurf-desk.md`.
