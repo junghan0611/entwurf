@@ -1597,8 +1597,8 @@ check_remote_pair_beside() {
 check_openclaw_beside() {
   # #160 S5.4: the execution coordinate for the OpenClaw claims (VERIFY 「Four rules」 rule 3). Not a
   # discovery path — check-tests-beside-behavior already finds these files. Every openclaw QK lives
-  # in one of them, so one mutant re-runs these seven files rather than every beside test.
-  run_vitest pi-extensions/lib/openclaw-citizens.test.ts pi-extensions/lib/native-push/openclaw-gateway.test.ts pi-extensions/lib/openclaw-birth.test.ts pi-extensions/lib/openclaw-send.test.ts pi-extensions/lib/openclaw-send-roundtrip.test.ts pi-extensions/lib/openclaw-home-receipt.test.ts plugins/openclaw/core.test.mjs
+  # in one of them, so one mutant re-runs these files rather than every beside test.
+  run_vitest pi-extensions/lib/openclaw-citizens.test.ts pi-extensions/lib/native-push/openclaw-gateway.test.ts pi-extensions/lib/openclaw-birth.test.ts pi-extensions/lib/openclaw-send.test.ts pi-extensions/lib/openclaw-send-roundtrip.test.ts pi-extensions/lib/openclaw-home-receipt.test.ts pi-extensions/lib/openclaw-address.test.ts plugins/openclaw/core.test.mjs plugins/openclaw/address.test.mjs
 }
 
 check_openclaw_home_receipt() {
@@ -3784,8 +3784,7 @@ check_pack() {
   #     surface (run.sh, scripts/, curated docs/assets/*.gif,
   #     demo/) are present;
   #   - private/dev residue is absent (session dumps, debug logs,
-  #     dev configs, workspace metadata, the OpenClaw plugin
-  #     monorepo sibling that ships as its own npm package).
+  #     dev configs, workspace metadata, plugin test files).
   #
   # Scope: this is the first of four checks in #13's publish gate.
   # The remaining three — actual `npm pack`, `tar -tf`, and local
@@ -3913,11 +3912,13 @@ check_pack() {
     "mcp/entwurf-bridge/dist/pi-extensions/lib/remote-pair-receive.js"
     "mcp/entwurf-bridge/dist/pi-extensions/lib/remote-pair-send.js"
     "mcp/entwurf-bridge/dist/pi-extensions/lib/remote-pair-transport.js"
-    # #160 — the OpenClaw send entry the plugin tool runs and the birth verb (run_ts twins), plus
-    # their two leaf libs and the OpenClaw libs the native-push adapter imports.
+    # #160 — the OpenClaw send, read-only address and birth entries (run_ts twins),
+    # plus their leaf libs and the OpenClaw libs the native-push adapter imports.
     "mcp/entwurf-bridge/dist/scripts/openclaw-send.js"
+    "mcp/entwurf-bridge/dist/scripts/openclaw-address.js"
     "mcp/entwurf-bridge/dist/scripts/openclaw-birth.js"
     "mcp/entwurf-bridge/dist/pi-extensions/lib/openclaw-send.js"
+    "mcp/entwurf-bridge/dist/pi-extensions/lib/openclaw-address.js"
     "mcp/entwurf-bridge/dist/pi-extensions/lib/openclaw-birth.js"
     "mcp/entwurf-bridge/dist/pi-extensions/lib/openclaw-citizens.js"
     "mcp/entwurf-bridge/dist/pi-extensions/lib/native-push/openclaw-gateway.js"
@@ -4010,7 +4011,6 @@ check_pack() {
     '^tsconfig\.json$'
     '^pnpm-(lock\.yaml|workspace\.yaml)$'
     '^NEXT\.md$'
-    '^plugins/'
     '^node_modules/'
     '\.tmp-verify/'
     '\.agent-(reports|shell)/'
@@ -4026,8 +4026,8 @@ check_pack() {
     # ships WHOLE through the files allowlist, so the `!pi-extensions/**/*.test.ts`
     # negation is the only thing keeping them out — same 결합 규칙 as __pycache__ above,
     # this pattern is its tripwire. Written loose rather than anchored under
-    # pi-extensions/ so it also covers any future allowlist entry; `plugins/` needs no
-    # companion negation because `^plugins/` above already refuses that whole tree.
+    # pi-extensions/ so it also covers any future allowlist entry. The exact
+    # plugin payload check below independently refuses plugin test files.
     '\.test\.[cm]?[jt]s$'
     # Maintainer take/renderer/helper TS is source-only, including non-test implementations.
     '^demo/.*\.ts$'
@@ -4091,6 +4091,8 @@ check_pack() {
       ;;
   esac
 
+  require_pack_openclaw_plugin_files "$file_list" || pass=0
+
   local total
   total=$(printf '%s\n' "$file_list" | wc -l | tr -d ' ')
   echo "[check-pack] $total files in tarball"
@@ -4101,6 +4103,18 @@ check_pack() {
   fi
   fail "[check-pack] invariants violated"
   return 1
+}
+
+# #160 — the entire plugins/ tree may ship only these four OpenClaw files.
+# Independent of package.json's files list; keep duplicates visible.
+require_pack_openclaw_plugin_files() {
+  local actual expected
+  actual=$(printf '%s\n' "$1" | awk '/^plugins\//' | LC_ALL=C sort)
+  expected=$'plugins/openclaw/dist/core.js\nplugins/openclaw/dist/index.js\nplugins/openclaw/openclaw.plugin.json\nplugins/openclaw/package.json'
+  if [ "$actual" != "$expected" ]; then
+    fail "[QK:OPENCLAW-NPM-PLUGIN-CONSUMER-FILES] expected exactly the four native plugin files; got: ${actual:-none}"
+    return 1
+  fi
 }
 
 # #78 — the Windows addon carrier decision, shared by check_pack (the real tarball list) and
@@ -4956,11 +4970,13 @@ _check_pack_install_impl() {
     "mcp/entwurf-bridge/dist/pi-extensions/lib/remote-pair-receive.js"
     "mcp/entwurf-bridge/dist/pi-extensions/lib/remote-pair-send.js"
     "mcp/entwurf-bridge/dist/pi-extensions/lib/remote-pair-transport.js"
-    # #160 — the OpenClaw send entry the plugin tool runs and the birth verb (run_ts twins), plus
-    # their two leaf libs and the OpenClaw libs the native-push adapter imports.
+    # #160 — the OpenClaw send, read-only address and birth entries (run_ts twins),
+    # plus their leaf libs and the OpenClaw libs the native-push adapter imports.
     "mcp/entwurf-bridge/dist/scripts/openclaw-send.js"
+    "mcp/entwurf-bridge/dist/scripts/openclaw-address.js"
     "mcp/entwurf-bridge/dist/scripts/openclaw-birth.js"
     "mcp/entwurf-bridge/dist/pi-extensions/lib/openclaw-send.js"
+    "mcp/entwurf-bridge/dist/pi-extensions/lib/openclaw-address.js"
     "mcp/entwurf-bridge/dist/pi-extensions/lib/openclaw-birth.js"
     "mcp/entwurf-bridge/dist/pi-extensions/lib/openclaw-citizens.js"
     "mcp/entwurf-bridge/dist/pi-extensions/lib/native-push/openclaw-gateway.js"
@@ -5037,7 +5053,7 @@ _check_pack_install_impl() {
     'pi-session-.*\.html$' '\.log$' '\.cast$'
     '^bench\.sh$' '^biome\.json$' '^tsconfig\.json$'
     '^pnpm-(lock\.yaml|workspace\.yaml)$' '^NEXT\.md$'
-    '^plugins/' '^node_modules/'
+    '^node_modules/' '\.test\.[cm]?[jt]s$'
     '\.tmp-verify/' '\.agent-(reports|shell)/'
     'pi/meta-bridge/\.assembled/'
     # Python bytecode residue (see check-pack forbidden note): scripts/ ships
@@ -5060,6 +5076,7 @@ _check_pack_install_impl() {
     fail "[check-pack-install] tar -tf invariants violated"
     return 1
   fi
+  require_pack_openclaw_plugin_files "$tar_files" || return 1
   echo "[check-pack-install] tar -tf invariants pass ($(printf '%s\n' "$tar_files" | wc -l | tr -d ' ') files)"
 
   # Fresh-temp install smoke. Uses pnpm because that is what this
@@ -5447,6 +5464,18 @@ _check_pack_install_impl() {
     return 1
   }
   npm_pkg="$npmroot/node_modules/@junghanacs/entwurf"
+  # The tar-member oracle above proves the exact file set. Here the installed
+  # bytes must equal the authored plugin payload: its dist/*.js is canonical
+  # source, not generated output from the Entwurf bridge emitter.
+  local openclaw_leaf
+  for openclaw_leaf in openclaw.plugin.json package.json dist/index.js dist/core.js; do
+    if [ ! -f "$npm_pkg/plugins/openclaw/$openclaw_leaf" ] || [ -L "$npm_pkg/plugins/openclaw/$openclaw_leaf" ] ||
+        ! cmp -s "$REPO_DIR/plugins/openclaw/$openclaw_leaf" "$npm_pkg/plugins/openclaw/$openclaw_leaf"; then
+      fail "[check-pack-install] the npm consumer did not receive the authored OpenClaw plugin file: $openclaw_leaf"
+      return 1
+    fi
+  done
+  echo "[check-pack-install] installed OpenClaw plugin bytes match the authored payload (not a Gateway load receipt)"
   if [ ! -x "$npm_pkg/run.sh" ]; then
     fail "[check-pack-install] npm-managed layout installed with --ignore-scripts: executable run.sh is missing at $npm_pkg"
     return 1
@@ -8542,6 +8571,11 @@ case "$cmd" in
     # dispatch every local send uses. Exit contract in scripts/openclaw-send.ts (0/4/3/2/1).
     shift || true
     run_ts scripts/openclaw-send.ts "$@"
+    ;;
+  openclaw-address)
+    # Read one exact declared conversation's garden ID; never dispatch or register.
+    shift || true
+    run_ts scripts/openclaw-address.ts "$@"
     ;;
   openclaw-birth)
     # #160: the ONE writer of `openclaw` records — declared scope, then the receive adapter's own

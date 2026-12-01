@@ -381,6 +381,8 @@
 		// existing ../pi-extensions/lib/**/*.ts includes; their beside tests take the existing test fence.
 		"pi-extensions/lib/openclaw-citizens.ts",
 		"pi-extensions/lib/openclaw-send.ts",
+		// Read-only address join; explicit .ts imports and the same receiving fences.
+		"pi-extensions/lib/openclaw-address.ts",
 		"pi-extensions/lib/openclaw-birth.ts",
 		"pi-extensions/lib/native-push/openclaw-gateway.ts",
 		// #160 S6: the landlord-home release receipt judge, a lib→lib VALUE importer with explicit `.ts`

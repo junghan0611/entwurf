@@ -3,6 +3,18 @@
 	"lane": "openclaw",
 	"mutants": [
 		{
+			"claim": "OPENCLAW-NPM-PLUGIN-CONSUMER-FILES",
+			"title": "the npm allowlist drops the native OpenClaw plugin entry while the compiled host entry still ships",
+			"subject": "package.json",
+			"find": ["\t\t\"plugins/openclaw/dist/index.js\",\n"],
+			"replace": [""],
+			"gate": ["bash", "run.sh", "check-pack"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-NPM-PLUGIN-CONSUMER-FILES]",
+			"signatureSource": "run.sh",
+			"build": { "argv": ["bash", "scripts/build-bridge.sh"], "output": "mcp/entwurf-bridge/dist" }
+		},
+		{
 			"claim": "OPENCLAW-BIN-CONFIGPATH-REFUSED",
 			"title": "the declaration parser accepts a gateway with both bin and configPath, so the config path rides an env overlay that stops at the shim and is dropped silently",
 			"subject": "pi-extensions/lib/openclaw-citizens.ts",
@@ -385,6 +397,30 @@
 			"timeoutSeconds": 600,
 			"signature": "[QK:OPENCLAW-SEND-ROUTE-IS-RECORD]",
 			"signatureSource": "pi-extensions/lib/native-push/openclaw-gateway.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-ADDRESS-DECLARED-ONLY",
+			"title": "an existing OpenClaw record outside the exact declaration can be returned",
+			"subject": "pi-extensions/lib/openclaw-address.ts",
+			"find": [
+				"\tif (!(\"gateway\" in selectOpenclawScope(declaration, key.scope, key.agentId, key.sessionKey))) return null;"
+			],
+			"replace": ["\tif (false) return null;"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-ADDRESS-DECLARED-ONLY]",
+			"signatureSource": "pi-extensions/lib/openclaw-address.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-ADDRESS-CURRENT-SESSION",
+			"title": "the lookup accepts a key outside the Gateway's current command session snapshot",
+			"subject": "plugins/openclaw/dist/core.js",
+			"find": ["\t\tsessionTarget?.sessionKey !== sessionKey ||", "\t\tsessionTarget?.sessionId !== sessionId"],
+			"replace": ["\t\tsessionTarget?.sessionId !== sessionId"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-ADDRESS-CURRENT-SESSION]",
+			"signatureSource": "plugins/openclaw/address.test.mjs"
 		},
 		{
 			"claim": "OPENCLAW-PLUGIN-OUTWAITS-ENTRY",

@@ -4,9 +4,9 @@
  * Hand-written canonical source: `dist/` is the path the manifest names, not a build output. There
  * is no compile step; edit these files directly (review O8).
  *
- * No OpenClaw SDK import and no entwurf import: this file only turns one tool call into one claim,
- * runs the operator-configured `entwurf openclaw-send --decl <abs>` entry once with the claim on
- * stdin, and classifies what came back. `index.js` registers it with OpenClaw.
+ * No OpenClaw SDK import and no entwurf import. The send tool runs `entwurf openclaw-send`
+ * once per claim. The separate /entwurf command runs the read-only address entry only when
+ * expressly configured. `index.js` registers both with OpenClaw.
  *
  * Identity: the claim's (agentId, sessionKey) come from the tool ctx OpenClaw fills for THIS
  * session ([측정] S1 M1), and `scope` from the operator's plugin config. The model chooses only
@@ -65,10 +65,15 @@ export function parsePluginConfig(raw) {
 		throw new Error("entwurf plugin: config must be an object {entwurfBin, declPath, scope}");
 	}
 	const keys = Object.keys(raw).sort();
-	if (keys.join(",") !== "declPath,entwurfBin,scope") {
-		throw new Error(`entwurf plugin: config keys must be exactly entwurfBin, declPath, scope (got ${keys.join(", ")})`);
+	const addressEnabled = Object.hasOwn(raw, "addressEntwurfBin");
+	if (
+		keys.join(",") !== (addressEnabled ? "addressEntwurfBin,declPath,entwurfBin,scope" : "declPath,entwurfBin,scope")
+	) {
+		throw new Error(
+			`entwurf plugin: expected entwurfBin, declPath, scope and optional addressEntwurfBin (got ${keys.join(", ")})`,
+		);
 	}
-	for (const k of ["entwurfBin", "declPath"]) {
+	for (const k of addressEnabled ? ["entwurfBin", "declPath", "addressEntwurfBin"] : ["entwurfBin", "declPath"]) {
 		const v = raw[k];
 		if (typeof v !== "string" || !path.isAbsolute(v) || path.normalize(v) !== v) {
 			throw new Error(`entwurf plugin: ${k} must be an absolute, normalized path (got ${JSON.stringify(v)})`);
@@ -77,7 +82,55 @@ export function parsePluginConfig(raw) {
 	if (typeof raw.scope !== "string" || !/^[a-z0-9][a-z0-9-]{0,62}$/.test(raw.scope)) {
 		throw new Error(`entwurf plugin: scope must match /^[a-z0-9][a-z0-9-]{0,62}$/ (got ${JSON.stringify(raw.scope)})`);
 	}
-	return { entwurfBin: raw.entwurfBin, declPath: raw.declPath, scope: raw.scope };
+	return {
+		entwurfBin: raw.entwurfBin,
+		declPath: raw.declPath,
+		scope: raw.scope,
+		...(addressEnabled ? { addressEntwurfBin: raw.addressEntwurfBin } : {}),
+	};
+}
+
+/** The operator trusts the configured Gateway. No command text selects a session or a scope. */
+export async function executeAddress(config, ctx, run) {
+	const noAddress = { text: "No Entwurf address is available for this conversation." };
+	if (ctx?.isAuthorizedSender !== true) return noAddress;
+	if (ctx.args !== undefined && typeof ctx.args !== "string") return noAddress;
+	if (ctx.args?.trim())
+		return { text: "Usage: /entwurf (no arguments). This command does not register a conversation." };
+	if (!config.addressEntwurfBin) return { text: "Entwurf address lookup is not configured for this Gateway." };
+	const { agentId, sessionKey, sessionId, sessionTarget } = ctx;
+	if (
+		typeof agentId !== "string" ||
+		!agentId ||
+		typeof sessionKey !== "string" ||
+		!sessionKey ||
+		typeof sessionId !== "string" ||
+		!sessionId ||
+		sessionTarget?.agentId !== agentId ||
+		sessionTarget?.sessionKey !== sessionKey ||
+		sessionTarget?.sessionId !== sessionId
+	)
+		return noAddress;
+
+	try {
+		const result = await run([config.addressEntwurfBin, "openclaw-address", "--decl", config.declPath], {
+			timeoutMs: 5_000,
+			input: JSON.stringify({ scope: config.scope, agentId, sessionKey }),
+		});
+		if (result?.code !== 0 || typeof result.stdout !== "string") return noAddress;
+		const receipt = JSON.parse(result.stdout);
+		if (
+			!receipt ||
+			typeof receipt !== "object" ||
+			Object.keys(receipt).length !== 1 ||
+			typeof receipt.gardenId !== "string" ||
+			!GARDEN_ID.test(receipt.gardenId)
+		)
+			return noAddress;
+		return { text: receipt.gardenId };
+	} catch {
+		return noAddress;
+	}
 }
 
 /** Model arguments → claim fields. Throws a tool error on bad input; nothing is started. */

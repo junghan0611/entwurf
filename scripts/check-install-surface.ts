@@ -729,9 +729,9 @@ const operatorCmds = [...targets].filter(([cmd, ts]) => !isDevGate(cmd) && ts.le
 		// #160 S5.4 D1: the mutant execution coordinate of the openclaw lane, right after the remote-pair one.
 		{
 			after: "  entwurf check-remote-pair-beside    # ",
-			line: "  entwurf check-openclaw-beside       # #160 mutant execution coordinate (VERIFY rule 3): run_vitest over the seven OpenClaw beside tests (scope declaration, receive adapter, birth, send claim, send entry round trip, home receipt judge, plugin send core) — the gate argv of the openclaw claims. Same files check-tests-beside-behavior already runs.",
+			line: "  entwurf check-openclaw-beside       # #160 mutant execution coordinate (VERIFY rule 3): run_vitest over the OpenClaw beside tests (scope declaration, receive adapter, birth, send claim, send entry round trip, home receipt judge, and the address entry and plugin send/lookup) — the gate argv of the openclaw claims. Same files check-tests-beside-behavior already runs.",
 			receipt:
-				"run.sh check_openclaw_beside -> run_vitest over openclaw-citizens, native-push/openclaw-gateway, openclaw-birth, openclaw-send, openclaw-send-roundtrip, openclaw-home-receipt and plugins/openclaw/core tests (#160 S5.4, S6.5)",
+				"run.sh check_openclaw_beside -> run_vitest over openclaw-citizens, native-push/openclaw-gateway, openclaw-birth, openclaw-send, openclaw-send-roundtrip, openclaw-home-receipt, openclaw-address and plugins/openclaw core/address tests (#160 S5.4, S6.5)",
 		},
 		// #163 S7: the ACP steer mutant execution coordinate; it sits right before the runner one.
 		{
@@ -790,6 +790,12 @@ const operatorCmds = [...targets].filter(([cmd, ts]) => !isDevGate(cmd) && ts.le
 		},
 		{
 			after: "  entwurf openclaw-send               # ",
+			line: "  entwurf openclaw-address --decl <path>      # Read-only entry for the operator's own OpenClaw Gateway. The path must exactly match this host's absolute openclaw-citizens.json. Reads one {scope,agentId,sessionKey} claim on stdin. No registration, liveness probe, or dispatch. Local process trust, not a caller authentication API. EXIT: 0 one JSON {gardenId} (exact declared V3 address or null); 2 invalid argv, declaration or claim; 1 store unavailable or ambiguous. Nonzero exits write a diagnostic to stderr only.",
+			receipt:
+				"run.sh openclaw-address -> scripts/openclaw-address.ts -> readOpenclawAddress: canonical declaration, exact claim, strict store; 0 JSON, 2 invalid, 1 store unavailable. Compiled twin for consumers.",
+		},
+		{
+			after: "  entwurf openclaw-address --decl <path>      # ",
 			line: "  entwurf openclaw-birth              # #160: the one writer of `openclaw` records. Checks the key against this host's openclaw-citizens.json, requires the declared Gateway's sessions.describe to answer alive, then upserts openclaw:<scope>:<sessionKey> idempotently (a re-birth attaches to the same garden id). --cwd is explicit, absolute and normalized; the directory's existence is not checked (no OpenClaw read RPC returns a session root). Prints one JSON line {action,gardenId,nativeSessionId,cwd}; any refusal throws (exit 1); wrong argv exit 2 (--scope <s> --session-key <agent:<id>:<key>> --cwd <absolute normalized path>)",
 			receipt:
 				"run.sh `openclaw-birth)` arm -> scripts/openclaw-birth.ts: exactly --scope/--session-key/--cwd else usage exit 2; birthOpenclawCitizen declaration -> adapter probe alive -> upsert, refusals throw (exit 1); prints {action,gardenId,nativeSessionId,cwd} (#160)",
@@ -1196,9 +1202,11 @@ const operatorCmds = [...targets].filter(([cmd, ts]) => !isDevGate(cmd) && ts.le
 	// two vendor-config inverses (uninstall-omp-mcp, uninstall-omp-config); the two kept
 	// `uninstall-omp-*` arms sit under one comment naming them a one-time transition surface
 	// (138 -> 122 labels, re-reviewed: no label added; the two that were debt left the debt set).
-	const REVIEWED_CASE_SHA256 = "09f51cb9a3b5728a076b365ae02b673cbba59ed191c29bb38bd938367489338a";
+	// OpenClaw address lookup: one new described `openclaw-address)` arm (122 -> 123 labels).
+	// Removing that exact five-line arm recovers the previous pinned dispatch bytes.
+	const REVIEWED_CASE_SHA256 = "8b3ae4447d0e8b246326f32202542e9f48e8ad17371d3730e1ccf376f098d5c7";
 	ok(
-		"[QK:CLI-HELP-DISPATCH-REVIEWED] S9h the case the operator labels are read from is the reviewed ce92dc7 case plus its reviewed #153, #157, #160, #151, #173 and OMP-removal amendments, byte for byte",
+		"[QK:CLI-HELP-DISPATCH-REVIEWED] S9h the case the operator labels are read from is the reviewed ce92dc7 case plus its reviewed #153, #157, #160, #151, #173, OMP-removal and OpenClaw-address amendments, byte for byte",
 		start > 0 && caseAt > start && sha256(RUN_SH.slice(caseAt, end)) === REVIEWED_CASE_SHA256,
 		"the top-level case changed: re-review its labels against ENTWURF-CLI.json and the debt below, then move the pin",
 	);

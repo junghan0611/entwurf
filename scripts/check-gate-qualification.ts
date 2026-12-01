@@ -3537,7 +3537,7 @@ let manifestCount: number;
 		"qualification-ledger": 42,
 		"mux-resume-call": 21,
 		"resume-cli": 71,
-		openclaw: 37,
+		openclaw: 40,
 		"probe-ordering": 1,
 		"release-gate": 21,
 		"remote-pair-display": 3,

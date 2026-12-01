@@ -604,6 +604,59 @@ This lets declared pairs of existing citizens on two or more hosts reach each ot
 
 While the bytes and the file disagree, **every** `entwurf_v2` call of that host's bridges is refused, local targets included, because the file is read before the target is classified. That applies either way: new code with the old file, or old code with the new file. Keep that window short, and do not hide it with a fallback. The other host can stay on its own release and file until it converts. The claim, SSH argv, exit codes and receipt did not change, so the two hosts should still interoperate, but that mixed state has not been measured, and neither has any exchange over the new file.
 
+## 2d. Optional OpenClaw native plugin (#160)
+
+On an already installed OpenClaw Gateway host, locate the directory of your
+exact installed `@junghanacs/entwurf` version. Verify that it contains both
+`plugins/openclaw/openclaw.plugin.json` and
+`mcp/entwurf-bridge/dist/scripts/openclaw-send.js`.
+Published `0.70.0` does not contain the OpenClaw plugin.
+If either file is missing, stop: this package cannot supply the two halves.
+
+For a fresh install, use a real interactive terminal on the Gateway host.
+Review the exact artifact and its declared capabilities, then explicitly accept
+those capabilities and answer OpenClaw's non-ClawHub source confirmation:
+
+```bash
+openclaw plugins install --accept-capabilities /absolute/path/to/node_modules/@junghanacs/entwurf/plugins/openclaw
+```
+
+Do not use a checkout or another installed version. Do not bypass the fresh
+install's source confirmation with `--force`. Configure the plugin with the
+absolute `entwurfBin` from this installation (or the existing operator-owned
+wrapper for a split Gateway/store), the store's absolute `declPath`, and its
+declared Gateway `scope`. Retain OpenClaw's own enablement and trust procedure;
+inspect the Gateway's loaded source and state rather than taking an install
+receipt as a runtime receipt. Installation does not register a citizen, widen
+permissions, or test delivery. See [Delivery](../DELIVERY.md#current-matrix).
+
+The local-path installer makes a managed copy. Upgrading the npm package alone
+neither replaces that copy nor activates new bytes. Plan replacement of the
+same plugin ID in a separate approved maintenance window: use the official
+OpenClaw update or reinstall procedure applicable to its recorded install
+source, review any source and capability consent, and verify that the loaded
+plugin matches the exact artifact of the installed Entwurf entry. The fresh
+install proof does not cover upgrade, replacement, or activation of replacement
+bytes. Entwurf automates none of these steps.
+
+To enable `/entwurf` lookup, verify that this exact installed package contains
+`mcp/entwurf-bridge/dist/scripts/openclaw-address.js`, then set `addressEntwurfBin`
+to the absolute standard launcher for that package on the Gateway/store host.
+The Gateway process's `HOME` (or explicit `PI_CODING_AGENT_DIR`) must resolve to
+this store and exactly the configured `declPath`; the send-only `entwurfBin`
+wrapper is not reused or extended. The operator trusts this Gateway to name the
+current conversation; OpenClaw's normal command authorization stays in force.
+For an existing conversation already registered by the operator with
+`entwurf openclaw-birth` (exact declaration and pin required), `/entwurf` shows
+only its garden ID. Arguments, including `link`, are not supported. Lookup
+neither registers a session nor sends a message to a sibling. Without the address
+launcher setting, the command says lookup is not configured. No match and lookup
+failures give the same no-address reply without exposing diagnostics.
+
+A garden ID is an address, not a credential. The reply can be stored in this
+conversation and included if an authorized user later publishes the transcript
+under OpenClaw's existing publication policy. Lookup never publishes anything.
+
 ## 3. Optional Claude Code native citizen
 
 This rail is CERTIFIED on Linux; on macOS it is NOT CERTIFIED — pending physical

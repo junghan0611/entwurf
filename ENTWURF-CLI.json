@@ -346,7 +346,7 @@
 				{
 					"synopsis": "check-openclaw-beside",
 					"column": 38,
-					"summary": "#160 mutant execution coordinate (VERIFY rule 3): run_vitest over the seven OpenClaw beside tests (scope declaration, receive adapter, birth, send claim, send entry round trip, home receipt judge, plugin send core) — the gate argv of the openclaw claims. Same files check-tests-beside-behavior already runs."
+					"summary": "#160 mutant execution coordinate (VERIFY rule 3): run_vitest over the OpenClaw beside tests (scope declaration, receive adapter, birth, send claim, send entry round trip, home receipt judge, and the address entry and plugin send/lookup) — the gate argv of the openclaw claims. Same files check-tests-beside-behavior already runs."
 				},
 				{
 					"synopsis": "check-acp-steer",
@@ -1118,6 +1118,11 @@
 					"synopsis": "openclaw-send",
 					"column": 38,
 					"summary": "#160: the claim entry an OpenClaw plugin send tool runs once per call. Reads ONE JSON claim {v,scope,agentId,sessionKey,target,message,wantsReply} on stdin, refuses a (scope, key) outside this host's openclaw-citizens.json or a claim no single `openclaw` record carries before any mutation (a scope limit under the same-OS-account trust model, not authentication), then hands the record-backed sender to the existing v2 dispatch. Ambient sender carriers are never read. EXIT: 0 dispatched / 4 dispatched, the dispatch reported an error / 3 scope refused, or no `openclaw` record carries the claim / 2 --decl is not this host's declaration, the declaration is absent or broken, or the claim is invalid (JSON receipt), or wrong argv (usage on stderr, no receipt) / 1 uncaught dispatch or store throw, including a store where two records carry one native id (the strict listing refuses; no receipt; the plugin reads it as indeterminate) (--decl <absolute openclaw-citizens.json>)"
+				},
+				{
+					"synopsis": "openclaw-address --decl <path>",
+					"column": 46,
+					"summary": "Read-only entry for the operator's own OpenClaw Gateway. The path must exactly match this host's absolute openclaw-citizens.json. Reads one {scope,agentId,sessionKey} claim on stdin. No registration, liveness probe, or dispatch. Local process trust, not a caller authentication API. EXIT: 0 one JSON {gardenId} (exact declared V3 address or null); 2 invalid argv, declaration or claim; 1 store unavailable or ambiguous. Nonzero exits write a diagnostic to stderr only."
 				},
 				{
 					"synopsis": "openclaw-birth",

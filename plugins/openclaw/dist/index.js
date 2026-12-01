@@ -1,5 +1,5 @@
 /**
- * entwurf OpenClaw plugin entry (entwurf #160). Hand-written canonical source, not a build output. Registers the one send tool; all behavior is in
+ * entwurf OpenClaw plugin entry (entwurf #160). Hand-written canonical source, not a build output. Registers the send tool and read-only command; behavior is in
  * `core.js`. Registration shape follows the 11.3 lab probe that measured the tool ctx
  * ([측정] S1 M1: `contextVersion: 2`, factory + execute both carry agentId/sessionKey/sessionId).
  *
@@ -9,7 +9,14 @@
  */
 
 import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
-import { executeSend, parsePluginConfig, TOOL_DESCRIPTION, TOOL_NAME, TOOL_PARAMETERS } from "./core.js";
+import {
+	executeAddress,
+	executeSend,
+	parsePluginConfig,
+	TOOL_DESCRIPTION,
+	TOOL_NAME,
+	TOOL_PARAMETERS,
+} from "./core.js";
 
 export default definePluginEntry({
 	id: "entwurf",
@@ -18,6 +25,13 @@ export default definePluginEntry({
 	register(api) {
 		const config = parsePluginConfig(api.pluginConfig);
 		const run = (argv, opts) => api.runtime.system.runCommandWithTimeout(argv, opts);
+		api.registerCommand({
+			name: "entwurf",
+			description: "Show this conversation's Entwurf address without registering it.",
+			requireAuth: true,
+			acceptsArgs: true,
+			handler: (ctx) => executeAddress(config, ctx, run),
+		});
 		api.registerTool(
 			{
 				contextVersion: 2,

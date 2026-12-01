@@ -1,7 +1,7 @@
 {
 	"id": "entwurf",
 	"name": "Entwurf",
-	"description": "Lets this OpenClaw session send to a garden sibling as its own record-backed citizen (entwurf #160). Send only: receiving is the entwurf core's native-push adapter.",
+	"description": "Send as this OpenClaw session's record-backed citizen and optionally show its address. Receiving stays on the Entwurf core's native-push adapter.",
 	"version": "0.1.0",
 	"configSchema": {
 		"type": "object",
@@ -11,6 +11,10 @@
 			"entwurfBin": {
 				"type": "string",
 				"description": "Absolute path, as the Gateway process sees it, of the program that runs `entwurf openclaw-send` on the host that owns the garden store: the launcher itself, or an operator wrapper that reaches it. A wrapper refusing before the entry prints one {\"kind\":\"invalid\"} line and exits 2."
+			},
+			"addressEntwurfBin": {
+				"type": "string",
+				"description": "Optional absolute path to the standard installed Entwurf launcher on the Gateway/store host; enables /entwurf address lookup. Does not use or extend the send wrapper."
 			},
 			"declPath": {
 				"type": "string",
