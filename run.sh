@@ -1598,7 +1598,9 @@ check_openclaw_beside() {
   # #160 S5.4: the execution coordinate for the OpenClaw claims (VERIFY 「Four rules」 rule 3). Not a
   # discovery path — check-tests-beside-behavior already finds these files. Every openclaw QK lives
   # in one of them, so one mutant re-runs these files rather than every beside test.
-  run_vitest pi-extensions/lib/openclaw-citizens.test.ts pi-extensions/lib/native-push/openclaw-gateway.test.ts pi-extensions/lib/openclaw-birth.test.ts pi-extensions/lib/openclaw-send.test.ts pi-extensions/lib/openclaw-send-roundtrip.test.ts pi-extensions/lib/openclaw-home-receipt.test.ts pi-extensions/lib/openclaw-address.test.ts plugins/openclaw/core.test.mjs plugins/openclaw/address.test.mjs
+  # Qualification snapshots link the dependency root. This lane must not write Vite's
+  # bundled config or Vitest's result cache into that shared tree.
+  run_vitest --configLoader runner --no-cache pi-extensions/lib/openclaw-citizens.test.ts pi-extensions/lib/native-push/openclaw-gateway.test.ts pi-extensions/lib/openclaw-birth.test.ts pi-extensions/lib/openclaw-send.test.ts pi-extensions/lib/openclaw-send-roundtrip.test.ts pi-extensions/lib/openclaw-home-receipt.test.ts pi-extensions/lib/openclaw-address.test.ts plugins/openclaw/core.test.mjs plugins/openclaw/address.test.mjs
 }
 
 check_openclaw_home_receipt() {
@@ -3790,6 +3792,46 @@ check_pack() {
   # The remaining three — actual `npm pack`, `tar -tf`, and local
   # install smoke from the packed tarball — are covered by
   # check_pack_install() below (commit 9e2a2ca, Phase 2.3 closeout).
+  # The qualification snapshot links node_modules to the origin. Detect that
+  # layout directly: pnpm's prepack verification needs real project-local deps.
+  # Copy CURRENT tracked bytes (including the mutant, not HEAD) and prepared
+  # content/store metadata into a disposable input. Regular physical roots use
+  # the standard gate below; nothing writes through the snapshot dependency link.
+  if [ -L "$REPO_DIR/node_modules" ]; then
+    (
+      set -euo pipefail
+      local candidate seed=${QUALIFICATION_PACK_PNPM_SEED:-}
+      if [[ "$seed" != /* || ! -d "$seed/store" || ! -d "$seed/cache" || -L "$seed" || -L "$seed/store" || -L "$seed/cache" ]]; then
+        fail "[check-pack] qualification provisioning: set QUALIFICATION_PACK_PNPM_SEED to a prepared absolute directory with pnpm store/ and cache/ (no product verdict)"
+        exit 1
+      fi
+      candidate=$(mktemp -d -t entwurf-pack-candidate.XXXXXX) || {
+        fail "[check-pack] qualification provisioning: cannot create disposable input (no product verdict)"
+        exit 1
+      }
+      trap 'rm -rf -- "$candidate"' EXIT
+      if ! git -C "$REPO_DIR" ls-files -z | tar -C "$REPO_DIR" --null -T - -cf - | tar -C "$candidate" -xf -; then
+        fail "[check-pack] qualification provisioning: cannot copy current tracked input (no product verdict)"
+        exit 1
+      fi
+      if ! cp -a --reflink=auto -- "$seed/store" "$candidate/.pnpm-store" ||
+        ! cp -a --reflink=auto -- "$seed/cache" "$candidate/.pnpm-cache" || ! cd "$candidate"; then
+        fail "[check-pack] qualification provisioning: cannot prepare private pnpm store/cache copy (no product verdict)"
+        exit 1
+      fi
+      export pnpm_config_store_dir="$candidate/.pnpm-store" pnpm_config_offline=true XDG_CACHE_HOME="$candidate/.pnpm-cache"
+      if ! pnpm install --store-dir "$pnpm_config_store_dir" --offline --frozen-lockfile --ignore-scripts; then
+        fail "[check-pack] qualification provisioning: frozen offline dependency setup failed (no product verdict)"
+        exit 1
+      fi
+      if [ ! -d node_modules ] || [ -L node_modules ]; then
+        fail "[check-pack] qualification provisioning: expected a physical candidate dependency root (no product verdict)"
+        exit 1
+      fi
+      bash run.sh check-pack
+    )
+    return $?
+  fi
   # Intent + policy live in NEXT.md Phase 2.3.
   section "pack invariants (dry-run)"
 

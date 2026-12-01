@@ -780,9 +780,23 @@ const PEERS = JSON.stringify({
 // ── the plugin stays out of the npm artifact ────────────────────────────────
 {
 	const pkg = JSON.parse(fs.readFileSync(path.join(REPO, "package.json"), "utf8")) as { files?: string[] };
+	// #160: the ONLY `plugins…` entries package.json may ship are the four authored OpenClaw files, as exact
+	// literals. The boundary is the old one — every entry that starts with "plugins" (a Herdr path, a bare
+	// directory, `plugins/**`, `plugins*/**`, a brace glob, a fifth OpenClaw file) is an unexpected plugin
+	// entry — minus exactly those four, because the Herdr plugin, its runner and its re-export live only in a
+	// checkout (herdr owns that lifecycle, not npm). Completeness and duplicates of the four belong to the
+	// tar exact-set in run.sh (check-pack), not here.
+	const OPENCLAW_SHIPPED = new Set([
+		"plugins/openclaw/openclaw.plugin.json",
+		"plugins/openclaw/package.json",
+		"plugins/openclaw/dist/index.js",
+		"plugins/openclaw/dist/core.js",
+	]);
+	const unexpectedPluginEntry = (files: string[]) =>
+		files.some((f) => f.startsWith("plugins") && !OPENCLAW_SHIPPED.has(f));
 	ok(
-		"plugins/ is not in the package files list (herdr owns this lifecycle, not npm)",
-		!(pkg.files ?? []).some((f) => f.startsWith("plugins")),
+		"plugins/herdr is not in the package files list — plugins/ ships only the four OpenClaw literals (herdr owns this lifecycle, not npm)",
+		!unexpectedPluginEntry(pkg.files ?? []),
 	);
 	ok(
 		"the README documents the link and install lines",

@@ -142,6 +142,19 @@ function makeSandbox(bin: string): Sandbox {
 	for (const dir of [".config", ".state", ".data", ".cache", "pi-agent"]) {
 		fs.mkdirSync(path.join(root, dir), { recursive: true });
 	}
+	// Fixture config, nothing else: herdr 0.9.5's own documented `[update]` keys (its default config.toml
+	// template: "Check herdr.dev for new Herdr versions in the background" / "Check herdr.dev for remote
+	// agent-detection manifest updates in the background"). `[측정 2026-12-01]` in an offline sandbox the
+	// server's two background checks each spawned a `curl` child (`…/latest.json` --retry 3 --connect-timeout 10
+	// --max-time 20; `…/agent-detection/index.toml` --retry 2 --connect-timeout 5 --max-time 15); the first
+	// outlived `server stop`, so HS-NO-RESIDUE counted a process the gate never asked for, and the second ended
+	// only by timing. A private server has nothing to look up: both checks are off here. Every judgment below
+	// and the operator's own config are untouched.
+	fs.mkdirSync(path.join(root, ".config", "herdr"), { recursive: true });
+	fs.writeFileSync(
+		path.join(root, ".config", "herdr", "config.toml"),
+		"[update]\nversion_check = false\nmanifest_check = false\n",
+	);
 	// The ONE seed: this checkout, registered as a pi package, so the extension under test is
 	// the source in this working tree and not an installed copy of some other version.
 	fs.writeFileSync(path.join(agentDir, "settings.json"), `${JSON.stringify({ packages: [REPO_DIR] }, null, 2)}\n`);

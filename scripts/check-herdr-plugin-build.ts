@@ -306,6 +306,20 @@ function drive(
 		.filter((l) => l.startsWith("command ="))
 		.map((l) => l.trim());
 	const shipped = (JSON.parse(fs.readFileSync(path.join(REPO, "package.json"), "utf8")) as { files: string[] }).files;
+	// #160: the ONLY `plugins…` entries package.json may ship are the four authored OpenClaw files, as exact
+	// literals. The boundary is the old one — every entry that starts with "plugins" (a Herdr path, a bare
+	// directory, `plugins/**`, `plugins*/**`, a brace glob, a fifth OpenClaw file) is an unexpected plugin
+	// entry — minus exactly those four, because the Herdr plugin, its runner and its re-export live only in a
+	// checkout (herdr owns that lifecycle, not npm). Completeness and duplicates of the four belong to the
+	// tar exact-set in run.sh (check-pack), not here.
+	const OPENCLAW_SHIPPED = new Set([
+		"plugins/openclaw/openclaw.plugin.json",
+		"plugins/openclaw/package.json",
+		"plugins/openclaw/dist/index.js",
+		"plugins/openclaw/dist/core.js",
+	]);
+	const unexpectedPluginEntry = (files: string[]) =>
+		files.some((f) => f.startsWith("plugins") && !OPENCLAW_SHIPPED.has(f));
 	const forbidden = ["[[startup]]", "[[events]]", "[[actions]]", "[[link_handlers]]"].filter((s) =>
 		manifest.includes(`\n${s}`),
 	);
@@ -314,13 +328,13 @@ function drive(
 			"shell string — and the runner is a CHECKOUT file that the npm package deliberately does not ship, because a " +
 			"build only ever runs in a checkout while everything that must outlive Herdr's uninstall lives under " +
 			"`scripts/`. The sections this plugin refuses are still absent: a startup hook would volunteer on every " +
-			`server start and an event hook is exactly where a watcher would grow (build-sections=${buildSections} commands=${JSON.stringify(commandLines)} forbidden=${JSON.stringify(forbidden)} plugins-shipped=${shipped.some((f) => f.startsWith("plugins"))})`,
+			`server start and an event hook is exactly where a watcher would grow (build-sections=${buildSections} commands=${JSON.stringify(commandLines)} forbidden=${JSON.stringify(forbidden)} unexpected-plugin-entry=${unexpectedPluginEntry(shipped)})`,
 		buildSections === 1 &&
 			commandLines.includes('command = ["node", "lib/build.mjs"]') &&
 			commandLines.length === 2 &&
 			forbidden.length === 0 &&
 			fs.existsSync(RUNNER) &&
-			!shipped.some((f) => f.startsWith("plugins")) &&
+			!unexpectedPluginEntry(shipped) &&
 			shipped.includes("scripts/"),
 	);
 }

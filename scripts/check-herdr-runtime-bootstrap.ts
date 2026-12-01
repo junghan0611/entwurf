@@ -310,6 +310,20 @@ function install(
 // ── 1. the shipped owner is the only implementation ────────────────────────────
 {
 	const shipped = (JSON.parse(fs.readFileSync(path.join(REPO, "package.json"), "utf8")) as { files: string[] }).files;
+	// #160: the ONLY `plugins…` entries package.json may ship are the four authored OpenClaw files, as exact
+	// literals. The boundary is the old one — every entry that starts with "plugins" (a Herdr path, a bare
+	// directory, `plugins/**`, `plugins*/**`, a brace glob, a fifth OpenClaw file) is an unexpected plugin
+	// entry — minus exactly those four, because the Herdr plugin, its runner and its re-export live only in a
+	// checkout (herdr owns that lifecycle, not npm). Completeness and duplicates of the four belong to the
+	// tar exact-set in run.sh (check-pack), not here.
+	const OPENCLAW_SHIPPED = new Set([
+		"plugins/openclaw/openclaw.plugin.json",
+		"plugins/openclaw/package.json",
+		"plugins/openclaw/dist/index.js",
+		"plugins/openclaw/dist/core.js",
+	]);
+	const unexpectedPluginEntry = (files: string[]) =>
+		files.some((f) => f.startsWith("plugins") && !OPENCLAW_SHIPPED.has(f));
 	const reexport = fs.readFileSync(PLUGIN_REEXPORT, "utf8");
 	const code = reexport
 		.replace(/\/\*[\s\S]*?\*\//g, "")
@@ -324,9 +338,9 @@ function install(
 			"the plugin-side file is a re-export and NOTHING else: Herdr's `plugin uninstall` deletes the checkout this " +
 			"plugin sits in and calls no cleanup hook, so the code that retires the runtime and undoes an activation has " +
 			"to outlive that deletion, and a second copy would let an uninstall read back a schema a different " +
-			`implementation wrote (scripts-shipped=${shipped.includes("scripts/")} plugins-shipped=${shipped.some((f) => f.startsWith("plugins"))} reexport-lines=${code.length} surfaces-identical=${surfaces})`,
+			`implementation wrote (scripts-shipped=${shipped.includes("scripts/")} unexpected-plugin-entry=${unexpectedPluginEntry(shipped)} reexport-lines=${code.length} surfaces-identical=${surfaces})`,
 		shipped.includes("scripts/") &&
-			!shipped.some((f) => f.startsWith("plugins")) &&
+			!unexpectedPluginEntry(shipped) &&
 			code.length === 1 &&
 			code[0] === 'export * from "../../../scripts/herdr-runtime.mjs";' &&
 			surfaces &&

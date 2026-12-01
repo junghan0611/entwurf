@@ -10,7 +10,7 @@ const none = { text: "No Entwurf address is available for this conversation." };
 const ok = () => ({ code: 0, stdout: `${JSON.stringify({ gardenId: address })}\n` });
 
 describe("/entwurf address lookup", () => {
-	test("OPENCLAW-ADDRESS-CURRENT-SESSION: passes only the exact host session and configured scope", async () => {
+	test("passes the exact host session and configured scope", async () => {
 		const run = vi.fn(ok);
 		expect(await executeAddress(config, { ...ctx, commandBody: "/entwurf agent:other:private" }, run)).toEqual({
 			text: address,
@@ -22,11 +22,16 @@ describe("/entwurf address lookup", () => {
 				input: '{"scope":"desk","agentId":"desk","sessionKey":"agent:desk:shared"}',
 			},
 		);
-		run.mockClear();
-		expect(
-			await executeAddress(config, { ...ctx, sessionKey: "agent:desk:private" }, run),
-			"[QK:OPENCLAW-ADDRESS-CURRENT-SESSION]",
-		).toEqual(none);
+	});
+
+	test("[QK:OPENCLAW-ADDRESS-CURRENT-SESSION] a mismatched key never reaches the lookup entry", async () => {
+		const run = vi.fn(ok);
+		expect(await executeAddress(config, { ...ctx, sessionKey: "agent:desk:private" }, run)).toEqual(none);
+		expect(run).not.toHaveBeenCalled();
+	});
+
+	test("absent, stale, or unauthorized command context never starts lookup", async () => {
+		const run = vi.fn(ok);
 		expect(await executeAddress(config, { ...ctx, sessionId: "before-reset" }, run)).toEqual(none);
 		expect(await executeAddress(config, { ...ctx, sessionTarget: undefined }, run)).toEqual(none);
 		expect(await executeAddress(config, { ...ctx, isAuthorizedSender: false }, run)).toEqual(none);
