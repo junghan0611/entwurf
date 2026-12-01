@@ -37,10 +37,15 @@
 		},
 		{
 			"claim": "VERSION-MENTIONS-HERDR-LOCK",
-			"title": "the Herdr runtime lock moves without its README npm pin, leaving the installation description on the previous artifact",
+			"title": "the lock switches to npm but the README does not declare an active npm pin",
 			"subject": "plugins/herdr/runtime-lock.json",
-			"find": ["\"version\": \"0.70.0\""],
-			"replace": ["\"version\": \"0.64.2\""],
+			"find": ["\"source\": \"herdr-checkout\",", "\t\"repository\": \"junghan0611/entwurf\""],
+			"replace": [
+				"\"source\": \"npm\",",
+				"\t\"name\": \"@junghanacs/entwurf\",",
+				"\t\"version\": \"0.70.0\",",
+				"\t\"integrity\": \"sha512-Jhie3JMuI4Up4UebHFuSf9gXuR33VO8uaVxeDF2B7xkpT/RJNvIAPxcQC4pWH1ofh7Ftm+CutZhTDCBw6vWPxg==\""
+			],
 			"gate": ["bash", "run.sh", "check-dep-versions"],
 			"timeoutSeconds": 300,
 			"signature": "[QK:VERSION-MENTIONS-HERDR-LOCK]",
