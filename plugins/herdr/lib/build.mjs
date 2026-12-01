@@ -56,11 +56,10 @@ import { describeRefusedComponents, preflightSelectedComponents } from "../../..
 import { HERDR_AGENT_START_BACKENDS, MODEL_SYNTAX_EXAMPLE, RAIL_ENTRY_NOTE } from "../../../scripts/herdr-rails.mjs";
 import {
 	artifactCompleteness,
-	bootstrapRuntime,
+	beginRuntimeTransaction,
 	readCertifiedJournal,
 	readCheckoutPackageSpec,
 	readRuntimeLock,
-	requestedArtifactIdentity,
 	resolveRuntimeLayout,
 	sameArtifactRequest,
 } from "../../../scripts/herdr-runtime.mjs";
@@ -249,13 +248,14 @@ function describeEntries(entries) {
  *          `rebind`, and `rebind` is an INTENT, not a mutation.
  */
 export function certifyActivationPlan(env, { lock, checkoutRoot, requested: requestedBackends, resolveCommit }) {
+	const transaction = beginRuntimeTransaction({ env, lock, checkoutRoot, resolveCommit });
+	return planExactActivation(env, requestedBackends, transaction.requested);
+}
+
+function planExactActivation(env, requestedBackends, requested) {
 	const runtime = resolveRuntimeLayout(env);
 	const activation = resolveActivationLayout(env);
 	const roots = resolveComponentRoots(env);
-	const requested =
-		resolveCommit === undefined
-			? requestedArtifactIdentity({ lock, checkoutRoot })
-			: requestedArtifactIdentity({ lock, checkoutRoot, resolveCommit });
 	const current = runtimeIdentityOnDisk(readCertifiedJournal(runtime));
 	const ledger = readCertifiedLedger(activation);
 	if (ledger !== null) {
@@ -409,12 +409,13 @@ function runBuildReported(env, deps, progress) {
 	// D1 — read-only authority, BEFORE the first byte of runtime work. A refusal here leaves the
 	// runtime, its journal, our cache, the ledger and both harnesses' bytes exactly as found.
 	progress.step(`planning activation for ${profile.activate.join(", ")}`);
-	const plan = certifyActivationPlan(env, {
+	const transaction = beginRuntimeTransaction({
+		env,
 		lock,
 		checkoutRoot: CHECKOUT_ROOT,
-		requested: profile.activate,
 		resolveCommit: deps.resolveCommit,
 	});
+	const plan = planExactActivation(env, profile.activate, transaction.requested);
 	const plannedName = readCheckoutPackageSpec(CHECKOUT_ROOT).name;
 	const plannedRoot = prospectivePackageRoot(resolveRuntimeLayout(env).activeDir, plannedName);
 	certifyComponentOwners(env, {
@@ -428,9 +429,8 @@ function runBuildReported(env, deps, progress) {
 		`fetching and installing the Entwurf runtime from ${describeRequest(plan.requested)} — this is the long step ` +
 			"(npm acquires the locked artifact; expect minutes of silence)",
 	);
-	const bootstrapArgs = { env, lock, checkoutRoot: CHECKOUT_ROOT };
+	const bootstrapArgs = {};
 	if (deps.acquire !== undefined) bootstrapArgs.acquire = deps.acquire;
-	if (deps.resolveCommit !== undefined) bootstrapArgs.resolveCommit = deps.resolveCommit;
 	// A floor host admits only a candidate whose own reader reads this ledger (#153). Supplied here and
 	// nowhere else: no dependency, flag or environment chooses it. A 2-ledger or no ledger is the
 	// existing path, unobserved.
@@ -439,7 +439,7 @@ function runBuildReported(env, deps, progress) {
 		bootstrapArgs.admitCandidate = (packageRoot) =>
 			certifyCandidateReadsFloor(packageRoot, { ledger: plan.ledger, layout: activation, env, spawn, nodeBin });
 	}
-	const result = bootstrapRuntime(bootstrapArgs);
+	const result = transaction.install(bootstrapArgs);
 	const layout = resolveRuntimeLayout(env);
 
 	// D2 — what landed must be exactly what D1 was admitted for. Anything else means the source

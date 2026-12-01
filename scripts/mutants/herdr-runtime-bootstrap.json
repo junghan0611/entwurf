@@ -3,6 +3,28 @@
 	"lane": "herdr-runtime-bootstrap",
 	"mutants": [
 		{
+			"claim": "HRB-REMOVING-BLOCKS-ACQUIRE",
+			"title": "ignoring removal resolves and reacquires during an owned inverse",
+			"subject": "scripts/herdr-runtime.mjs",
+			"find": ["\tif (certified?.phase === \"removing\") {"],
+			"replace": ["\tif (false && certified?.phase === \"removing\") {"],
+			"gate": ["bash", "run.sh", "check-herdr-runtime-bootstrap"],
+			"timeoutSeconds": 300,
+			"signature": "[QK:HRB-REMOVING-BLOCKS-ACQUIRE]",
+			"signatureSource": "scripts/check-herdr-runtime-bootstrap.ts"
+		},
+		{
+			"claim": "HRB-CHANGED-JOURNAL-BLOCKS-INSTALL",
+			"title": "ignoring changed journal bytes lets a stale plan stage over a different ready artifact",
+			"subject": "scripts/herdr-runtime.mjs",
+			"find": ["\t\t\tif (JSON.stringify(readCertifiedJournal(layout)) !== JSON.stringify(certified)) {"],
+			"replace": ["\t\t\tif (false && JSON.stringify(readCertifiedJournal(layout)) !== JSON.stringify(certified)) {"],
+			"gate": ["bash", "run.sh", "check-herdr-runtime-bootstrap"],
+			"timeoutSeconds": 300,
+			"signature": "[QK:HRB-CHANGED-JOURNAL-BLOCKS-INSTALL]",
+			"signatureSource": "scripts/check-herdr-runtime-bootstrap.ts"
+		},
+		{
 			"claim": "HRB-ONE-SHIPPED-OWNER",
 			"title": "forking any implementation back into the plugin copy recreates the split this move exists to close: Herdr deletes the checkout on uninstall, so an activation written by the shipped owner would be read back by a plugin-side copy that no longer exists — or worse, by one that does and disagrees",
 			"subject": "plugins/herdr/lib/runtime-bootstrap.mjs",
@@ -32,16 +54,11 @@
 			"claim": "HRB-PRE-MUTATION-ORDER",
 			"title": "creating the runtime root before ownership is decided answers 'is this ours?' with this module's own footprint — every later ownership question on that host is then answered by a directory we made while refusing to act",
 			"subject": "scripts/herdr-runtime.mjs",
-			"find": [
-				"\tconst layout = resolveRuntimeLayout(env);",
-				"",
-				"\t// PRE-MUTATION, and that word is literal: not one directory is created before ownership and the"
-			],
+			"find": ["\tconst certified = readCertifiedJournal(layout);", "\tif (certified?.phase === \"removing\") {"],
 			"replace": [
-				"\tconst layout = resolveRuntimeLayout(env);",
 				"\tfs.mkdirSync(layout.runtimeRoot, { recursive: true });",
-				"",
-				"\t// PRE-MUTATION, and that word is literal: not one directory is created before ownership and the"
+				"\tconst certified = readCertifiedJournal(layout);",
+				"\tif (certified?.phase === \"removing\") {"
 			],
 			"gate": ["bash", "run.sh", "check-herdr-runtime-bootstrap"],
 			"timeoutSeconds": 300,

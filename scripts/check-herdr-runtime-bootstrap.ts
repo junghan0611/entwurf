@@ -162,6 +162,14 @@ interface Leaf {
 		resolveCommit?: (root: string) => string;
 		admitCandidate?: unknown;
 	}) => BootstrapResult;
+	beginRuntimeTransaction: (args: {
+		env: NodeJS.ProcessEnv;
+		lock: Lock;
+		checkoutRoot: string;
+		resolveCommit?: () => string;
+	}) => {
+		install: (options: { acquire: () => never }) => BootstrapResult;
+	};
 	removeOwnedRuntime: (args: { env: NodeJS.ProcessEnv }) => { removed: string[]; reason: string | null };
 }
 
@@ -1408,6 +1416,72 @@ function install(
 			shaped.after.active === shaped.before.active &&
 			!shaped.after.staging &&
 			!shaped.after.cache,
+	);
+}
+
+// A removing journal belongs to the inverse. The forward path must not even resolve a checkout.
+{
+	const env = world("txn-removing");
+	const layout = resolveRuntimeLayout(env);
+	install(env);
+	const persisted = JSON.parse(fs.readFileSync(layout.journalPath, "utf8"));
+	fs.writeFileSync(layout.journalPath, JSON.stringify({ ...persisted, phase: "removing" }));
+	const before = fs.readFileSync(layout.journalPath);
+	const tree = treeDigest(layout.runtimeRoot);
+	let lookups = 0;
+	let acquisitions = 0;
+	const code = refusal(() =>
+		bootstrapRuntime({
+			env,
+			lock: CHECKOUT_LOCK,
+			checkoutRoot: fixtureCheckout(CHECKOUT_LOCK),
+			resolveCommit: () => {
+				lookups++;
+				return COMMIT_A;
+			},
+			acquire: () => {
+				acquisitions++;
+				throw new Error("removing transaction reached acquisition");
+			},
+		}),
+	);
+	ok(
+		"[QK:HRB-REMOVING-BLOCKS-ACQUIRE] removal refuses before lookup, acquisition or journal/runtime change",
+		code === "runtime-removal-in-progress" &&
+			lookups === 0 &&
+			acquisitions === 0 &&
+			before.equals(fs.readFileSync(layout.journalPath)) &&
+			tree === treeDigest(layout.runtimeRoot),
+	);
+}
+
+// Between explicit planning and installation a different certified transaction can finish. This
+// checks the snapshot comparison at entry to install, not exclusion of concurrent writers.
+{
+	const env = world("txn-stale-plan");
+	const layout = resolveRuntimeLayout(env);
+	const plan = leaf.beginRuntimeTransaction({ env, lock: LOCK_A, checkoutRoot: fixtureCheckout(LOCK_A) });
+	install(env, LOCK_B);
+	const before = fs.readFileSync(layout.journalPath);
+	const manifest = path.join(layout.activeDir, "node_modules", PACKAGE, "package.json");
+	const active = fs.readFileSync(manifest);
+	let acquisitions = 0;
+	const code = refusal(() =>
+		plan.install({
+			acquire: () => {
+				acquisitions++;
+				throw new Error("stale plan reached acquisition");
+			},
+		}),
+	);
+	ok(
+		"[QK:HRB-CHANGED-JOURNAL-BLOCKS-INSTALL] the stale plan leaves the new ready artifact and journal untouched",
+		code === "runtime-transaction-journal-changed" &&
+			acquisitions === 0 &&
+			before.equals(fs.readFileSync(layout.journalPath)) &&
+			active.equals(fs.readFileSync(manifest)) &&
+			!fs.existsSync(layout.stagingDir) &&
+			!fs.existsSync(layout.previousDir),
 	);
 }
 

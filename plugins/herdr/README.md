@@ -742,8 +742,9 @@ built over, does the ledger still describe the runtime actually standing at the 
 request still cover every activated backend. A refusal there leaves the runtime, its journal, our
 cache, the ledger and both harnesses' bytes exactly as they were found. (An earlier cut bootstrapped
 first and refused afterwards, which left the stable root holding an artifact no record accounted for
-while the run reported failure — and the wiring names that root, not the version.) After the install,
-what landed must be exactly what was admitted; a source that moved in between is a named refusal.
+while the run reported failure — and the wiring names that root, not the version.) Admission and installation use one exact request; the build still checks what landed before activation.
+
+An interrupted acquisition keeps its exact request in the `installing` journal. A later build with a different checkout commit or npm pin (including a different integrity for the same version) refuses before acquisition or swap with `runtime-interrupted-request-conflict`. A retry requires a plugin checkout or lock that still requests the recorded artifact, and the source must still serve it. If the managed shallow checkout has moved away from that commit and the original checkout is unavailable, or the exact npm artifact is unavailable, stop. The journal is not an archive: it does not restore the old checkout, authorize a substitute, or guarantee recovery.
 
 **The selected harnesses' own owners are asked before anything is installed, too (#135).** For each
 backend in `A`, the build runs the same read-only preflight the installed activation verb runs —

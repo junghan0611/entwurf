@@ -105,13 +105,30 @@
 		},
 		{
 			"claim": "HPB-BOOTSTRAP-IDENTITY-EXACT",
-			"title": "skipping the post-bootstrap identity comparison hands the installed activation verb a different artifact than the one this build was admitted for, so it re-judges and passes or fails on a question nobody asked",
+			"title": "starting a second transaction for installation can stage checkout B after admitting A",
 			"subject": "plugins/herdr/lib/build.mjs",
-			"find": ["\tif (!sameArtifactRequest(result.journal.artifactIdentity, plan.requested)) {"],
-			"replace": ["\tif (false && !sameArtifactRequest(result.journal.artifactIdentity, plan.requested)) {"],
+			"find": ["\tconst result = transaction.install(bootstrapArgs);"],
+			"replace": [
+				"\tconst result = beginRuntimeTransaction({ env, lock, checkoutRoot: CHECKOUT_ROOT, resolveCommit: deps.resolveCommit }).install(bootstrapArgs);"
+			],
 			"gate": ["bash", "run.sh", "check-herdr-plugin-build"],
 			"timeoutSeconds": 300,
 			"signature": "[QK:HPB-BOOTSTRAP-IDENTITY-EXACT]",
+			"signatureSource": "scripts/check-herdr-plugin-build.ts"
+		},
+		{
+			"claim": "HPB-INTERRUPTED-FIXED-REQUEST",
+			"title": "ignoring an interrupted fixed request installs B over the retry authority for A",
+			"subject": "scripts/herdr-runtime.mjs",
+			"find": [
+				"\tif (certified?.phase === \"installing\" && !sameArtifactRequest(certified.artifactIdentity, requested)) {"
+			],
+			"replace": [
+				"\tif (false && certified?.phase === \"installing\" && !sameArtifactRequest(certified.artifactIdentity, requested)) {"
+			],
+			"gate": ["bash", "run.sh", "check-herdr-plugin-build"],
+			"timeoutSeconds": 300,
+			"signature": "[QK:HPB-INTERRUPTED-FIXED-REQUEST]",
 			"signatureSource": "scripts/check-herdr-plugin-build.ts"
 		},
 		{

@@ -732,30 +732,83 @@ function drive(
 
 // ── 6b. what landed must be what the authority admitted ───────────────────────
 {
-	const env = world("d1-d2-drift");
+	const env = world("d1-exact");
 	const log = path.join(env.HOME as string, "argv.log");
-	const commits = [COMMIT_A, COMMIT_B, COMMIT_B];
-	let call = 0;
-	const moving = () => commits[Math.min(call++, commits.length - 1)] as string;
-	// Candidate source is a closed, retained branch. This test seam does not expose a caller input:
-	// production `runBuild` reads only the committed lock, while the gate drives the branch whose
-	// identity can move between D1 and D2.
-	const drifted = drive(env, listing({ pi: "current (v8) (/home/u/.pi)" }), {
-		acquire: fixtureAcquire({ activate: "recorder", log }),
-		readRuntimeLock: () => FIXTURE_CHECKOUT_LOCK,
-		resolveCommit: moving,
+	const readRuntimeLock = () => FIXTURE_CHECKOUT_LOCK;
+	const pi = listing({ pi: "current (v8) (/home/u/.pi)" });
+	const acquired = fixtureAcquire({ activate: "recorder", log });
+	const staged: (string | undefined)[] = [];
+	let resolutions = 0;
+	const fresh = drive(env, pi, {
+		readRuntimeLock,
+		resolveCommit: () => (++resolutions === 1 ? COMMIT_A : COMMIT_B),
+		acquire: (args: AcquireArgs) => {
+			staged.push(args.identity.commit);
+			return acquired(args);
+		},
 	});
-	const journal = JSON.parse(fs.readFileSync(journalPathOf(env), "utf8")) as { artifactIdentity: { commit: string } };
-	const activated = fs.existsSync(log) ? fs.readFileSync(log, "utf8").trim() : "";
+	const ready = JSON.parse(fs.readFileSync(journalPathOf(env), "utf8"));
 	ok(
-		"[QK:HPB-BOOTSTRAP-IDENTITY-EXACT] the artifact that lands must be EXACTLY the one the authority check admitted: " +
-			"when the candidate source moves between the judgement and the install, the run refuses by name instead of handing the " +
-			"installed activation verb a different artifact than the one this build was cleared to place — the verb would " +
-			"then re-judge, and pass or fail on a question nobody asked. The refusal is honest about what did happen: the " +
-			`runtime was replaced, and NO activation ran (refusal=${drifted.refusal} landed=${journal.artifactIdentity.commit.slice(0, 8)} admitted=${COMMIT_A.slice(0, 8)} activations=${JSON.stringify(activated)})`,
-		drifted.refusal === "herdr-build-artifact-drifted" &&
-			journal.artifactIdentity.commit === COMMIT_B &&
-			activated === "",
+		"[QK:HPB-BOOTSTRAP-IDENTITY-EXACT] the fresh successful build resolves the checkout once for admission AND staging, even when the next lookup would return B",
+		fresh.code === 0 &&
+			resolutions === 1 &&
+			staged.length === 1 &&
+			staged[0] === COMMIT_A &&
+			ready.phase === "runtime-ready" &&
+			ready.artifactIdentity.commit === COMMIT_A &&
+			fs.readFileSync(log, "utf8").trim() === "pi",
+	);
+
+	const interrupted = world("interrupted-fixed-checkout");
+	const first = drive(interrupted, pi, {
+		readRuntimeLock,
+		resolveCommit: () => COMMIT_A,
+		acquire: () => {
+			throw new Error("synthetic interruption before swap");
+		},
+	});
+	const journal = () => fs.readFileSync(journalPathOf(interrupted), "utf8");
+	const original = journal();
+	let retries = 0;
+	const attempt = (commit: string) =>
+		drive(interrupted, pi, {
+			readRuntimeLock,
+			resolveCommit: () => commit,
+			acquire: (args: AcquireArgs) => {
+				retries++;
+				return acquired(args);
+			},
+		});
+	const conflict = attempt(COMMIT_B);
+	const untouched = retries === 0 && journal() === original && !fs.existsSync(activeDirOf(interrupted));
+	const matched = attempt(COMMIT_A);
+	const npm = world("interrupted-fixed-npm");
+	drive(npm, pi, {
+		acquire: () => {
+			throw new Error("interrupt exact npm request");
+		},
+	});
+	const npmJournal = fs.readFileSync(journalPathOf(npm), "utf8");
+	let npmAcquisitions = 0;
+	const changedIntegrity = drive(npm, pi, {
+		readRuntimeLock: () => ({ ...FIXTURE_NPM_LOCK, integrity: FIXTURE_OTHER_INTEGRITY }),
+		acquire: () => {
+			npmAcquisitions++;
+			throw new Error("must not stage a different pin");
+		},
+	});
+	ok(
+		"[QK:HPB-INTERRUPTED-FIXED-REQUEST] checkout B cannot adopt interrupted A; retrying from exact A can finish",
+		first.detail.includes("synthetic interruption before swap") &&
+			conflict.refusal === "runtime-interrupted-request-conflict" &&
+			untouched &&
+			matched.code === 0 &&
+			retries === 1 &&
+			JSON.parse(journal()).artifactIdentity.commit === COMMIT_A &&
+			changedIntegrity.refusal === "runtime-interrupted-request-conflict" &&
+			npmAcquisitions === 0 &&
+			fs.readFileSync(journalPathOf(npm), "utf8") === npmJournal &&
+			!fs.existsSync(activeDirOf(npm)),
 	);
 }
 

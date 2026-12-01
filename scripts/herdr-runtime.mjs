@@ -992,14 +992,41 @@ function activePackageName(certified) {
  *
  * @returns frozen `{phase, changed, recovered, journal}`
  */
-export function bootstrapRuntime({
-	env,
-	lock,
-	checkoutRoot = defaultCheckoutRoot(),
-	acquire = acquireArtifact,
-	resolveCommit = resolveCheckoutCommit,
-	admitCandidate,
-}) {
+export function bootstrapRuntime(options) {
+	return beginRuntimeTransaction(options).install(options);
+}
+
+/** Read-only acquisition boundary. The caller admits `requested`; install has no selector. */
+export function beginRuntimeTransaction({ env, lock, checkoutRoot = defaultCheckoutRoot(), resolveCommit }) {
+	const layout = resolveRuntimeLayout(env);
+	const certified = readCertifiedJournal(layout);
+	if (certified?.phase === "removing") {
+		throw new RuntimeBootstrapError("runtime-removal-in-progress", "finish the owned runtime removal before acquiring");
+	}
+	// Both shipped sources are fixed: the plugin's checked-out commit, or its exact npm lock.
+	// An interrupted journal cannot substitute yesterday's request for the one this build owns.
+	const requested = requestedArtifactIdentity({ lock, checkoutRoot, resolveCommit });
+	if (certified?.phase === "installing" && !sameArtifactRequest(certified.artifactIdentity, requested)) {
+		throw new RuntimeBootstrapError(
+			"runtime-interrupted-request-conflict",
+			`retry the interrupted acquisition with its original checkout/lock (${JSON.stringify(certified.artifactIdentity)}); nothing was swapped`,
+		);
+	}
+	return Object.freeze({
+		requested,
+		install: ({ acquire = acquireArtifact, admitCandidate } = {}) => {
+			if (JSON.stringify(readCertifiedJournal(layout)) !== JSON.stringify(certified)) {
+				throw new RuntimeBootstrapError(
+					"runtime-transaction-journal-changed",
+					"the journal changed after acquisition planning",
+				);
+			}
+			return installRequestedRuntime({ env, layout, certified, requested, acquire, admitCandidate });
+		},
+	});
+}
+
+function installRequestedRuntime({ env, layout, certified, requested, acquire, admitCandidate }) {
 	// ADMISSION (#153) is an optional, SYNCHRONOUS observation of the verified candidate, made before
 	// the first rename: return nothing to admit it, throw to refuse it. This module never decides what
 	// is asked — the caller that owns the question supplies it — so it imports nothing to ask it with.
@@ -1010,13 +1037,9 @@ export function bootstrapRuntime({
 			`admitCandidate is ${typeof admitCandidate}; it is a synchronous function or absent`,
 		);
 	}
-	const requested = requestedArtifactIdentity({ lock, checkoutRoot, resolveCommit });
-	const layout = resolveRuntimeLayout(env);
-
 	// PRE-MUTATION, and that word is literal: not one directory is created before ownership and the
 	// disk state have been decided. A module that mkdirs its own root first has answered "is this
 	// ours?" with its own footprint.
-	const certified = readCertifiedJournal(layout);
 	const assessed = assessRuntimeState(layout, certified);
 	if (assessed.state === "path-kind-refused") {
 		throw new RuntimeBootstrapError(
