@@ -877,5 +877,7 @@ Relevant gates, none of which need a Herdr binary unless it says so:
 | `LIVE=1 ./run.sh smoke-herdr-plugin-build-live` | the real `herdr plugin install` journey on the checkout carrier |
 | `LIVE=1 ./run.sh smoke-herdr-raw-install-live` | the first user path, in a clean container, on the npm carrier |
 
-**`plugins/` is not in the `@junghanacs/entwurf` tarball.** This plugin is consumed through Herdr's
-own `plugin link` / `plugin install`, which is the only lifecycle that owns it.
+**`plugins/herdr/` is not in the `@junghanacs/entwurf` tarball.** This plugin is consumed through Herdr's
+own `plugin link` / `plugin install`, which is the only lifecycle that owns it. The tarball's only
+`plugins/` entries are the four authored files of the separate OpenClaw plugin (`plugins/openclaw/`,
+#160); `check-pack` holds that set exact, and the Herdr gates refuse any other `plugins` entry.

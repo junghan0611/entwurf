@@ -365,6 +365,7 @@ waits until ACP holds up in everyday Pi use.
 - [Custom skills](./docs/setup-clean-host.md#custom-skills)
 - [Context carriers](./docs/setup-clean-host.md#context-carriers)
 - [Reuse and compaction](./docs/setup-clean-host.md#session-reuse-and-compaction) — native harness-owned; no transcript hydration
+- [OpenClaw native plugin (optional)](./docs/setup-clean-host.md#2d-optional-openclaw-native-plugin-160) — an OpenClaw Gateway conversation the operator declared exactly and pinned, under the vendor's own auth, becomes a citizen only through a manual `entwurf openclaw-birth`; it then sends as that citizen and reads its garden id with `/entwurf` (read-only; no automatic linking). Not in the published 0.70.0 artifact
 
 ## What this repo owns, and does not
 

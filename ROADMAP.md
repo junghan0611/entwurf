@@ -27,6 +27,17 @@ Pi native `/renew` 코드는 main에 착지했다(`b4971826`; 설계·결정 원
 - **meta-record 이력:** GLG가 이후 agent-config에 meta-record 폴더의 Git 관리를 요청할 계획이다. Entwurf에 저장·자동 커밋을 넣지 않는다.
 - **패키지 소비자:** 스킬이 npm 패키지에 없어 패키지 설치의 `/renew`는 `skill-unavailable`로 거절한다(소스·`files` 판독, 설치 실측 없음). 지금은 의도된 checkout 한정이고(GLG: 리포 스킬, 당장 필요한 건 entwurf 자신), 배포 방식은 정하지 않았다.
 
+## #177 레인 (2026-11-30 ~ 12-01) — Pi 1.7.0 · resume 분리 · OpenClaw 네이티브; handoff 이관
+
+브랜치 handoff `NEXT--177-pi170-resume-here.md`(이 커밋에서 삭제)에서 옮긴 지속 사실. 전문은 `git show 60566d39:NEXT--177-pi170-resume-here.md`(blob `eea17a4a…`)로 읽는다. 거기 인용된 lab 노트(`~/.local/share/entwurf-lab/177/`, `/tmp/a177/`, `/tmp/m177/`)는 oracle 호스트 로컬이라 다른 기계에서 읽을 수 없다; 이 절은 무엇이 착지했고 무엇이 보류인지와 영수증이 어디 있는지만 적는다.
+
+- **A — Pi SDK 1.7.0:** `951afc42`로 착지(checkpoint; push/릴리스는 GLG 게이트). 운영 창(owner 정지, 백업 manifest, 미커밋 window 트리에서 native session id로 재개, 왕복 1회)의 요약은 [docs/durable-native-support.md](./docs/durable-native-support.md) "SDK 1.7.0 boundary (#177)"; 단계 로그는 위 blob의 "A — 운영 창 한 장".
+- **M — resume 모델 drift 가드:** `45fb08da`로 착지; 계약 문구는 AGENTS.md Citizen Identity.
+- **R — resume 표면 분리(사람 CLI "이 터미널" vs 도구 레일): 미착지.** 설계 메모, lock handoff 실험(exp1–exp4), E6 이중 launch 빈칸, H3 가용성 제한, `releaseLock` nonce/unlink 순서 후보는 위 blob의 "NOW" 절. GLG가 R을 다시 열 때만 재개하며, lab n=1 셀은 제품 계약이 아니다.
+- **B — OSC 7577:** #177 본문대로 보류. 유일한 판독은 A 창의 "owner 환경에 토큰 0".
+- **O — OpenClaw `/entwurf` 조회:** #160 레인(`299080e5`, `60566d39`)에 착지 — 읽기 전용 주소 명령, 명시적 `openclaw-birth` 등록, send 전용 래퍼 미재사용. **`/entwurf link`(쓰기)와 "TUI 열기 = 자동 garden 바인딩"은 보류.** 독립 검수 메모는 위 blob의 "O" 절(mailbox id 포함). #177 GitHub 스레드에 대해서는 본문과 handoff가 인용한 댓글 1건 외 주장하지 않는다.
+- **관찰(#177 밖, 2a4beb 2026-11-30):** `run.sh setup <dir>`가 플래그 모양 둘째 인자를 대상 디렉터리로 쓴다. 실제로 걸릴 때만 이슈로.
+
 ## 0.55.0 후보 (2026-11-15) — #160 OpenClaw 집 연결 + ACP steer/compaction; 출하 뒤 몫
 
 브랜치 `160-openclaw`의 handoff(NEXT--160-openclaw.md, 이 커밋에서 삭제)에서 옮긴 지속 사실. 진행 기록은 git history와 [#160](https://github.com/junghan0611/entwurf/issues/160) 스레드에 있다.
@@ -1561,7 +1572,9 @@ v2 필드 `parentGardenId`/`isEntwurf`는 **stray key로 거부된다** — 되�
   네이티브 지원 → wrapper 존재 이유 소멸. npm `@junghan0611/openclaw-pi-shell-acp@0.0.1` deprecate 마킹,
   소스 reference 동결.
   이 닫힌 트랙은 #160과 다른 것이다: #160은 래퍼가 아니라 OpenClaw Gateway 세션을 V3 record-backed
-  native-push 시민으로 세우는 새 브랜치 후보이며, 새 `plugins/openclaw`는 send 도구 하나만 갖는다.
+  native-push 시민으로 세우는 레일이다. 새 `plugins/openclaw`는 send 도구 하나와 읽기 전용 `/entwurf`
+  주소 조회 명령(#177 O)을 갖는다. 조회는 V3 레코드를 쓰지 않고, 시민 등록은 운영자의 명시적
+  `entwurf openclaw-birth`(exact allow 선언 + pinned)만이 한다.
 - **Gemini CLI(2026-06-18 deprecated):** Google AI Pro/Ultra·무료 tier 대상 종료 → Antigravity CLI 이관.
   repo는 Gemini 어댑터 코드를 **호환성용 잔존**, README는 더 이상 추천 setup 경로로 제시 안 함.
 - **Long-term/separate coordinates:** #11 remote SSH resume cwd(원격 entwurf identity는 의도적 fail-fast),
