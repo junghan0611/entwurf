@@ -3,6 +3,21 @@
 	"lane": "herdr-operator-link",
 	"mutants": [
 		{
+			"claim": "OPL-REBIND-BLOCKS-WITHDRAW",
+			"title": "ignoring the journal allows the operator link to be withdrawn while rebind is in flight",
+			"subject": "scripts/herdr-operator-link.mjs",
+			"find": ["\tfenceRuntimeRebind(runtime);"],
+			"replace": ["\t// no rebind fence"],
+			"gate": ["bash", "run.sh", "check-tests-beside-behavior"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPL-REBIND-BLOCKS-WITHDRAW]",
+			"signatureSource": "plugins/herdr/operator-link.test.mjs",
+			"build": {
+				"argv": ["bash", "scripts/build-bridge.sh"],
+				"output": "mcp/entwurf-bridge/dist"
+			}
+		},
+		{
 			"claim": "OPL-FORWARD-ONE-LINK",
 			"title": "a second expose over our settled link republishes the receipt and calls itself resumed instead of answering `already linked` with zero writes",
 			"subject": "scripts/herdr-operator-link.mjs",

@@ -150,6 +150,29 @@ const expose = (h, binDir = h.B) => h.mods.link.expose(h.env, ["--bin-dir", binD
 const withdraw = (h, mods = h.mods) => mods.link.withdraw(h.env, []);
 
 describe("herdr operator link (#153)", () => {
+	it("[QK:OPL-REBIND-BLOCKS-WITHDRAW] installed withdraw refuses before removing the settled link or its receipt", async () => {
+		const h = await host();
+		expose(h);
+		const journalPath = path.join(h.env.XDG_DATA_HOME, "entwurf", "herdr-plugin", "journal.json");
+		const record = {
+			schemaVersion: 3,
+			kind: "npm-latest-rebind",
+			phase: "prepared",
+			runtimeRoot: h.activeDir,
+			backends: ["pi"],
+			from: { ...IDENTITY, expectedIntegrity: `sha512-${Buffer.alloc(64, 1).toString("base64")}` },
+			to: {
+				kind: "npm",
+				name: IDENTITY.name,
+				version: "0.22.0",
+				expectedIntegrity: `sha512-${Buffer.alloc(64, 2).toString("base64")}`,
+			},
+		};
+		fs.writeFileSync(journalPath, JSON.stringify(record));
+		const before = [read(h.receiptPath), read(h.ledgerPath), fs.readlinkSync(h.linkPath)];
+		expect(() => h.mods.link.withdraw(h.env, [])).toThrow(/explicit npm rebind/);
+		expect([read(h.receiptPath), read(h.ledgerPath), fs.readlinkSync(h.linkPath)]).toEqual(before);
+	});
 	it("[QK:OPL-FORWARD-ONE-LINK] creates exactly B/entwurf -> the runtime's own bin, records it linked, raises the floor, and is idempotent", async () => {
 		const h = await host();
 		const ledgerBefore = JSON.parse(read(h.ledgerPath));

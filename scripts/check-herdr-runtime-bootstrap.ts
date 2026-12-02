@@ -146,6 +146,7 @@ interface Leaf {
 	buildCheckoutPackArgv: (identity: ArtifactIdentity, dest: string) => string[];
 	checkoutAcquire: (args: AcquireArgs & { npmBin?: string }) => AcquireResult;
 	assessRuntimeState: (layout: Layout, certified: Journal | null) => Assessed;
+	inspectRuntimeJournal: (layout: Layout) => unknown;
 	readCertifiedJournal: (layout: Layout) => Journal | null;
 	buildPackArgv: (spec: Spec, dest: string) => string[];
 	buildInstallArgv: (tarball: string, prefix: string) => string[];
@@ -1485,4 +1486,72 @@ function install(
 	);
 }
 
+// Future writer deliberately absent: disk bytes below are an independent wire oracle.
+{
+	const env = world("readonly-v3");
+	install(env);
+	const layout = resolveRuntimeLayout(env);
+	const id = (version: string, n: number) => ({
+		kind: "npm",
+		name: "@junghanacs/entwurf",
+		version,
+		expectedIntegrity: `sha512-${Buffer.alloc(64, n).toString("base64")}`,
+	});
+	const from = { ...id("0.9.9", 1), observedDigest: `sha256-${"1".repeat(64)}` };
+	const to = id("0.10.0", 2);
+	const p = {
+		schemaVersion: 3,
+		kind: "npm-latest-rebind",
+		phase: "prepared",
+		runtimeRoot: layout.activeDir,
+		backends: ["pi"],
+		from,
+		to,
+	};
+	const w = { ...p, phase: "wiring", to: { ...to, observedDigest: `sha256-${"2".repeat(64)}` } };
+	const place = (r: unknown) => fs.writeFileSync(layout.journalPath, JSON.stringify(r));
+	const phases = [p, w].map((r) => {
+		place(r);
+		const bytes = fs.readFileSync(layout.journalPath);
+		const observed = leaf.inspectRuntimeJournal(layout);
+		return (
+			JSON.stringify(observed) === JSON.stringify(r) &&
+			refusal(() => readCertifiedJournal(layout)) === "runtime-npm-rebind-in-progress" &&
+			refusal(() => removeOwnedRuntime({ env })) === "runtime-npm-rebind-in-progress" &&
+			bytes.equals(fs.readFileSync(layout.journalPath))
+		);
+	});
+	ok(
+		"[QK:HRB-REBIND-INSPECT-ONLY] both phases are readable facts, never an ordinary journal granting removal",
+		phases.every(Boolean),
+	);
+	const malformed = [
+		{ ...p, extra: 0 },
+		{ ...p, kind: "other" },
+		{ ...p, runtimeRoot: "/other" },
+		{ ...p, schemaVersion: 2 },
+		{ ...p, phase: "swapping" },
+		{ ...p, from: to },
+		{ ...p, to: w.to },
+		{ ...w, to },
+		{ ...p, backends: [] },
+		{ ...p, backends: ["pi", "pi"] },
+		{ ...p, backends: ["claude-code", "pi"] },
+		{ ...p, to: { ...to, name: "elsewhere" } },
+		{ ...p, to: { ...to, kind: "herdr-checkout" } },
+		{ ...p, to: { ...to, expectedIntegrity: "sha512-eA==" } },
+		{ ...p, to: { ...to, expectedIntegrity: from.expectedIntegrity } },
+		{ ...p, to: { ...to, version: "0.9.9" } },
+		{ ...p, to: { ...to, version: "0.9.8" } },
+		{ ...p, to: { ...to, version: "0.10.0-rc.1" } },
+	];
+	const refused = malformed.every((r) => {
+		place(r);
+		return refusal(() => leaf.inspectRuntimeJournal(layout)) !== null;
+	});
+	ok(
+		"[QK:HRB-REBIND-CLOSED-SHAPE] refuse mismatched stage, identity, root, kind, order, integrity or backend set",
+		refused,
+	);
+}
 console.log(`\ncheck-herdr-runtime-bootstrap: ${passed} assertions passed`);

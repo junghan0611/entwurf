@@ -3,6 +3,28 @@
 	"lane": "herdr-runtime-bootstrap",
 	"mutants": [
 		{
+			"claim": "HRB-REBIND-INSPECT-ONLY",
+			"title": "interpreting a read-only v3 record as an ordinary runtime journal grants mutation authority",
+			"subject": "scripts/herdr-runtime.mjs",
+			"find": ["\tif (record?.schemaVersion === 3) refuseRebind(record);"],
+			"replace": ["\t// admit the new record to the ordinary path"],
+			"gate": ["bash", "run.sh", "check-herdr-runtime-bootstrap"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:HRB-REBIND-INSPECT-ONLY]",
+			"signatureSource": "scripts/check-herdr-runtime-bootstrap.ts"
+		},
+		{
+			"claim": "HRB-REBIND-CLOSED-SHAPE",
+			"title": "ignoring version order accepts equal or downgraded stable versions",
+			"subject": "scripts/herdr-runtime.mjs",
+			"find": ["\tif (i === -1 || b[i] < a[i]) invalid(\"version order\");"],
+			"replace": ["\t// no version order check"],
+			"gate": ["bash", "run.sh", "check-herdr-runtime-bootstrap"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:HRB-REBIND-CLOSED-SHAPE]",
+			"signatureSource": "scripts/check-herdr-runtime-bootstrap.ts"
+		},
+		{
 			"claim": "HRB-REMOVING-BLOCKS-ACQUIRE",
 			"title": "ignoring removal resolves and reacquires during an owned inverse",
 			"subject": "scripts/herdr-runtime.mjs",

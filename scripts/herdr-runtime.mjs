@@ -666,7 +666,7 @@ export function sameArtifactRequest(ready, requested) {
  * that contradicts the writer state its own phase implies — grants no authority to delete, rename or
  * replace anything.
  */
-export function readCertifiedJournal(layout) {
+function readJournalValue(layout) {
 	let raw;
 	try {
 		raw = fs.readFileSync(layout.journalPath, "utf8");
@@ -680,6 +680,15 @@ export function readCertifiedJournal(layout) {
 	} catch (err) {
 		throw new RuntimeBootstrapError("runtime-journal-uncertified", `${layout.journalPath}: ${err.message}`);
 	}
+	return { parsed };
+}
+
+/** Decode the declared transaction, without claiming its phase proves what is on disk. */
+export function inspectRuntimeJournal(layout) {
+	const input = readJournalValue(layout);
+	if (!input) return null;
+	const { parsed } = input;
+	if (isRebindRecord(parsed)) return certifyRebind(parsed, layout);
 	if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
 		throw new RuntimeBootstrapError(
 			"runtime-journal-uncertified",
@@ -721,6 +730,68 @@ export function readCertifiedJournal(layout) {
 		);
 	}
 	return Object.freeze(parsed);
+}
+
+const isRebindRecord = (value) => value?.schemaVersion === 3 || value?.kind === "npm-latest-rebind";
+
+function certifyRebind(record, layout) {
+	const invalid = (what) => {
+		throw new RuntimeBootstrapError("runtime-journal-uncertified", `invalid npm rebind ${what}`);
+	};
+	if (
+		Object.keys(record).sort().join(",") !== "backends,from,kind,phase,runtimeRoot,schemaVersion,to" ||
+		record.schemaVersion !== 3 ||
+		record.kind !== "npm-latest-rebind" ||
+		!["prepared", "wiring"].includes(record.phase)
+	)
+		invalid("header");
+	if (record.runtimeRoot !== layout.activeDir)
+		throw new RuntimeBootstrapError("runtime-journal-foreign-root", "rebind journal names another active root");
+	const ids = [
+		certifyArtifactIdentity("rebind.from", record.from, "ready"),
+		certifyArtifactIdentity("rebind.to", record.to, record.phase === "prepared" ? "requested" : "ready"),
+	];
+	for (const id of ids) {
+		if (
+			id.kind !== "npm" ||
+			id.name !== "@junghanacs/entwurf" ||
+			!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(id.version)
+		)
+			invalid("artifact");
+		const digest = Buffer.from(id.expectedIntegrity.slice(7), "base64");
+		if (digest.length !== 64 || `sha512-${digest.toString("base64")}` !== id.expectedIntegrity) invalid("integrity");
+	}
+	if (ids[0].expectedIntegrity === ids[1].expectedIntegrity || ids[0].observedDigest === ids[1].observedDigest)
+		invalid("identical artifacts");
+	const [a, b] = ids.map((id) => id.version.split(".").map(BigInt));
+	const i = a.findIndex((n, i) => n !== b[i]);
+	if (i === -1 || b[i] < a[i]) invalid("version order");
+	if (
+		!Array.isArray(record.backends) ||
+		!['["pi"]', '["claude-code"]', '["pi","claude-code"]'].includes(JSON.stringify(record.backends))
+	)
+		invalid("backends");
+	return Object.freeze({ ...record, from: ids[0], to: ids[1], backends: Object.freeze([...record.backends]) });
+}
+
+function refuseRebind(record) {
+	throw new RuntimeBootstrapError(
+		"runtime-npm-rebind-in-progress",
+		`explicit npm rebind is ${record.phase}; this operation cannot continue it`,
+	);
+}
+
+/** Acquisition, activation, expose and removal accept only the ordinary journal. */
+export function readCertifiedJournal(layout) {
+	const record = inspectRuntimeJournal(layout);
+	if (record?.schemaVersion === 3) refuseRebind(record);
+	return record;
+}
+
+/** Inverses historically judge v2 runtime ownership late. Inspect only the routing discriminator here. */
+export function fenceRuntimeRebind(layout) {
+	const input = readJournalValue(layout);
+	if (input && isRebindRecord(input.parsed)) refuseRebind(certifyRebind(input.parsed, layout));
 }
 
 /**

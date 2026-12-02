@@ -3,6 +3,17 @@
 	"lane": "herdr-activation",
 	"mutants": [
 		{
+			"claim": "HAC-REBIND-BEFORE-INVERSE",
+			"title": "waiting until runtime removal lets the inverse mutate the link, components and ledger first",
+			"subject": "scripts/herdr-plugin-deactivate.mjs",
+			"find": ["\tfenceRuntimeRebind(runtime);"],
+			"replace": ["\t// late removal fence only"],
+			"gate": ["bash", "run.sh", "check-herdr-activation"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:HAC-REBIND-BEFORE-INVERSE]",
+			"signatureSource": "scripts/check-herdr-activation.ts"
+		},
+		{
 			"claim": "HAC-PI-USER-SCOPE-ONLY",
 			"title": "composing the generic install for a plugin activation writes a project `.pi/settings.json` the plugin has no project for — a second package identity that `--entwurf-control` then has to arbitrate, on a host the operator never asked to have a project registered in",
 			"subject": "run.sh",
@@ -135,8 +146,10 @@
 			"claim": "HAC-NO-DEFERRED-IMPORT",
 			"title": "one lazy import on this path is unrecoverable: the process has already deleted the runtime it is executing from, so the load fails with ERR_MODULE_NOT_FOUND and the host is left with no runtime, an unretired ledger, and nothing to run the rest",
 			"subject": "scripts/herdr-plugin-deactivate.mjs",
-			"find": ["import { removeOwnedRuntime, resolveRuntimeLayout } from \"./herdr-runtime.mjs\";"],
-			"replace": ["const { removeOwnedRuntime, resolveRuntimeLayout } = await import(\"./herdr-runtime.mjs\");"],
+			"find": ["import { fenceRuntimeRebind, removeOwnedRuntime, resolveRuntimeLayout } from \"./herdr-runtime.mjs\";"],
+			"replace": [
+				"const { fenceRuntimeRebind, removeOwnedRuntime, resolveRuntimeLayout } = await import(\"./herdr-runtime.mjs\");"
+			],
 			"gate": ["bash", "run.sh", "check-herdr-activation"],
 			"timeoutSeconds": 300,
 			"signature": "[QK:HAC-NO-DEFERRED-IMPORT]",

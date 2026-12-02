@@ -15,7 +15,8 @@
  *
  * PREFLIGHT, THEN MUTATE. The ledger, the resolved roots, the operator link and the inverse of every
  * component still left to undo are asked read-only first; only when all of them are green does the
- * first byte change. Runtime ownership is not part of that preflight: `removeOwnedRuntime` judges it
+ * first byte change. A rebind discriminator fences this inverse before any writes. Ordinary v2
+ * runtime ownership is not part of that preflight: `removeOwnedRuntime` judges it
  * at its own step, after the components, and a refusal there stops the run with the ledger kept.
  * A component that then fails stops the run with the runtime and the ledger intact, because the
  * ledger is the retry authority and a teardown that deletes its own record of what is left is one
@@ -40,7 +41,7 @@ import {
 	writeLedger,
 } from "./herdr-activation.mjs";
 import { operatorLinkLeftovers, preflightOperatorLink, removeOperatorLink } from "./herdr-operator-link.mjs";
-import { removeOwnedRuntime, resolveRuntimeLayout } from "./herdr-runtime.mjs";
+import { fenceRuntimeRebind, removeOwnedRuntime, resolveRuntimeLayout } from "./herdr-runtime.mjs";
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -81,6 +82,7 @@ function leftoversAtPluginAddresses(runtime) {
 export function deactivate(env) {
 	const activation = resolveActivationLayout(env);
 	const runtime = resolveRuntimeLayout(env);
+	fenceRuntimeRebind(runtime);
 	const roots = resolveComponentRoots(env);
 
 	const ledger = readCertifiedLedger(activation);
