@@ -36,6 +36,19 @@
 			"signatureSource": "run.sh"
 		},
 		{
+			"claim": "PACK-INSTALL-CONSUMER-NPM-CONTAINED",
+			"title": "the bounded consumer install stops writing the child's own manifest — its read-only `npm prefix` question then answers the ancestor project root and the helper refuses before any write (the canary reports that refusal under its claim; no ancestor install happens)",
+			"subject": "run.sh",
+			"find": [
+				"      printf '%s\\n' '{ \"name\": \"entwurf-consumer-fixture\", \"version\": \"0.0.0\", \"private\": true }' > \"$root_real/package.json\"\n"
+			],
+			"replace": ["      : # manifest write removed\n"],
+			"gate": ["bash", "run.sh", "check-pack-consumer-roots"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PACK-INSTALL-CONSUMER-NPM-CONTAINED]",
+			"signatureSource": "run.sh"
+		},
+		{
 			"claim": "WIN32-PACK-PAIR",
 			"title": "the Windows carrier pair check becomes a presence test, so an addon without its manifest, or with an extra DLL beside it, is packed as a carrier",
 			"subject": "run.sh",

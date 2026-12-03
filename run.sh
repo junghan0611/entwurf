@@ -4488,7 +4488,7 @@ process.exit(ok ? 0 : 1);
 ORACLE
 
   mkdir -p "$box/pd-aligned" "$box/pd-global" "$box/pd-mismatch"
-  out=$(cd "$box/pd-aligned" && npm install "$tgz" "${host_specs[@]}" --ignore-scripts --no-audit --no-fund 2>&1) || {
+  out=$(pack_install_consumer_npm_install "$box" "$box/pd-aligned" fresh "$tgz" "${host_specs[@]}" 2>&1) || {
     fail "[check-pack-install] pi-durable L1 (aligned host) install failed:"; echo "$out" | tail -10 | sed 's/^/    /' >&2; return 1; }
   out=$(cd "$box" && npm install -g --prefix "$box/pd-global" "$tgz" --ignore-scripts --no-audit --no-fund 2>&1) || {
     fail "[check-pack-install] pi-durable L2 (isolated global) install failed:"; echo "$out" | tail -10 | sed 's/^/    /' >&2; return 1; }
@@ -4521,7 +4521,7 @@ ORACLE
   # pi-codemode 1.3.0 (registry tarball, integrity-matched) and 1.4.0 (#155 import probe; its codemode
   # imports are the root, /portable, /source and /declarations entries), so the control version holds.
   printf '%s\n' "{\"name\":\"pd-mismatch\",\"version\":\"1.0.0\",\"private\":true,\"overrides\":{\"@earendil-works/pi-durable\":{\"@earendil-works/pi-codemode\":\"1.3.0\"}}}" > "$box/pd-mismatch/package.json"
-  out=$(cd "$box/pd-mismatch" && npm install "$tgz" --ignore-scripts --no-audit --no-fund 2>&1) || {
+  out=$(pack_install_consumer_npm_install "$box" "$box/pd-mismatch" keep:pd-mismatch "$tgz" 2>&1) || {
     fail "[check-pack-install] pi-durable L3 (mismatch control) install failed:"; echo "$out" | tail -10 | sed 's/^/    /' >&2; return 1; }
   pkg="$box/pd-mismatch/node_modules/@junghanacs/entwurf"
   rc=0; out=$(cd "$box" && node "$pkg/mcp/entwurf-bridge/dist/pi-extensions/lib/pi-durable-runtime.js" resolve 2>&1) || rc=$?
@@ -4656,7 +4656,7 @@ ORACLE
     [ "${spec%@*}" = '@earendil-works/pi-schema' ] && continue
     host_old_specs+=("${spec%@*}@$host_old_ver")
   done
-  out=$(cd "$host_old" && npm install "${host_old_specs[@]}" --ignore-scripts --no-audit --no-fund 2>&1) || {
+  out=$(pack_install_consumer_npm_install "$box" "$host_old" fresh "${host_old_specs[@]}" 2>&1) || {
     fail "[check-pack-install] could not install the previous-host pi fixture ($host_old_ver):"; echo "$out" | tail -10 | sed 's/^/    /' >&2; return 1; }
   for cell in old aligned; do
     host_home="$box/pd-host-$cell-home"; host_proj="$box/pd-host-$cell-proj"
@@ -4861,6 +4861,105 @@ pack_install_consumer_env() {
 # Self-test of the consumer roots, snapshot-safe like the pin matcher: under a POISONED inherited
 # environment every root a consumer subcall sees must sit inside the consumer home. Runs first
 # inside check-pack-install too, so the heavy gate cannot proceed on a leaking root set.
+# A LOCAL npm install into a consumer root this gate owns — the one way the five real consumer cells
+# below install the candidate. `[측정 2026-12-03, #180]` a stray `/tmp/package.json` on the operator
+# host made a bare `npm install <tgz>` in a fixture under /tmp climb to that ancestor manifest and
+# install THERE: the fixture stayed empty (the gate went red as "consumer did not receive"), the
+# ancestor's package.json, lock and node_modules were rewritten. So, before anything is written:
+#   - the fixture and the root both exist already (the caller creates the root; nothing is created
+#     here before the checks), both resolve, the root is a canonical strict descendant of the
+#     fixture and no component of its path is a symlink (realpath == path as given);
+#   - the root carries no `.npmrc`, and no symlink at `package.json`, `package-lock.json` or
+#     `node_modules` (a dangling link counts) — a link there would carry the write out of the root;
+#   - the root carries its OWN manifest: `fresh` writes a private one and refuses a pre-existing
+#     entry; `keep:<name>` requires the caller's regular, owner-owned package.json whose `name` is
+#     exactly <name> (the pd-mismatch cell plants its overrides itself and names them);
+#   - npm runs under a MINIMAL environment (`env -i`: PATH, a private HOME and TMPDIR, no ambient
+#     npm_config_* or NODE_OPTIONS), with an exclusively created 0700 private dir inside the fixture
+#     holding its user config, its global config and its cache, a fixed cwd, `--prefix <root>` and
+#     `--workspaces=false`;
+#   - `npm prefix` under exactly that environment must answer the root itself — asked first,
+#     read-only.
+# Afterwards the installed package dir, where one is expected, must be a real directory under the
+# root (`pack_install_consumer_installed_dir_ok`). Not a general npm wrapper: exactly the
+# arguments the five local-install cells and the canary need, nothing configurable beyond them.
+pack_install_consumer_npm_install() {
+  local fixture="$1" root="$2" manifest="$3"; shift 3
+  local fixture_real root_real priv prefix_seen entry keep_name seen_name
+  [ -d "$fixture" ] && [ ! -L "$fixture" ] || { fail "[consumer-install] fixture $fixture is not an existing directory"; return 1; }
+  fixture_real=$(realpath -e -- "$fixture" 2>/dev/null) || { fail "[consumer-install] fixture $fixture does not resolve"; return 1; }
+  [ -d "$root" ] && [ ! -L "$root" ] || { fail "[consumer-install] consumer root $root must exist as a real directory before the install (the caller creates it)"; return 1; }
+  root_real=$(realpath -e -- "$root" 2>/dev/null) || { fail "[consumer-install] consumer root $root does not resolve"; return 1; }
+  case "$root_real" in
+    "$fixture_real"/?*) ;;
+    *) fail "[consumer-install] consumer root $root_real is not a strict descendant of the fixture $fixture_real"; return 1 ;;
+  esac
+  if [ "$root_real" != "$root" ]; then
+    fail "[consumer-install] consumer root path $root carries a symlink (resolves to $root_real); refusing to write through it"
+    return 1
+  fi
+  if [ ! -O "$root_real" ]; then
+    fail "[consumer-install] consumer root $root_real is not owned by this user"
+    return 1
+  fi
+  for entry in .npmrc package.json package-lock.json node_modules; do
+    if [ -L "$root_real/$entry" ]; then
+      fail "[consumer-install] consumer root carries a symlink at $entry (dangling or not); refusing"
+      return 1
+    fi
+  done
+  if [ -e "$root_real/.npmrc" ]; then
+    fail "[consumer-install] consumer root carries a project .npmrc; this install takes no project config"
+    return 1
+  fi
+  case "$manifest" in
+    fresh)
+      if [ -e "$root_real/package.json" ]; then
+        fail "[consumer-install] fresh consumer root $root_real already carries a package.json"
+        return 1
+      fi
+      printf '%s\n' '{ "name": "entwurf-consumer-fixture", "version": "0.0.0", "private": true }' > "$root_real/package.json"
+      ;;
+    keep:?*)
+      keep_name="${manifest#keep:}"
+      if [ ! -f "$root_real/package.json" ] || [ ! -O "$root_real/package.json" ]; then
+        fail "[consumer-install] keep: consumer root $root_real has no regular, owner-owned package.json of its own"
+        return 1
+      fi
+      seen_name=$(node -p "JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).name" "$root_real/package.json" 2>/dev/null)
+      if [ "$seen_name" != "$keep_name" ]; then
+        fail "[consumer-install] keep: the consumer root's manifest names ${seen_name:-nothing}, expected $keep_name"
+        return 1
+      fi
+      ;;
+    *) fail "[consumer-install] manifest mode must be fresh or keep:<name>, got $manifest"; return 1 ;;
+  esac
+  # Exclusively created, 0700, inside the fixture: user config, global config (two distinct empty
+  # files — npm refuses one path loaded as both), cache, and a HOME/TMPDIR for npm itself.
+  priv=$(umask 077 && mktemp -d "$fixture_real/.npm-consumer.XXXXXX") || { fail "[consumer-install] cannot create the private npm dir"; return 1; }
+  chmod 700 "$priv" && mkdir -m 700 "$priv/cache" "$priv/home" "$priv/tmp" && (umask 077 && : > "$priv/rc-user" && : > "$priv/rc-global") || {
+    fail "[consumer-install] cannot populate the private npm dir $priv"; return 1; }
+  local -a npm_env=(env -i PATH="$PATH" HOME="$priv/home" TMPDIR="$priv/tmp" NO_COLOR=1 \
+    npm_config_cache="$priv/cache" npm_config_userconfig="$priv/rc-user" npm_config_globalconfig="$priv/rc-global" npm_config_update_notifier=false)
+  prefix_seen=$(cd "$root_real" && "${npm_env[@]}" npm prefix 2>&1) || {
+    fail "[consumer-install] npm prefix failed in $root_real: $prefix_seen"; return 1; }
+  if [ "$prefix_seen" != "$root_real" ]; then
+    fail "[consumer-install] npm would install into $prefix_seen, not the consumer root $root_real (an ancestor manifest or node_modules would receive the write); nothing was installed"
+    return 1
+  fi
+  (cd "$root_real" && "${npm_env[@]}" npm install --prefix "$root_real" --workspaces=false --ignore-scripts --no-audit --no-fund "$@")
+}
+
+# The installed package dir a local consumer install produced must be a real directory strictly
+# under its root — the second half of the containment, read after the write.
+pack_install_consumer_installed_dir_ok() {
+  local root="$1" pkg="$2" root_real pkg_real
+  root_real=$(realpath -e -- "$root" 2>/dev/null) || return 1
+  [ -d "$pkg" ] && [ ! -L "$pkg" ] || return 1
+  pkg_real=$(realpath -e -- "$pkg" 2>/dev/null) || return 1
+  case "$pkg_real" in "$root_real"/?*) return 0 ;; *) return 1 ;; esac
+}
+
 check_pack_consumer_roots() {
   local h="/pack-consumer-home" roots=() seen line
   mapfile -t roots < <(pack_install_consumer_env "$h")
@@ -4876,6 +4975,55 @@ check_pack_consumer_roots() {
         ;;
     esac
   done <<<"$seen"
+  # Synthetic, offline canary for the local-install helper above (#180, the stray /tmp manifest).
+  # A parent carrying a manifest, a lock and a node_modules — the shape an ancestor project root
+  # has — with a child consumer root under it: the helper must install a dependency-free synthetic
+  # tarball INTO the child (its private manifest and a lock written there, the package dir real and
+  # under the child) while EVERYTHING under the parent except the child subtree keeps its inventory
+  # — every path, its type and, for regular files, its sha256. `--offline`, so no registry is
+  # consulted and the cell cannot pass by fetching anything. The synthetic `npm pack` runs under the
+  # same minimal private environment the helper uses.
+  local canary parent child pkg_src canary_tgz canary_priv before after out why=""
+  canary=$(umask 077 && mktemp -d -t entwurf-consumer-canary.XXXXXX) || { fail "[check-pack-consumer-roots] canary: no fixture dir"; return 1; }
+  parent="$canary/parent"; child="$parent/child"; pkg_src="$canary/pkg"; canary_priv="$canary/.npm-pack"
+  mkdir -p "$parent/node_modules" "$child" "$pkg_src" && mkdir -m 700 "$canary_priv" "$canary_priv/cache" "$canary_priv/home" "$canary_priv/tmp" && (umask 077 && : > "$canary_priv/rc-user" && : > "$canary_priv/rc-global") || {
+    fail "[check-pack-consumer-roots] canary: cannot build the fixture"; rm -rf "$canary"; return 1; }
+  printf '%s\n' '{ "name": "ancestor-project", "version": "9.9.9", "private": true, "dependencies": {} }' > "$parent/package.json"
+  printf '%s\n' '{ "name": "ancestor-project", "version": "9.9.9", "lockfileVersion": 3, "packages": {} }' > "$parent/package-lock.json"
+  printf '%s\n' '{ "name": "ancestor-project", "lockfileVersion": 3, "packages": {} }' > "$parent/node_modules/.package-lock.json"
+  printf '%s\n' '{ "name": "entwurf-consumer-canary", "version": "0.0.1", "private": false }' > "$pkg_src/package.json"
+  # Inventory of the parent with the child subtree excluded: path, type, sha256 of regular files.
+  pack_install_canary_inventory() {
+    (cd "$1" && find . -path ./child -prune -o -print0 | sort -z | while IFS= read -r -d '' e; do
+      if [ -L "$e" ]; then printf 'L %s\n' "$e"; elif [ -d "$e" ]; then printf 'D %s\n' "$e"; elif [ -f "$e" ]; then printf 'F %s %s\n' "$(sha256sum <"$e" | cut -d" " -f1)" "$e"; else printf 'O %s\n' "$e"; fi
+    done)
+  }
+  if ! canary_tgz=$(cd "$pkg_src" && env -i PATH="$PATH" HOME="$canary_priv/home" TMPDIR="$canary_priv/tmp" NO_COLOR=1 npm_config_cache="$canary_priv/cache" npm_config_userconfig="$canary_priv/rc-user" npm_config_globalconfig="$canary_priv/rc-global" npm_config_update_notifier=false npm pack --silent --ignore-scripts 2>/dev/null | tail -1) || [ ! -f "$pkg_src/$canary_tgz" ]; then
+    why="could not pack the synthetic package under the minimal private environment"
+  else
+    before=$(pack_install_canary_inventory "$parent")
+    if ! out=$(pack_install_consumer_npm_install "$canary" "$child" fresh --offline "$pkg_src/$canary_tgz" 2>&1); then
+      why="the bounded consumer install refused or failed under a parent that carries a manifest:"$'\n'"$(printf '%s\n' "$out" | tail -6 | sed 's/^/    /')"
+    else
+      after=$(pack_install_canary_inventory "$parent")
+      if [ "$before" != "$after" ]; then
+        why="the PARENT changed (child-excluded inventory of path/type/sha256 differs):"$'\n'"$(diff <(printf '%s\n' "$before") <(printf '%s\n' "$after") | head -8 | sed 's/^/    /')"
+      elif [ "$(node -p "JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).name" "$child/package.json" 2>/dev/null)" != "entwurf-consumer-fixture" ] ||
+          [ ! -f "$child/package-lock.json" ] || [ -L "$child/package-lock.json" ]; then
+        why="the CHILD lacks its own private manifest or its lock after the install"
+      elif ! pack_install_consumer_installed_dir_ok "$child" "$child/node_modules/entwurf-consumer-canary" ||
+          [ "$(node -p "JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).version" "$child/node_modules/entwurf-consumer-canary/package.json" 2>/dev/null)" != "0.0.1" ]; then
+        why="the CHILD did not receive the package as a real directory under its own root"
+      fi
+    fi
+  fi
+  unset -f pack_install_canary_inventory
+  rm -rf "$canary"
+  if [ -n "$why" ]; then
+    fail "[QK:PACK-INSTALL-CONSUMER-NPM-CONTAINED] canary: $why"
+    return 1
+  fi
+  echo "[check-pack-consumer-roots] ok — a bounded local install under a parent that carries a manifest, lock and node_modules landed in the child only (offline synthetic package under a minimal private npm environment; the parent's child-excluded inventory unchanged)"
   echo "[check-pack-consumer-roots] ok — HOME, the four XDG roots and PI_CODING_AGENT_DIR of a consumer subcall all resolve inside the consumer home under a poisoned inherited environment"
 }
 
@@ -5523,12 +5671,16 @@ _check_pack_install_impl() {
   fi
   local npmroot="$npm_tmp/npmroot" npmhome="$npm_tmp/npmhome" npmproj="$npm_tmp/npmproj" npm_log npm_pkg wire_log
   mkdir -p "$npmroot" "$npmhome" "$npmproj"
-  npm_log=$(cd "$npmroot" && npm install "$tgz_path" --ignore-scripts --no-audit --no-fund 2>&1) || {
+  npm_log=$(pack_install_consumer_npm_install "$npm_tmp" "$npmroot" fresh "$tgz_path" 2>&1) || {
     fail "[check-pack-install] npm-managed neutral install failed:"
     echo "$npm_log" | tail -10 | sed 's/^/    /' >&2
     return 1
   }
   npm_pkg="$npmroot/node_modules/@junghanacs/entwurf"
+  if ! pack_install_consumer_installed_dir_ok "$npmroot" "$npm_pkg"; then
+    fail "[check-pack-install] the npm consumer root $npmroot holds no real installed package dir at $npm_pkg (the install went elsewhere, or through a link)"
+    return 1
+  fi
   # The tar-member oracle above proves the exact file set. Here the installed
   # bytes must equal the authored plugin payload: its dist/*.js is canonical
   # source, not generated output from the Entwurf bridge emitter.
@@ -5703,7 +5855,7 @@ sys.exit(0 if any(isinstance(s,str) and s.endswith('/node_modules/@junghanacs/en
   # operator-explicit takeover is what moves the shared entry, old→new reported.
   local npmroot2="$npm_tmp/npmroot2" npmproj2="$npm_tmp/npmproj2" npm2_log two_root_out two_root_rc npm2_pkg
   mkdir -p "$npmroot2" "$npmproj2"
-  npm2_log=$(cd "$npmroot2" && npm install "$tgz_path" --ignore-scripts --no-audit --no-fund 2>&1) || {
+  npm2_log=$(pack_install_consumer_npm_install "$npm_tmp" "$npmroot2" fresh "$tgz_path" 2>&1) || {
     fail "[check-pack-install] second npm root install failed:"
     echo "$npm2_log" | tail -10 | sed 's/^/    /' >&2
     return 1

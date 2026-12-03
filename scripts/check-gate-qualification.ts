@@ -3532,7 +3532,7 @@ let manifestCount: number;
 		"mux-launcher-fence": 8,
 		"landlord-home": 5,
 		"mux-parent-artifact": 3,
-		"pack-install": 9,
+		"pack-install": 10,
 		"pi-package-ownership": 8,
 		"qualification-ledger": 42,
 		"mux-resume-call": 21,
