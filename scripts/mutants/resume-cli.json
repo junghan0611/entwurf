@@ -38,34 +38,6 @@
 			"signatureSource": "pi-extensions/lib/resume-cli.test.ts"
 		},
 		{
-			"claim": "RESUMECLI-UNKNOWN-OBSERVATION",
-			"title": "the closed list of positive observations becomes a list of known negatives, so every observation kind added to the leaf later exits 0 as `the citizen is back`",
-			"subject": "pi-extensions/lib/resume-cli.ts",
-			"find": [
-				"const OBSERVED_BACK: ReadonlySet<string> = new Set([\"socket-alive\", \"receiver-armed\", \"adopted\"]);"
-			],
-			"replace": [
-				"const NOT_BACK = new Set([\"resume-unobserved\", \"record-unreadable\", \"pane-process-unread\", \"not-yet-adopted\", \"reservation-lost\", \"unobserved\"]);\nconst OBSERVED_BACK = { has: (kind: string): boolean => !NOT_BACK.has(kind) };"
-			],
-			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
-			"timeoutSeconds": 120,
-			"signature": "[QK:RESUMECLI-UNKNOWN-OBSERVATION]",
-			"signatureSource": "pi-extensions/lib/resume-cli.test.ts"
-		},
-		{
-			"claim": "RESUMECLI-UNATTRIBUTED",
-			"title": "the terminal entry attributes the resume to an id it read from the environment, so a receipt names a record-backed caller nobody verified",
-			"subject": "pi-extensions/lib/resume-cli.ts",
-			"find": ["\tconst rendered = renderVisibleResume(result, { actor: null });"],
-			"replace": [
-				"\tconst rendered = renderVisibleResume(result, { actor: process.env.PI_SESSION_ID ?? \"terminal\" });"
-			],
-			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
-			"timeoutSeconds": 120,
-			"signature": "[QK:RESUMECLI-UNATTRIBUTED]",
-			"signatureSource": "pi-extensions/lib/resume-cli.test.ts"
-		},
-		{
 			"claim": "RESUMECLI-REFUSAL-ON-STDERR",
 			"title": "a refusal is written to stdout like a receipt, so a script capturing stdout takes `rejected` text for the product of a resume",
 			"subject": "pi-extensions/lib/resume-cli.ts",
@@ -90,39 +62,6 @@
 			"signatureSource": "pi-extensions/lib/resume-cli.test.ts"
 		},
 		{
-			"claim": "RESUMECLI-SHARED-LEAF",
-			"title": "the terminal entry takes the tmux mapping as its launcher instead of the shared one, so it skips the rail root and every `entwurf resume` inside herdr is refused by the tmux leaf while the MCP verb works",
-			"subject": "pi-extensions/lib/resume-cli.ts",
-			"find": ["import { visibleResumeLaunch } from \"./visible-resume-launch.ts\";"],
-			"replace": ["import { tmuxResumeLaunch as visibleResumeLaunch } from \"./visible-resume-launch.ts\";"],
-			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
-			"timeoutSeconds": 120,
-			"signature": "[QK:RESUMECLI-SHARED-LEAF]",
-			"signatureSource": "pi-extensions/lib/resume-cli.test.ts"
-		},
-		{
-			"claim": "RESUMECLI-CONTEXT-BEFORE-LEAF",
-			"title": "the early launch-context answer is skipped, so a bare terminal reaches the leaf: the record is read, the lock is taken and a pi-durable reservation is written before anyone says there is no tmux here",
-			"subject": "pi-extensions/lib/resume-cli.ts",
-			"find": ["\tconst refusal = resumeLaunchContextRefusal(deps.env);"],
-			"replace": ["\tconst refusal = null as ReturnType<typeof resumeLaunchContextRefusal>;\n\tvoid deps.env;"],
-			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
-			"timeoutSeconds": 120,
-			"signature": "[QK:RESUMECLI-CONTEXT-BEFORE-LEAF]",
-			"signatureSource": "pi-extensions/lib/resume-cli.test.ts"
-		},
-		{
-			"claim": "RESUMECLI-CONTEXT-HERDR",
-			"title": "the early check asks for a tmux anchor inside herdr too, so every `entwurf resume` typed in a herdr pane is refused before the rail root can launch the herdr resume",
-			"subject": "pi-extensions/lib/resume-cli.ts",
-			"find": ["\tif (rail !== \"tmux\") return null;"],
-			"replace": ["\tif (rail === \"hc\") return null;"],
-			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
-			"timeoutSeconds": 120,
-			"signature": "[QK:RESUMECLI-CONTEXT-HERDR]",
-			"signatureSource": "pi-extensions/lib/resume-cli.test.ts"
-		},
-		{
 			"claim": "RESUMECLI-LIST-SAME-LEAF-ARG",
 			"title": "the id chosen in the list is tidied before the leaf sees it, so a citizen chosen there is not reopened the way the same id typed would be",
 			"subject": "pi-extensions/lib/resume-cli.ts",
@@ -140,9 +79,7 @@
 			"find": [
 				"\t\t\toutcome: { exitCode: RESUME_CLI_EXIT.cancelled, stdout: \"\", stderr: `${RESUME_CLI_CANCELLED}\\n` },"
 			],
-			"replace": [
-				"\t\t\toutcome: { exitCode: RESUME_CLI_EXIT.resumed, stdout: \"\", stderr: `${RESUME_CLI_CANCELLED}\\n` },"
-			],
+			"replace": ["\t\t\toutcome: { exitCode: 0, stdout: \"\", stderr: `${RESUME_CLI_CANCELLED}\\n` },"],
 			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
 			"timeoutSeconds": 120,
 			"signature": "[QK:RESUMECLI-LIST-CANCEL-OPENS-NOTHING]",
@@ -157,17 +94,6 @@
 			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
 			"timeoutSeconds": 120,
 			"signature": "[QK:RESUMECLI-LIST-NEEDS-TERMINAL]",
-			"signatureSource": "pi-extensions/lib/resume-cli.test.ts"
-		},
-		{
-			"claim": "RESUMECLI-LIST-CONTEXT-FIRST",
-			"title": "the early launch-context answer is asked only of a typed id, so a bare terminal shows the whole list and lets the operator choose a citizen that cannot be reopened there",
-			"subject": "pi-extensions/lib/resume-cli.ts",
-			"find": ["\tif (refusal !== null) {"],
-			"replace": ["\tif (refusal !== null && typed !== undefined) {"],
-			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
-			"timeoutSeconds": 120,
-			"signature": "[QK:RESUMECLI-LIST-CONTEXT-FIRST]",
 			"signatureSource": "pi-extensions/lib/resume-cli.test.ts"
 		},
 		{
@@ -187,7 +113,7 @@
 			"subject": "pi-extensions/lib/resume-cli.ts",
 			"find": ["\treturn { kind: \"chosen\", gardenId: picked.gardenId };"],
 			"replace": [
-				"\tvoid picked.gardenId;\n\treturn { kind: \"ended\", outcome: { exitCode: RESUME_CLI_EXIT.resumed, stdout: \"\", stderr: \"\" } };"
+				"\tvoid picked.gardenId;\n\treturn { kind: \"ended\", outcome: { exitCode: 0, stdout: \"\", stderr: \"\" } };"
 			],
 			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
 			"timeoutSeconds": 120,
@@ -196,10 +122,10 @@
 		},
 		{
 			"claim": "RESUMECLI-LIST-INPUTS",
-			"title": "the picker is always told the tmux rail, so inside herdr the screen promises a tmux window while Enter opens a herdr tab",
+			"title": "the picker is handed a listing whose typed-in directory was replaced, so the list shows another directory than the one the command was typed in",
 			"subject": "pi-extensions/lib/resume-cli.ts",
-			"find": ["\t\tpicked = await deps.list.pick(listing, rail);"],
-			"replace": ["\t\tpicked = await deps.list.pick(listing, rail === \"herdr\" ? \"tmux\" : rail);"],
+			"find": ["\t\tpicked = await deps.list.pick(listing);"],
+			"replace": ["\t\tpicked = await deps.list.pick({ ...listing, callerCwd: \"/\" });"],
 			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
 			"timeoutSeconds": 120,
 			"signature": "[QK:RESUMECLI-LIST-INPUTS]",
@@ -384,10 +310,12 @@
 		},
 		{
 			"claim": "RESUMEPICK-SCREEN-SAYS-ENTER",
-			"title": "the footer no longer says what Enter does, so the one key that opens a window with no confirmation is unexplained",
+			"title": "the Enter line for a pi-durable row promises a new tmux window, which is not where the command opens it since #180",
 			"subject": "pi-extensions/lib/resume-picker.ts",
-			"find": ["\ttmux: \"Enter: reopen in a new tmux window beside this one\","],
-			"replace": ["\ttmux: \"Enter: select\","],
+			"find": ["\tif (row.backend === \"pi-durable\") return ENTER_LINE_HERE;"],
+			"replace": [
+				"\tif (row.backend === \"pi-durable\") return \"Enter: reopen in a new tmux window beside this one\";"
+			],
 			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
 			"timeoutSeconds": 120,
 			"signature": "[QK:RESUMEPICK-SCREEN-SAYS-ENTER]",
@@ -609,10 +537,14 @@
 		},
 		{
 			"claim": "RESUMEPICK-EMPTY-SAYS-NEXT",
-			"title": "the Enter line keeps promising a reopen while no row is listed, so the screen says Enter will open something when it can open nothing",
+			"title": "an empty list promises to reopen a sibling here, so Enter on nothing is announced as an action",
 			"subject": "pi-extensions/lib/resume-picker.ts",
-			"find": ["\tout.push(fit([span(rows.length === 0 ? ENTER_LINE_EMPTY : ENTER_LINE[rail], \"key\")]));"],
-			"replace": ["\tout.push(fit([span(ENTER_LINE[rail], \"key\")]));"],
+			"find": [
+				"\tout.push(fit([span(rows.length === 0 ? ENTER_LINE_EMPTY : enterLine(rows[state.cursor]), \"key\")]));"
+			],
+			"replace": [
+				"\tout.push(fit([span(rows.length === 0 ? ENTER_LINE_HERE : enterLine(rows[state.cursor]), \"key\")]));"
+			],
 			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
 			"timeoutSeconds": 120,
 			"signature": "[QK:RESUMEPICK-EMPTY-SAYS-NEXT]",
@@ -802,41 +734,6 @@
 			"signatureSource": "pi-extensions/lib/resume-picker.test.ts"
 		},
 		{
-			"claim": "RESUMECLI-CONTEXT-HC-HALF",
-			"title": "the hc row of the early check accepts any hc marker, so half a Herdr Core context reaches the leaf and is refused only after a record was read, a lock taken and a pi-durable reservation written",
-			"subject": "pi-extensions/lib/resume-cli.ts",
-			"find": ["\tif (rail === \"hc\") return resolveHcContext(env).ok ? null : \"hc-context-missing\";"],
-			"replace": ["\tif (rail === \"hc\") return null;"],
-			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
-			"timeoutSeconds": 120,
-			"signature": "[QK:RESUMECLI-CONTEXT-HC-HALF]",
-			"signatureSource": "pi-extensions/lib/resume-cli.test.ts"
-		},
-		{
-			"claim": "RESUMECLI-CONTEXT-HC",
-			"title": "the hc row of the early check asks for the tmux anchor, so entwurf resume in a Herdr Core terminal with no tmux variable is refused no-tmux-context as before #178",
-			"subject": "pi-extensions/lib/resume-cli.ts",
-			"find": ["\tif (rail === \"hc\") return resolveHcContext(env).ok ? null : \"hc-context-missing\";"],
-			"replace": [
-				"\tif (rail === \"hc\") return !resolveHcContext(env).ok ? \"hc-context-missing\" : readAnchor(env).ok ? null : \"no-tmux-context\";"
-			],
-			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
-			"timeoutSeconds": 120,
-			"signature": "[QK:RESUMECLI-CONTEXT-HC]",
-			"signatureSource": "pi-extensions/lib/resume-cli.test.ts"
-		},
-		{
-			"claim": "RESUMECLI-CONTEXT-AMBIGUOUS",
-			"title": "the early check lets contradictory rail markers through, so records are listed and read before the root refuses them",
-			"subject": "pi-extensions/lib/resume-cli.ts",
-			"find": ["\tif (rail === \"ambiguous\") return RAIL_MARKERS_AMBIGUOUS;"],
-			"replace": ["\tif (rail === \"ambiguous\") return null;"],
-			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
-			"timeoutSeconds": 120,
-			"signature": "[QK:RESUMECLI-CONTEXT-AMBIGUOUS]",
-			"signatureSource": "pi-extensions/lib/resume-cli.test.ts"
-		},
-		{
 			"claim": "PICK-MODEL-DRAW-AND-SEARCH",
 			"title": "the model leaves the text a row is found by, so typing a model no longer narrows the list to the citizens that run it",
 			"subject": "pi-extensions/lib/resume-picker-rows.ts",
@@ -850,6 +747,32 @@
 			"timeoutSeconds": 120,
 			"signature": "[QK:PICK-MODEL-DRAW-AND-SEARCH]",
 			"signatureSource": "pi-extensions/lib/resume-picker.test.ts"
+		},
+		{
+			"claim": "RESUMECLI-SAME-TERMINAL-LEAF",
+			"title": "the terminal entry imports the placement leaf, so a second resume path exists where a citizen could open beside the caller instead of here",
+			"subject": "pi-extensions/lib/resume-cli.ts",
+			"find": ["import { makeVisibleResumeDeps } from \"./entwurf-v2-visible-resume.ts\";"],
+			"replace": [
+				"import { makeVisibleResumeDeps, visibleResume } from \"./entwurf-v2-visible-resume.ts\";\nvoid visibleResume;"
+			],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:RESUMECLI-SAME-TERMINAL-LEAF]",
+			"signatureSource": "pi-extensions/lib/resume-cli.test.ts"
+		},
+		{
+			"claim": "RESUMECLI-NO-CONTEXT-QUESTION",
+			"title": "an environment question is asked before the leaf, so a typed id in a terminal carrying both workbench markers is refused instead of opened here",
+			"subject": "pi-extensions/lib/resume-cli.ts",
+			"find": ["\tlet target = typed;"],
+			"replace": [
+				"\tif (process.env.HERDR_ENV !== undefined && process.env.HC_TERMINAL_ID !== undefined) {\n\t\treturn { exitCode: RESUME_CLI_EXIT.refused, stdout: \"\", stderr: \"entwurf resume refused: rail-markers-ambiguous context\\n\" };\n\t}\n\tlet target = typed;"
+			],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:RESUMECLI-NO-CONTEXT-QUESTION]",
+			"signatureSource": "pi-extensions/lib/resume-cli.test.ts"
 		}
 	]
 }

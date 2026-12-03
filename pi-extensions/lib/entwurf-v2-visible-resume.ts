@@ -867,7 +867,10 @@ export function buildPiDurableAdoptLaunch(
  * reach, and any other live holder is a process this verb did not judge contact-ready — so neither answer tells the
  * caller to send. The branch reads the refusal's structured holder state, never its message.
  */
-function piDurableReserveRefusal(targetGardenId: string, err: PiDurableOwnerFenceError): VisibleResumeResult | null {
+export function piDurableReserveRefusal(
+	targetGardenId: string,
+	err: PiDurableOwnerFenceError,
+): VisibleResumeResult | null {
 	if (err.reason === "owner-live") {
 		if (err.holderState === "reserved") {
 			return {

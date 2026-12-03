@@ -1,19 +1,21 @@
 /**
- * resume-cli — the operator's terminal entry to the same-id visible resume (#173): `entwurf resume
- * <garden-id>`, and with no argument a list to choose that garden id from.
+ * resume-cli — the operator's terminal entry to reopening a citizen under its own garden id (#173,
+ * #180): `entwurf resume <garden-id>`, and with no argument a list to choose that garden id from.
  *
- * ONE LEAF, TWO ENTRIES. The MCP verb `entwurf_resume_call` and this command make the SAME three
- * calls — `visibleResume(target, makeVisibleResumeDeps(visibleResumeLaunch))`, then
- * `renderVisibleResume(result, { actor })` — and differ in one value: a human at a terminal has no
- * record-backed garden identity, so `actor` is null here. Null is attribution, not a refusal: the
- * receipt says `unattributed` and the verb decides from the target's record and live rail facts
- * alone, exactly as it does for an agent.
+ * SINCE #180 THE HUMAN COMMAND OPENS THE CITIZEN HERE. A person who types `entwurf resume` wants the
+ * TUI on this terminal and their prompt back when it ends — not a window beside them. So this entry
+ * hands the id to `resumeInPlace` (`resume-in-place.ts`): the same-terminal mode, which today opens
+ * ONE backend, pi-durable, as a foreground child with this terminal's stdio. A pi or Claude Code
+ * citizen is that leaf's NAMED refusal (`resume-same-terminal-unsupported-backend`), taken under the
+ * lock before anything is reserved or spawned, and this entry never turns it into a placement launch,
+ * a send, a focus or a new session: the MCP verb `entwurf_resume_call` keeps the placement leaf
+ * (`visibleResume`) and is where a sibling reopens BESIDE a caller. One leaf per entry, no fall-through
+ * between them.
  *
  * WHAT THIS MODULE MUST NOT GROW. No second address grammar (the leaf's `target-invalid` is the one
- * answer to a malformed id, so the argv string reaches it untouched), no liveness question, no
- * record read, no launcher and no rail choice of its own. A live target, an unsupported backend and
- * an inconclusive owner end in the leaf's refusal; this entry never turns one into a send, a focus
- * or a fresh session. It submits no prompt because the leaf has no prompt input to hand one to.
+ * answer to a malformed id, so the argv string reaches it untouched), no liveness question, no record
+ * read, no launcher, no rail choice and no terminal question of its own beyond the list's: the three
+ * TTY facts are read by the entry and judged by the leaf.
  *
  * WHAT THIS MODULE OWNS: the argv shape, the order of the questions, which stream carries the text,
  * and the exit code. The exit code is read from the STRUCTURED result, never from the rendered
@@ -22,90 +24,79 @@
  * ORDER (the first that applies wins):
  *   1. argv is more than one word, or a dash word          → usage, exit 2
  *   2. no garden id and no terminal to draw a list on      → usage, exit 2
- *   3. this terminal has no launch context                 → refused early, exit 4
- *   4. no garden id: the list. Cancelled → exit 6; the list itself failed → exit 7
- *   5. the leaf, with the id that was typed or chosen
- * Step 3 exists because the leaf answers "no tmux here" LAST — after the record read, the lock, the
- * liveness question and, for pi-durable, a reservation it must then withdraw. A human in a bare
- * terminal should hear it first, with nothing listed, read, locked, reserved or launched. It asks
- * only the two questions the rails already ask, through their own predicates:
- * `selectResumeRail(env)` (inside herdr or a Herdr Core terminal no tmux variable is required) and
- * `readAnchor(env)` (both TMUX and TMUX_PANE). It is an environment check, not evidence that the tmux session exists or
- * that herdr is ready; the leaf and its launcher still decide that, and may still refuse.
+ *   3. no garden id: the list. Cancelled → exit 6; the list itself failed → exit 7
+ *   4. the leaf, with the id that was typed or chosen
+ * There is no launch-context question any more (#173's step 3) and no workbench question either: the
+ * same-terminal mode needs no tmux, herdr or Herdr Core context — the calling terminal is the place —
+ * and the list's own line about Enter is decided by the row under the cursor (its backend), so no
+ * environment marker is read here at all. Placement facts in the rows stay what they are: a view.
  *
- * THE LIST CHOOSES AN ID AND NOTHING ELSE. Step 4 ends in exactly one string — a garden id — and
- * step 5 hands it to the same `resumeByGardenId` a typed id reaches. So a chosen citizen and a typed
+ * THE LIST CHOOSES AN ID AND NOTHING ELSE. Step 3 ends in exactly one string — a garden id — and
+ * step 4 hands it to the same `resumeByGardenId` a typed id reaches. So a chosen citizen and a typed
  * one cannot be reopened differently, and a list row grants nothing: a live or unsupported citizen
- * chosen there ends in the leaf's refusal like any other. A direct id needs no terminal at all.
+ * chosen there ends in the leaf's refusal like any other.
  *
  * THE DIRECTORY THE COMMAND WAS TYPED IN is handed in by the entry (the dispatcher changes directory
  * before this code runs). It filters the list and locates the bookmark file. It is never a launch
  * directory: where a citizen reopens comes from its record alone.
  *
+ * THE TERMINAL IS THE CHILD'S. While the citizen runs, nothing here writes to stdout or stderr; the
+ * receipt below is printed only after the child has ended and the terminal is this process's again.
+ *
  * EXIT CONTRACT:
- *   0 — launched, and the backend's own observation of the SAME garden id was positive. What that
- *       observation is differs by backend and is no more than this: pi — the control socket accepted
- *       a connection; Claude Code — a new owner in the opened pane re-armed the receiver marker;
- *       pi-durable — a child adopted this call's reservation (an adoption write, not readiness,
- *       liveness or recall). The receipt text names which one was seen.
- *   3 — launched, and that observation was not positive in the bounded wait (or could not be read).
- *       A window or tab was opened and stays visible; nothing was retried and nothing was closed.
- *   4 — refused: nothing was opened. The text names the reason — the leaf's, or the early
- *       launch-context one (`no-tmux-context` / `anchor-malformed` / `rail-markers-ambiguous`), after
- *       which nothing ran at all.
- *   5 — failed AT THE LAUNCH STEP. What was created and what remains is the recovery receipt in the
- *       text (none / unknown / closed / orphan-unreclaimed), and only that: a `none` recovery is not
- *       re-typed as a refusal here, and an `unknown` one is not rounded to either side.
+ *   the child's — the citizen opened here and ended: this process ends with the SAME status (its exit
+ *       code, or 128 + the signal's number), and a one-line receipt on stdout says what the claim
+ *       said afterwards (adopted and kept; or ended without adopting and withdrawn).
+ *   4 — refused: nothing was opened. The text names the leaf's reason: no terminal on one of the three
+ *       streams, no `entwurf` on PATH, a malformed id, a held lock, a citizen of another backend, a
+ *       live or indeterminate holder.
+ *   5 — failed AT THE LAUNCH STEP: the child could not be started (the exec failed) or the record moved
+ *       under the lock. The text says what the reservation became (withdrawn, or not).
  *   2 — usage: argv is not at most one non-option argument, or it is empty where no terminal can
  *       show a list. Nothing ran.
  *   6 — the list was shown and the operator chose nothing (Esc or Ctrl-C). Nothing was opened.
  *   7 — the list could not be shown or read: the store, the bookmark file or the terminal failed.
- *       Nothing was opened. Distinct from 6 (a choice not to) and from 1 (the leaf's throw).
- *   1 — the leaf THREW instead of answering: its cause-rich record errors (no record for that id,
- *       a foreign or deleted transcript, no recorded model, an unreleased lock) are deliberately not
- *       re-typed into refusals there, and this entry does not classify them either. The message is
- *       printed as the leaf wrote it; whether anything was opened is whatever that message says.
- * A refusal and an unobserved launch are deliberately apart: only one of them left a window behind.
+ *       Nothing was opened. Distinct from 6 (a choice not to) and from 1 (a throw).
+ *   1 — the leaf THREW instead of answering: its cause-rich record errors (no record for that id, a
+ *       bad record, a reservation written whose release failed) are printed as written; and the one
+ *       error the leaf holds back until the child has ended (a lock release that was not `released`,
+ *       an observation that threw) is printed then, with the child's status inside it.
  */
 
-import { ENTWURF_RESUME_LAUNCH_REJECT_HINTS } from "./agent-guidance.ts";
 import type { PeerFact } from "./entwurf-facts.ts";
-import {
-	makeVisibleResumeDeps,
-	renderVisibleResume,
-	type VisibleResumeResult,
-	visibleResume,
-} from "./entwurf-v2-visible-resume.ts";
-import { RAIL_MARKERS_AMBIGUOUS, RAIL_MARKERS_AMBIGUOUS_HINT, selectResumeRail } from "./fresh-call-dispatch.ts";
-import { HC_RESUME_HINT, resolveHcContext } from "./hc-launch.ts";
-import { readAnchor } from "./mux-placement.ts";
+import { makeVisibleResumeDeps } from "./entwurf-v2-visible-resume.ts";
 import type { PeerPresentation } from "./peer-presentation.ts";
-import type { PickerRail, PickerResult } from "./resume-picker.ts";
+import { productionInPlaceSeams, type ResumeInPlaceResult, resumeInPlace } from "./resume-in-place.ts";
+import type { PickerResult } from "./resume-picker.ts";
 import { buildResumeListing, type ResumeListing, type ResumePin } from "./resume-picker-rows.ts";
-import { visibleResumeLaunch } from "./visible-resume-launch.ts";
 
 export const RESUME_CLI_EXIT = {
-	resumed: 0,
 	crashed: 1,
 	usage: 2,
-	unobserved: 3,
 	refused: 4,
 	launchFailed: 5,
 	cancelled: 6,
 	listFailed: 7,
 } as const;
 
-export type ResumeCliExitCode = (typeof RESUME_CLI_EXIT)[keyof typeof RESUME_CLI_EXIT];
+export type ResumeCliExitCode = (typeof RESUME_CLI_EXIT)[keyof typeof RESUME_CLI_EXIT] | number;
 
-/** The positive observation of each backend (pi / Claude Code / pi-durable, in that order). Every
- * other kind — and any kind added later — is not one, so an unknown observation can never exit 0. */
-const OBSERVED_BACK: ReadonlySet<string> = new Set(["socket-alive", "receiver-armed", "adopted"]);
-
-export function resumeCliExitCode(result: VisibleResumeResult): ResumeCliExitCode {
-	if (result.ok) {
-		return OBSERVED_BACK.has(result.observation.kind) ? RESUME_CLI_EXIT.resumed : RESUME_CLI_EXIT.unobserved;
-	}
+/** The status this process ends with, read from the structured result alone. */
+export function resumeCliExitCode(result: ResumeInPlaceResult): number {
+	if (result.ok) return result.exitCode;
 	return result.reason === "launch-failed" ? RESUME_CLI_EXIT.launchFailed : RESUME_CLI_EXIT.refused;
+}
+
+/** The one-line text of a result. A receipt is the command's product; a refusal or a failure is a diagnostic. */
+export function renderResumeInPlace(result: ResumeInPlaceResult): string {
+	if (result.ok) {
+		const ended = result.exit.signal !== null ? `ended by ${result.exit.signal}` : `exit code ${result.exit.code}`;
+		return `entwurf resume: ${result.targetGardenId} opened here in ${result.cwd} and ended (${ended}); adoption ${result.adoption.kind}; ${result.detail}`;
+	}
+	if (result.reason === "launch-failed") {
+		return `entwurf resume failed at the launch step: ${result.detail} [reservation: ${result.reservation}]`;
+	}
+	return `entwurf resume refused: ${result.reason} — ${result.detail}`;
 }
 
 /** What the list needs from the outside. All of it is supplied by the entry: this module reads no
@@ -121,64 +112,44 @@ export interface ResumeListDeps {
 		facts: readonly PeerFact[];
 		presentation: PeerPresentation | null;
 	}>;
-	pick: (listing: ResumeListing, rail: PickerRail) => Promise<PickerResult>;
+	pick: (listing: ResumeListing) => Promise<PickerResult>;
 }
 
-/** The seams: how a garden id becomes a resume result (production is the leaf itself), the
- * environment the launch-context question is asked of (production is this process's own), and the
- * list. */
+/** The seams: how a garden id becomes a result (production is the same-terminal leaf), and the list.
+ * No environment is read here: nothing this entry decides depends on one. */
 export interface ResumeCliDeps {
-	resume: (target: string) => Promise<VisibleResumeResult>;
-	env: NodeJS.ProcessEnv;
+	resume: (target: string) => Promise<ResumeInPlaceResult>;
 	list: ResumeListDeps;
 }
 
-/** The same leaf through the same launcher the MCP verb uses — the call both entries share. */
+/**
+ * Production: the same-terminal leaf over the SAME shared deps the placement leaf is given
+ * (`makeVisibleResumeDeps`: lock, identity, reserve, withdraw, observe, clock) plus the seams only this
+ * mode owns (`productionInPlaceSeams`: the three TTY facts, PATH, the foreground spawn, the signal
+ * shield). The placement launcher is not handed over: this entry has no launch seam to give it to.
+ */
 export function productionResumeCliDeps(list: ResumeListDeps): ResumeCliDeps {
+	const shared = makeVisibleResumeDeps(() => {
+		throw new Error("entwurf resume: the placement launcher is not reachable from the same-terminal mode");
+	});
 	return {
-		resume: (target) => visibleResume(target, makeVisibleResumeDeps(visibleResumeLaunch)),
-		env: process.env,
+		resume: (target) =>
+			resumeInPlace(target, {
+				acquireLock: shared.acquireLock,
+				releaseLock: shared.releaseLock,
+				reservePiDurable: shared.reservePiDurable,
+				withdrawPiDurable: shared.withdrawPiDurable,
+				observePiDurable: shared.observePiDurable,
+				sleep: shared.sleep,
+				now: shared.now,
+				...productionInPlaceSeams(),
+			}),
 		list,
 	};
 }
 
-export type ResumeLaunchContextRefusal =
-	| "no-tmux-context"
-	| "anchor-malformed"
-	| "hc-context-missing"
-	| typeof RAIL_MARKERS_AMBIGUOUS;
-
-/**
- * Can this terminal be the place a resume opens beside? Null when it can. The rail root's own table
- * (`selectResumeRail`), then the chosen rail's own context: the tmux anchor on tmux, both Herdr Core
- * markers on hc (#178). Inside herdr or hc no tmux variable is asked for, and contradictory rail
- * markers are refused here, first, exactly as the root would refuse them last.
- */
-export function resumeLaunchContextRefusal(env: NodeJS.ProcessEnv): ResumeLaunchContextRefusal | null {
-	const rail = selectResumeRail(env);
-	if (rail === "ambiguous") return RAIL_MARKERS_AMBIGUOUS;
-	// The hc row of the same early check (#178): ONE marker selects the rail, the launch needs BOTH
-	// usable. Asked here with the leaf's own predicate, so half a context is refused before a record is
-	// read, a lock taken or a pi-durable reservation written, as the tmux row is.
-	if (rail === "hc") return resolveHcContext(env).ok ? null : "hc-context-missing";
-	if (rail !== "tmux") return null;
-	const anchor = readAnchor(env);
-	return anchor.ok ? null : anchor.reason;
-}
-
-/** The early answer: same reason names and hint text the launch leaf would give at the very end. */
-export function renderResumeLaunchContextRefusal(reason: ResumeLaunchContextRefusal): string {
-	const hint =
-		reason === RAIL_MARKERS_AMBIGUOUS
-			? RAIL_MARKERS_AMBIGUOUS_HINT
-			: reason === "hc-context-missing"
-				? HC_RESUME_HINT[reason]
-				: ENTWURF_RESUME_LAUNCH_REJECT_HINTS[reason];
-	return `entwurf resume refused: ${reason} — ${hint}. Nothing was read, locked or opened.`;
-}
-
 export interface ResumeCliOutcome {
-	exitCode: ResumeCliExitCode;
+	exitCode: number;
 	stdout: string;
 	stderr: string;
 }
@@ -192,16 +163,14 @@ export const RESUME_CLI_NO_TERMINAL =
 export const RESUME_CLI_CANCELLED = "entwurf resume: nothing was chosen. Nothing was opened.";
 
 /**
- * Reopen exactly the citizen `target` names and report it. The string is handed to the leaf as
- * given: every entry that ends in a resume — the direct id here, and a selection made in a list —
- * goes through this one function, so no entry can reopen a citizen the other would not.
+ * Reopen exactly the citizen `target` names, here, and report it once it has ended. The string is
+ * handed to the leaf as given: every entry that ends in a resume — the direct id here, and a selection
+ * made in a list — goes through this one function, so no entry can reopen a citizen the other would not.
  */
 export async function resumeByGardenId(target: string, deps: ResumeCliDeps): Promise<ResumeCliOutcome> {
 	const result = await deps.resume(target);
-	// A terminal operator has no record-backed identity to attribute: null, never a made-up id.
-	const rendered = renderVisibleResume(result, { actor: null });
 	const exitCode = resumeCliExitCode(result);
-	const text = `${rendered.text}\n`;
+	const text = `${renderResumeInPlace(result)}\n`;
 	// A receipt is the command's product (stdout); a refusal or a failed launch is a diagnostic.
 	return result.ok ? { exitCode, stdout: text, stderr: "" } : { exitCode, stdout: "", stderr: text };
 }
@@ -223,10 +192,7 @@ async function chooseFromList(
 		const pins = deps.list.readPins(callerCwd);
 		const { facts, presentation } = await deps.list.listFacts(pins);
 		const listing = buildResumeListing(facts, callerCwd, pins, presentation);
-		// The early check above already refused contradictory markers, so a rail is always named here.
-		const rail = selectResumeRail(deps.env);
-		if (rail === "ambiguous") throw new Error(RAIL_MARKERS_AMBIGUOUS_HINT);
-		picked = await deps.list.pick(listing, rail);
+		picked = await deps.list.pick(listing);
 	} catch (err) {
 		return {
 			kind: "ended",
@@ -254,17 +220,9 @@ export async function runResumeCli(argv: readonly string[], deps: ResumeCliDeps)
 	if (argv.length > 1 || typed?.startsWith("-") === true) {
 		return { exitCode: RESUME_CLI_EXIT.usage, stdout: "", stderr: `${RESUME_CLI_USAGE}\n` };
 	}
-	// A list needs a terminal; a typed id does not, so `entwurf resume <id>` works in a script.
+	// A list needs a terminal; a typed id is judged by the leaf (which needs all three streams).
 	if (typed === undefined && !deps.list.hasTerminal) {
 		return { exitCode: RESUME_CLI_EXIT.usage, stdout: "", stderr: `${RESUME_CLI_NO_TERMINAL}\n` };
-	}
-	const refusal = resumeLaunchContextRefusal(deps.env);
-	if (refusal !== null) {
-		return {
-			exitCode: RESUME_CLI_EXIT.refused,
-			stdout: "",
-			stderr: `${renderResumeLaunchContextRefusal(refusal)}\n`,
-		};
 	}
 	let target = typed;
 	if (target === undefined) {
@@ -275,7 +233,7 @@ export async function runResumeCli(argv: readonly string[], deps: ResumeCliDeps)
 	try {
 		return await resumeByGardenId(target, deps);
 	} catch (err) {
-		// Same shape as the MCP entry's catch: the leaf's own message, unclassified and unshortened.
+		// The leaf's own message, unclassified and unshortened — including the one it held back until the child ended.
 		return {
 			exitCode: RESUME_CLI_EXIT.crashed,
 			stdout: "",

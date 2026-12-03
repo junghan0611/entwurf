@@ -1481,7 +1481,30 @@ check_entwurf_v2_visible_resume() {
   # terminal entry to this same leaf (resume-cli.test.ts) joins it for that reason as well.
   # Named files, no glob.
   section "visible same-id resume + its herdr and tmux launches (mutant execution coordinate)"
-  run_vitest pi-extensions/lib/entwurf-v2-visible-resume.test.ts pi-extensions/lib/herdr-resume-call.test.ts pi-extensions/lib/hc-launch.test.ts pi-extensions/lib/hc-placement.test.ts pi-extensions/lib/hc-placement-wiring.test.ts pi-extensions/lib/placement-compose.test.ts pi-extensions/lib/owner-foreground.test.ts pi-extensions/lib/pi-owner-pass.test.ts pi-extensions/lib/proc-witness.test.ts pi-extensions/lib/setup-note.test.ts pi-extensions/lib/mux-resume-call.test.ts pi-extensions/lib/pi-durable-release-failure.test.ts pi-extensions/lib/resume-cli.test.ts pi-extensions/lib/resume-picker-rows.test.ts pi-extensions/lib/resume-picker.test.ts pi-extensions/lib/resume-picker-production.test.ts
+  run_vitest pi-extensions/lib/entwurf-v2-visible-resume.test.ts pi-extensions/lib/herdr-resume-call.test.ts pi-extensions/lib/hc-launch.test.ts pi-extensions/lib/hc-placement.test.ts pi-extensions/lib/hc-placement-wiring.test.ts pi-extensions/lib/placement-compose.test.ts pi-extensions/lib/owner-foreground.test.ts pi-extensions/lib/pi-owner-pass.test.ts pi-extensions/lib/proc-witness.test.ts pi-extensions/lib/setup-note.test.ts pi-extensions/lib/mux-resume-call.test.ts pi-extensions/lib/pi-durable-release-failure.test.ts pi-extensions/lib/resume-cli.test.ts pi-extensions/lib/resume-in-place.test.ts pi-extensions/lib/resume-picker-rows.test.ts pi-extensions/lib/resume-picker.test.ts pi-extensions/lib/resume-picker-production.test.ts
+}
+
+check_resume_in_place_pty() {
+  # #180 CHECKOUT-ONLY real-process proof of `entwurf resume` opening a pi-durable citizen in the
+  # calling terminal (pi-extensions/lib/resume-in-place.ts behind scripts/resume.ts). A private PTY
+  # (python3's builtin pty), an interactive bash typing `run.sh resume <id>`, a sandbox HOME, store
+  # and session directory with a real record and claim, the REAL per-gid lock and owner fence, and a
+  # controlled stub `entwurf` on PATH that adopts through the real fence and follows barrier
+  # commands. What the vitest lane beside the leaf cannot hold: terminal inheritance, job control,
+  # the parent's silence, SIGKILL cells. Receipts: a fresh temp dir named on stdout (the by-name
+  # dispatch passes no argv; run directly with node for --receipt). python3 absent → SKIP 97.
+  # Touches no operating store or terminal.
+  case "$REPO_DIR" in
+    */node_modules/*)
+      echo "entwurf: check-resume-in-place-pty is a dev-clone-only surface." >&2
+      return 1
+      ;;
+  esac
+  if ! python3 -c 'import pty' >/dev/null 2>&1; then
+    echo "check-resume-in-place-pty: SKIP — python3 with the pty module is required" >&2
+    return 97
+  fi
+  run_ts scripts/check-resume-in-place-pty.ts "$@"
 }
 
 check_resume_launch_identity() {

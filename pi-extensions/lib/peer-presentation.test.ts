@@ -767,26 +767,23 @@ describe("the entwurf resume list — seven days, test rooms, bookmarks", () => 
 		const unknown = listing.rows.find((r) => r.gardenId === G(3));
 		expect(resumeRowText(unknown as never).activity).toBe("unknown");
 		// And it is what the drawn row prints, in its own column.
-		const frame = renderPickerFrame(listing, INITIAL_PICKER_STATE, { columns: 120, rows: 14 }, "tmux").lines;
+		const frame = renderPickerFrame(listing, INITIAL_PICKER_STATE, { columns: 120, rows: 14 }).lines;
 		expect(frame.find((line) => line.includes(G(8)))?.endsWith("socket dead  2026-11-24T23:00Z")).toBe(true);
 	});
 
 	it("[QK:PEERPRES-PICKER-FRAME-64] at 64 columns the note line states what the list left out, first, as a display rule and nothing else", () => {
-		const frame = renderPickerFrame(listing, INITIAL_PICKER_STATE, { columns: 64, rows: 12 }, "tmux").lines;
+		const frame = renderPickerFrame(listing, INITIAL_PICKER_STATE, { columns: 64, rows: 12 }).lines;
 		expect(frame[frame.length - 3]).toBe("not shown: 1 older than 7 days | 1 citizen of other backends is ");
 		const wide = renderPickerFrame(
 			listing,
 			{ ...INITIAL_PICKER_STATE, allDirectories: true },
 			{ columns: 64, rows: 12 },
-			"tmux",
 		).lines;
 		expect(wide[wide.length - 3]).toBe("not shown: 2 older than 7 days, 1 test room | 1 citizen of other");
-		const none = renderPickerFrame(
-			buildResumeListing([facts[7] as PeerFact], HERE, [], hints),
-			INITIAL_PICKER_STATE,
-			{ columns: 64, rows: 12 },
-			"tmux",
-		).lines;
+		const none = renderPickerFrame(buildResumeListing([facts[7] as PeerFact], HERE, [], hints), INITIAL_PICKER_STATE, {
+			columns: 64,
+			rows: 12,
+		}).lines;
 		expect(none[none.length - 3]).toBe("");
 		expect(frame.every((line) => line.length <= 64)).toBe(true);
 	});

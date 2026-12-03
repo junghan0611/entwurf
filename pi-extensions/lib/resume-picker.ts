@@ -426,14 +426,20 @@ export function stepPicker(state: PickerState, key: PickerKey, listing: ResumeLi
 
 // ── frame ──────────────────────────────────────────────────────────────────────────────────────
 
-/** Where a chosen citizen will be reopened — said on screen because Enter asks nothing further. */
-export type PickerRail = "tmux" | "herdr" | "hc";
-
-const ENTER_LINE: Record<PickerRail, string> = {
-	tmux: "Enter: reopen in a new tmux window beside this one",
-	herdr: "Enter: reopen in a new herdr tab",
-	hc: "Enter: reopen in a new hc terminal on this core",
-};
+/**
+ * What Enter will do to the row under the cursor — said on screen because Enter asks nothing further
+ * (#180). The command opens a pi-durable sibling HERE, in the calling terminal, whatever workbench the
+ * terminal is on; a sibling of any other backend is refused by name by the same-terminal leaf, and the
+ * line says so, with the one verb that does reopen it (beside a caller). No workbench is named: the
+ * action does not depend on it. Both sentences fit the narrowest terminal the list is drawn in.
+ */
+const ENTER_LINE_EMPTY = "Enter: nothing to reopen while no row is listed";
+export const ENTER_LINE_HERE = "Enter: reopen here, in this terminal";
+export function enterLine(row: ResumeRow | undefined): string {
+	if (row === undefined) return ENTER_LINE_EMPTY;
+	if (row.backend === "pi-durable") return ENTER_LINE_HERE;
+	return `Enter: refused here (${row.backend}); use entwurf_resume_call`;
+}
 
 /** The keys that move and the key that leaves, always whole: the full line where it fits, else the
  * compact one, which is exactly as wide as the narrowest terminal the list is drawn in. Every key
@@ -706,8 +712,6 @@ function fitPath(path: string, cells: number): string {
 	return displayWidth(path) <= cells || cells < PATH_MIN_CELLS ? path : cutPathStart(path, cells);
 }
 
-const ENTER_LINE_EMPTY = "Enter: nothing to reopen while no row is listed";
-
 /**
  * The whole frame as lines, each already cut to the terminal's width, and never more lines than the
  * terminal has. `lines` are plain text and `spans` the same lines as pieces that say what each part
@@ -719,7 +723,6 @@ export function renderPickerFrame(
 	listing: ResumeListing,
 	state: PickerState,
 	size: PickerSize,
-	rail: PickerRail,
 ): { lines: string[]; spans: PickerSpan[][]; cursorLine: number } {
 	if (!pickerFits(size)) {
 		const lines = tooSmallLines(size);
@@ -818,7 +821,7 @@ export function renderPickerFrame(
 	const ghosts = listing.pinsWithoutRecord.length;
 	if (ghosts > 0) notes.push(`${ghosts} ${ghosts === 1 ? "bookmark has" : "bookmarks have"} no record here`);
 	out.push(fit([span(notes.join(" | "), "dim")]));
-	out.push(fit([span(rows.length === 0 ? ENTER_LINE_EMPTY : ENTER_LINE[rail], "key")]));
+	out.push(fit([span(rows.length === 0 ? ENTER_LINE_EMPTY : enterLine(rows[state.cursor]), "key")]));
 	out.push(fit([span(keysLine(size.columns), "key")]));
 	return { lines: out.map(joinSpans), spans: out, cursorLine };
 }
@@ -923,9 +926,9 @@ const PASTE_OFF = `${ESC}[?2004l`;
  * rest of a sequence it split, short enough that Esc feels immediate. */
 export const PICKER_ESC_WAIT_MS = 50;
 
-function paint(io: PickerIo, listing: ResumeListing, state: PickerState, rail: PickerRail): void {
+function paint(io: PickerIo, listing: ResumeListing, state: PickerState): void {
 	const size = io.size();
-	const frame = renderPickerFrame(listing, state, size, rail);
+	const frame = renderPickerFrame(listing, state, size);
 	const drawn = io.color ? styleFrame(frame, size.columns) : frame.lines;
 	// Home, then each line followed by erase-to-end-of-line, then erase everything below: one write,
 	// so a resize or a shorter list leaves no stale row behind.
@@ -937,7 +940,7 @@ function paint(io: PickerIo, listing: ResumeListing, state: PickerState, rail: P
  * terminal fails or a signal arrives. Whichever it is, `restore` has run exactly once before this
  * function's promise settles.
  */
-export function runResumePicker(listing: ResumeListing, rail: PickerRail, io: PickerIo): Promise<PickerResult> {
+export function runResumePicker(listing: ResumeListing, io: PickerIo): Promise<PickerResult> {
 	return new Promise<PickerResult>((resolve, reject) => {
 		let state = INITIAL_PICKER_STATE;
 		const decoder = createPickerDecoder();
@@ -987,7 +990,7 @@ export function runResumePicker(listing: ResumeListing, rail: PickerRail, io: Pi
 		};
 		const repaint = (): void => {
 			state = settlePickerState(state, visibleResumeRows(listing, state), pickerBodyHeight(io.size()));
-			paint(io, listing, state, rail);
+			paint(io, listing, state);
 		};
 		/** Apply the keys of one read. Returns false once the picker has ended. */
 		const apply = (keys: readonly PickerKey[]): boolean => {
@@ -1057,13 +1060,13 @@ export function runResumePicker(listing: ResumeListing, rail: PickerRail, io: Pi
 								cancelEscTimer = null;
 								if (restored) return;
 								try {
-									if (apply(decoder.flush())) paint(io, listing, state, rail);
+									if (apply(decoder.flush())) paint(io, listing, state);
 								} catch (err) {
 									fail(err);
 								}
 							}, PICKER_ESC_WAIT_MS);
 						}
-						paint(io, listing, state, rail);
+						paint(io, listing, state);
 					} catch (err) {
 						fail(err);
 					}

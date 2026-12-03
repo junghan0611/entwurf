@@ -358,7 +358,6 @@ describe("the entwurf resume picker's real terminal wiring", () => {
 		} as unknown as PeerFact;
 		let leafCalls = 0;
 		const outcomePromise = runResumeCli([], {
-			env: { TMUX: "/tmp/tmux-1000/default,1,0", TMUX_PANE: "%1" },
 			resume: async () => {
 				leafCalls += 1;
 				throw new Error("the leaf must not be reached");
@@ -368,7 +367,7 @@ describe("the entwurf resume picker's real terminal wiring", () => {
 				callerCwd: "/work/project",
 				listFacts: async () => ({ facts: [fact], presentation: null }),
 				readPins: () => [],
-				pick: (listing, rail) => runResumePicker(listing, rail, processPickerIo(proc)),
+				pick: (listing) => runResumePicker(listing, processPickerIo(proc)),
 			},
 		});
 		// Let the list start and paint, then press a key: its repaint is the write that fails.

@@ -27,7 +27,7 @@
  *   RESUMEPICK-WIDE-CELLS               a line is cut by terminal cells, so a Korean name never
  *                                       overflows the width or is split
  *   RESUMEPICK-SCROLL-KEEPS-CURSOR      with hundreds of rows the cursor's row stays in the window
- *   RESUMEPICK-SCREEN-SAYS-ENTER        the frame states what Enter does on this rail, the filter and
+ *   RESUMEPICK-SCREEN-SAYS-ENTER        the frame states what Enter does to the row under the cursor (here for pi-durable; refused, naming the verb that does reopen it, for any other backend — #180), the filter and
  *                                       how to lift it, and shows the chosen row's directory
  *   RESUMEPICK-CTRL-ALT-JK-MOVE         Ctrl-J / Alt-J move down and Ctrl-K / Alt-K move up beside the
  *                                       arrows (#176); a line feed is Ctrl-J, never Enter, so only a
@@ -282,21 +282,21 @@ const decodeOnce = (chunk: string): PickerKey[] => createPickerDecoder().feed(ch
 describe("the entwurf resume picker", () => {
 	it("[QK:RESUMEPICK-ENTER-RETURNS-CURSOR-ID] Enter returns the garden id under the cursor — the first row untouched, the row arrowed to, the row left after narrowing — and Enter on an empty list returns nothing at all", async () => {
 		const first = terminal();
-		const pFirst = runResumePicker(LISTING, "tmux", first.io);
+		const pFirst = runResumePicker(LISTING, first.io);
 		first.send("\r");
 		const moved = terminal();
-		const pMoved = runResumePicker(LISTING, "tmux", moved.io);
+		const pMoved = runResumePicker(LISTING, moved.io);
 		moved.send("\x1b[B");
 		moved.send("\x1b[B");
 		moved.send("\x1b[A");
 		moved.send("\r");
 		const narrowed = terminal();
-		const pNarrowed = runResumePicker(LISTING, "tmux", narrowed.io);
+		const pNarrowed = runResumePicker(LISTING, narrowed.io);
 		narrowed.send(`${ORDER[2]}`);
 		narrowed.send("\r");
 		const empty = terminal();
 		let emptySettled = false;
-		const pEmpty = runResumePicker(LISTING, "tmux", empty.io).then((r) => {
+		const pEmpty = runResumePicker(LISTING, empty.io).then((r) => {
 			emptySettled = true;
 			return r;
 		});
@@ -318,7 +318,7 @@ describe("the entwurf resume picker", () => {
 	it("[QK:RESUMEPICK-ESC-CANCELS] Esc and Ctrl-C both end the list as `cancelled` with no garden id, even with the cursor resting on a row — Esc once its short wait has shown it was not the start of a sequence, Ctrl-C at once", async () => {
 		const esc = terminal();
 		let escSettled = false;
-		const pEsc = runResumePicker(LISTING, "tmux", esc.io).then((r) => {
+		const pEsc = runResumePicker(LISTING, esc.io).then((r) => {
 			escSettled = true;
 			return r;
 		});
@@ -328,7 +328,7 @@ describe("the entwurf resume picker", () => {
 		const waited = !escSettled && esc.calls.includes(`timer:${PICKER_ESC_WAIT_MS}`);
 		esc.fireTimer();
 		const ctrlC = terminal();
-		const pCtrlC = runResumePicker(LISTING, "tmux", ctrlC.io);
+		const pCtrlC = runResumePicker(LISTING, ctrlC.io);
 		ctrlC.send("\x03");
 		ok(
 			"cancelled is the whole result, and a lone Esc waits before it is one",
@@ -343,7 +343,7 @@ describe("the entwurf resume picker", () => {
 		const tooNarrow: PickerSize = { columns: PICKER_MIN_SIZE.columns - 1, rows: 30 };
 		const t = terminal();
 		let done = false;
-		const p = runResumePicker(LISTING, "tmux", t.io).then((r) => {
+		const p = runResumePicker(LISTING, t.io).then((r) => {
 			done = true;
 			return r;
 		});
@@ -365,7 +365,7 @@ describe("the entwurf resume picker", () => {
 		t.send("\r");
 		const chosen = await p;
 		const leaving = terminal(tooShort);
-		const pLeaving = runResumePicker(LISTING, "tmux", leaving.io);
+		const pLeaving = runResumePicker(LISTING, leaving.io);
 		leaving.send("\x03");
 		ok(
 			"no choice while too small, state untouched, and the same row afterwards",
@@ -403,7 +403,7 @@ describe("the entwurf resume picker", () => {
 				const size: PickerSize = { columns, rows: height };
 				for (const cursor of [0, 1, 2, 3, 60, rows.length - 2, rows.length - 1]) {
 					const state = settlePickerState({ ...INITIAL_PICKER_STATE, cursor }, rows, pickerBodyHeight(size));
-					const frame = renderPickerFrame(many, state, size, "tmux");
+					const frame = renderPickerFrame(many, state, size);
 					const id = rows[state.cursor]?.gardenId ?? "\u0000";
 					const cwd = rows[state.cursor]?.cwd ?? "\u0000";
 					// The directory whole, or its end after "..." when the line is too short for it.
@@ -419,7 +419,7 @@ describe("the entwurf resume picker", () => {
 						(frame.lines[frame.cursorLine] ?? "").includes(id) &&
 						(frame.lines[height - 4] ?? "").startsWith(`selected: ${id}  `) &&
 						namesDirectory &&
-						frame.lines[height - 2] === "Enter: reopen in a new tmux window beside this one" &&
+						frame.lines[height - 2] === "Enter: refused here (pi); use entwurf_resume_call" &&
 						frame.lines[height - 1] === keysAt(columns);
 					if (!good) broken.push(`${columns}x${height} cursor ${cursor}`);
 				}
@@ -431,7 +431,7 @@ describe("the entwurf resume picker", () => {
 	it("[QK:RESUMEPICK-MARKED-PASTE-NO-CHOICE] a marked paste makes no choice: bracketed paste is switched on and off with the screen and text between its markers is search text whose line breaks are spaces. An unmarked paste is only mitigated — an Enter that shares its read with any other key is dropped — and an Enter arriving alone still chooses", async () => {
 		const marked = terminal();
 		let markedDone = false;
-		const pMarked = runResumePicker(LISTING, "tmux", marked.io).then((r) => {
+		const pMarked = runResumePicker(LISTING, marked.io).then((r) => {
 			markedDone = true;
 			return r;
 		});
@@ -442,7 +442,7 @@ describe("the entwurf resume picker", () => {
 		marked.send("\x03");
 		const unmarked = terminal();
 		let unmarkedDone = false;
-		const pUnmarked = runResumePicker(LISTING, "tmux", unmarked.io).then((r) => {
+		const pUnmarked = runResumePicker(LISTING, unmarked.io).then((r) => {
 			unmarkedDone = true;
 			return r;
 		});
@@ -472,7 +472,7 @@ describe("the entwurf resume picker", () => {
 
 	it("KNOWN RESIDUAL RISK, recorded as it behaves (accepted by GLG, 2026-11-24): where a terminal ignores bracketed paste and delivers a pasted text and its trailing line break in two reads, the second read is an Enter on its own and chooses the row the text narrowed to — nothing in the picker can tell it from a typed Enter", async () => {
 		const t = terminal();
-		const p = runResumePicker(LISTING, "tmux", t.io);
+		const p = runResumePicker(LISTING, t.io);
 		t.send(`${ORDER[2]}`);
 		t.send("\r");
 		ok(
@@ -527,29 +527,29 @@ describe("the entwurf resume picker", () => {
 
 	it("[QK:RESUMEPICK-RESTORE-EVERY-EXIT] the terminal is given back exactly once on every way out — a selection, a cancel, a write that fails mid-session, the input closing, and a terminating signal — undoing only what was switched on; a signal is passed on only after the restore was written, and a failure to pass it on is reported rather than lost", async () => {
 		const selected = terminal();
-		const pSelected = runResumePicker(LISTING, "tmux", selected.io);
+		const pSelected = runResumePicker(LISTING, selected.io);
 		selected.send("\r");
 		await pSelected;
 		const cancelled = terminal();
-		const pCancelled = runResumePicker(LISTING, "tmux", cancelled.io);
+		const pCancelled = runResumePicker(LISTING, cancelled.io);
 		cancelled.send("\x03");
 		await pCancelled;
 		// Writes: 0 screen on, 1 paste on, 2 first paint, 3 the repaint after a key — which fails.
 		const broken = terminal(ROOMY, { failWriteAt: 3 });
-		const pBroken = settled(runResumePicker(LISTING, "tmux", broken.io));
+		const pBroken = settled(runResumePicker(LISTING, broken.io));
 		broken.send("x");
 		const closed = terminal();
-		const pClosed = settled(runResumePicker(LISTING, "tmux", closed.io));
+		const pClosed = settled(runResumePicker(LISTING, closed.io));
 		closed.error(new Error("the terminal's input closed (end of input on stdin)"));
 		const signalled = terminal();
-		const pSignalled = settled(runResumePicker(LISTING, "tmux", signalled.io));
+		const pSignalled = settled(runResumePicker(LISTING, signalled.io));
 		signalled.signal("SIGINT");
 		const lost = terminal(ROOMY, { reraiseThrows: true });
-		const pLost = settled(runResumePicker(LISTING, "tmux", lost.io));
+		const pLost = settled(runResumePicker(LISTING, lost.io));
 		lost.signal("SIGTERM");
 		// The screen could not even be entered: raw mode was on, the screen and paste never were.
 		const stillborn = terminal(ROOMY, { failWriteAt: 0 });
-		const pStillborn = settled(runResumePicker(LISTING, "tmux", stillborn.io));
+		const pStillborn = settled(runResumePicker(LISTING, stillborn.io));
 		const order = (t: ReturnType<typeof terminal>, a: string, b: string): boolean =>
 			t.calls.indexOf(a) >= 0 && t.calls.indexOf(a) < t.calls.indexOf(b);
 		ok(
@@ -607,7 +607,7 @@ describe("the entwurf resume picker", () => {
 			receiver: "inactive",
 		});
 		const pinned = buildResumeListing([far, fact(2)], HERE, [{ gardenId: far.gardenId, name: "운영코디-실무담당" }]);
-		const frame = renderPickerFrame(pinned, INITIAL_PICKER_STATE, { columns: 80, rows: 10 }, "tmux").lines;
+		const frame = renderPickerFrame(pinned, INITIAL_PICKER_STATE, { columns: 80, rows: 10 }).lines;
 		const typed = stepPicker(INITIAL_PICKER_STATE, { kind: "text", text: "운영" }, pinned, ROOMY);
 		const erased = typed.kind === "continue" ? stepPicker(typed.state, { kind: "backspace" }, pinned, ROOMY) : typed;
 		ok(
@@ -628,7 +628,7 @@ describe("the entwurf resume picker", () => {
 						`== This directory ${"=".repeat(62)}`,
 						"selected: 20261101T000001-aaaaab  [운영코디-실무담당]  in ...repos/other-project",
 						"",
-						"Enter: reopen in a new tmux window beside this one",
+						"Enter: refused here (claude-code); use entwurf_resume_call",
 						KEYS_FULL,
 					]) &&
 				typed.kind === "continue" &&
@@ -648,7 +648,7 @@ describe("the entwurf resume picker", () => {
 		const big: PickerSize = { columns: 120, rows: 30 };
 		const small: PickerSize = { columns: 120, rows: 9 };
 		const inWindow = (state: PickerState, size: PickerSize): boolean => {
-			const frame = renderPickerFrame(many, state, size, "tmux");
+			const frame = renderPickerFrame(many, state, size);
 			const cursorRow = rows[state.cursor];
 			return (
 				frame.cursorLine >= 0 &&
@@ -689,7 +689,7 @@ describe("the entwurf resume picker", () => {
 		);
 	});
 
-	it("[QK:RESUMEPICK-SCREEN-SAYS-ENTER] the frame says in words what Enter will do on this rail — there is no confirmation line — and shows the directory filter with the key that lifts it, the sections, the chosen row's directory, and what is not listed", () => {
+	it("[QK:RESUMEPICK-SCREEN-SAYS-ENTER] the frame says in words what Enter will do to the row under the cursor — here, in this terminal, for a pi-durable row; refused here, naming the backend and entwurf_resume_call, for any other — there is no confirmation line and no workbench is named — and shows the directory filter with the key that lifts it, the sections, the chosen row's directory, and what is not listed", () => {
 		const listing = buildResumeListing(
 			[
 				fact(1),
@@ -704,14 +704,18 @@ describe("the entwurf resume picker", () => {
 			],
 		);
 		const size: PickerSize = { columns: 140, rows: 20 };
-		const tmux = renderPickerFrame(listing, INITIAL_PICKER_STATE, size, "tmux").lines;
-		const herdr = renderPickerFrame(listing, INITIAL_PICKER_STATE, size, "herdr").lines;
-		const all = renderPickerFrame(listing, { ...INITIAL_PICKER_STATE, allDirectories: true }, size, "tmux").lines;
+		const tmux = renderPickerFrame(listing, INITIAL_PICKER_STATE, size).lines;
+		const durable = renderPickerFrame(
+			buildResumeListing([fact(5, { backend: "pi-durable" })], HERE, []),
+			INITIAL_PICKER_STATE,
+			size,
+		).lines;
+		const all = renderPickerFrame(listing, { ...INITIAL_PICKER_STATE, allDirectories: true }, size).lines;
 		const at = (lines: string[], fromEnd: number): string => lines[lines.length - fromEnd] ?? "";
 		ok(
 			"the action, the filter, the sections, the chosen directory and the uncounted are all on screen",
-			at(tmux, 2) === "Enter: reopen in a new tmux window beside this one" &&
-				at(herdr, 2) === "Enter: reopen in a new herdr tab" &&
+			at(tmux, 2) === "Enter: refused here (pi); use entwurf_resume_call" &&
+				at(durable, 2) === "Enter: reopen here, in this terminal" &&
 				at(tmux, 1) === KEYS_FULL &&
 				tmux[1] === `directory: ${HERE}  (Ctrl-A: all directories)` &&
 				all[1] === "all directories  (Ctrl-A: this directory only)" &&
@@ -729,14 +733,14 @@ describe("the entwurf resume picker", () => {
 	it("[QK:RESUMEPICK-CTRL-ALT-JK-MOVE] Ctrl-J and Alt-J move down, Ctrl-K and Alt-K move up, beside the arrows and Ctrl-N / Ctrl-P (#176); a line feed is Ctrl-J and never chooses, so only a carriage return is Enter; and every key the keys line names acts as named", async () => {
 		const moveTo = async (keys: string[]): Promise<unknown> => {
 			const t = terminal();
-			const p = runResumePicker(LISTING, "tmux", t.io);
+			const p = runResumePicker(LISTING, t.io);
 			for (const key of keys) t.send(key);
 			t.send("\r");
 			return p;
 		};
 		const lf = terminal();
 		let lfDone = false;
-		const pLf = runResumePicker(LISTING, "tmux", lf.io).then((r) => {
+		const pLf = runResumePicker(LISTING, lf.io).then((r) => {
 			lfDone = true;
 			return r;
 		});
@@ -770,7 +774,7 @@ describe("the entwurf resume picker", () => {
 	it("[QK:RESUMEPICK-ESC-OR-ALT-BY-WAIT] the short wait alone tells Esc from Alt-J/K: an ESC whose letter arrives within the wait — in the same read or in the next one — moves and never cancels, an ESC that nothing follows within the wait cancels and is never taken as a move, and a letter after that cancel finds no list", async () => {
 		const split = terminal();
 		let splitDone = false;
-		const pSplit = runResumePicker(LISTING, "tmux", split.io).then((r) => {
+		const pSplit = runResumePicker(LISTING, split.io).then((r) => {
 			splitDone = true;
 			return r;
 		});
@@ -783,7 +787,7 @@ describe("the entwurf resume picker", () => {
 		const splitSearch = split.screen()[2];
 		split.send("\r");
 		const lone = terminal();
-		const pLone = runResumePicker(LISTING, "tmux", lone.io);
+		const pLone = runResumePicker(LISTING, lone.io);
 		lone.send("\x1b[B");
 		lone.send("\x1b");
 		lone.fireTimer();
@@ -806,7 +810,7 @@ describe("the entwurf resume picker", () => {
 
 	it("[QK:RESUMEPICK-ESC-WAIT-50] the wait that tells Esc from Alt-J/K is 50 ms, pinned here as a literal rather than read back from the production constant: a longer wait delays every Esc, a shorter one splits an Alt-J a terminal sent in two reads", () => {
 		const t = terminal();
-		void runResumePicker(LISTING, "tmux", t.io);
+		void runResumePicker(LISTING, t.io);
 		t.send("\x1b");
 		const armed = t.calls.filter((call) => call.startsWith("timer:"));
 		t.fireTimer();
@@ -816,7 +820,7 @@ describe("the entwurf resume picker", () => {
 	it("[QK:RESUMEPICK-PASTED-LF-NO-MOVE] a line feed that shares its read with typed text is a pasted line break from a terminal that did not mark the paste: it moves nothing and chooses nothing, while line feeds with no text beside them — Ctrl-J held down — still move", async () => {
 		const t = terminal();
 		let done = false;
-		const p = runResumePicker(LISTING, "tmux", t.io).then((r) => {
+		const p = runResumePicker(LISTING, t.io).then((r) => {
 			done = true;
 			return r;
 		});
@@ -878,7 +882,7 @@ describe("the entwurf resume picker", () => {
 
 	it("[QK:RESUMEPICK-BOOKMARK-NAME-FIRST] a bookmarked row starts with `*` and its name, before its whole garden id, backend and facts; an unbookmarked row has no mark; a name too long for its column ends in `~` and the selected line carries it whole where the width allows, at the minimum size too for a name that fits; and where no name fits the row keeps its `*`", () => {
 		const at = (columns: number, cursor = 0): string[] =>
-			renderPickerFrame(SCREEN_LIKE, allRows(cursor), { columns, rows: 20 }, "tmux").lines;
+			renderPickerFrame(SCREEN_LIKE, allRows(cursor), { columns, rows: 20 }).lines;
 		const wide = at(120);
 		const screenWidth = at(92, 2);
 		const narrow = at(64);
@@ -912,8 +916,8 @@ describe("the entwurf resume picker", () => {
 			{ gardenId: fact(2).gardenId, name: long },
 		]);
 		const selectedAt = (size: PickerSize, cursor: number): string =>
-			renderPickerFrame(listing, { ...INITIAL_PICKER_STATE, allDirectories: true, cursor }, size, "tmux").lines.find(
-				(l) => l.startsWith("selected: "),
+			renderPickerFrame(listing, { ...INITIAL_PICKER_STATE, allDirectories: true, cursor }, size).lines.find((l) =>
+				l.startsWith("selected: "),
 			) ?? "";
 		const here = selectedAt(PICKER_MIN_SIZE, 0);
 		const elsewhere = selectedAt(PICKER_MIN_SIZE, 1);
@@ -924,7 +928,6 @@ describe("the entwurf resume picker", () => {
 				listing,
 				{ ...INITIAL_PICKER_STATE, allDirectories: true },
 				{ columns: PICKER_MIN_SIZE.columns, rows: 12 },
-				"tmux",
 			).lines.find((l) => l.includes(fact(1).gardenId) && !l.startsWith("selected: ")) ?? "";
 		ok(
 			"the id whole, the name cut and marked inside its brackets, the directory's end kept, all in the width",
@@ -940,13 +943,12 @@ describe("the entwurf resume picker", () => {
 	});
 
 	it("[QK:RESUMEPICK-NARROW-KEEPS-NAME] in a narrow terminal a bookmarked row keeps its whole Korean name beside its whole garden id; its facts and then its backend are drawn only where they still fit whole, so they give way before the name is ever cut; only a name longer than the column's cap is cut, and then with `~`; an unbookmarked row still keeps its backend and facts", () => {
-		const at = (columns: number): string[] =>
-			renderPickerFrame(SCREEN_LIKE, allRows(), { columns, rows: 20 }, "tmux").lines;
+		const at = (columns: number): string[] => renderPickerFrame(SCREEN_LIKE, allRows(), { columns, rows: 20 }).lines;
 		const row = (lines: string[], n: number): string => lines.find((l) => l.includes(fact(n).gardenId)) ?? "";
 		const long = buildResumeListing([fact(1)], HERE, [
 			{ gardenId: fact(1).gardenId, name: "아주아주긴이름의북마크형제입니다" },
 		]);
-		const longRow = renderPickerFrame(long, INITIAL_PICKER_STATE, { columns: 64, rows: 10 }, "tmux").lines[4] ?? "";
+		const longRow = renderPickerFrame(long, INITIAL_PICKER_STATE, { columns: 64, rows: 10 }).lines[4] ?? "";
 		ok(
 			"the name outranks the backend and the facts; the id is never cut; the cap alone cuts a name",
 			row(at(64), 3) === `  * 실무코디-TERRA  ${fact(3).gardenId}  socket dead` &&
@@ -961,7 +963,7 @@ describe("the entwurf resume picker", () => {
 	it("[QK:RESUMEPICK-SECTION-RULER] a section title is a rule across the whole width of the terminal — `== title ===…` — so it is never read as a row: no title line starts the way a row does, and no row line starts the way a title does", () => {
 		const broken: string[] = [];
 		for (const columns of [PICKER_MIN_SIZE.columns, 80, 92, 140]) {
-			const frame = renderPickerFrame(SCREEN_LIKE, allRows(), { columns, rows: 20 }, "tmux");
+			const frame = renderPickerFrame(SCREEN_LIKE, allRows(), { columns, rows: 20 });
 			const body = frame.lines.slice(3, frame.lines.length - 4).filter((l) => l.length > 0);
 			const titles = body.filter((l) => l.startsWith("== "));
 			const rows = body.filter((l) => !l.startsWith("== "));
@@ -979,7 +981,7 @@ describe("the entwurf resume picker", () => {
 	it("[QK:RESUMEPICK-WHOLE-OR-NOTHING] after a row's facts, its activity time, placement, model and directory are each drawn whole or not at all — never the `2026-11-` or one-letter fragment the 07:59 screen showed; a directory too long for what is left keeps its end after `...`", () => {
 		const broken: string[] = [];
 		for (const columns of WIDTHS) {
-			const frame = renderPickerFrame(SCREEN_LIKE, allRows(), { columns, rows: 20 }, "tmux");
+			const frame = renderPickerFrame(SCREEN_LIKE, allRows(), { columns, rows: 20 });
 			for (const row of visibleResumeRows(SCREEN_LIKE, allRows())) {
 				const text = resumeRowText(row);
 				const line = frame.lines.find((l) => l.includes(row.gardenId)) ?? "";
@@ -997,7 +999,7 @@ describe("the entwurf resume picker", () => {
 				if (!whole || displayWidth(line) > columns) broken.push(`${columns}: ${line}`);
 			}
 		}
-		const at140 = renderPickerFrame(SCREEN_LIKE, allRows(), { columns: 140, rows: 20 }, "tmux").lines;
+		const at140 = renderPickerFrame(SCREEN_LIKE, allRows(), { columns: 140, rows: 20 }).lines;
 		ok(
 			`no fragment at any width (first broken: ${broken.slice(0, 2).join(" / ")})`,
 			broken.length === 0 &&
@@ -1022,7 +1024,7 @@ describe("the entwurf resume picker", () => {
 		ok("the fixture is two rows, newest first", opusRow?.model === OPUS && sonnetRow?.model === SONNET);
 		/** The model pieces drawn at this width, by garden id — read from the frame's spans, not its text. */
 		const drawn = (columns: number, query = ""): Map<string, string[]> => {
-			const frame = renderPickerFrame(twins, { ...INITIAL_PICKER_STATE, query }, { columns, rows: 20 }, "tmux");
+			const frame = renderPickerFrame(twins, { ...INITIAL_PICKER_STATE, query }, { columns, rows: 20 });
 			const byRow = new Map<string, string[]>();
 			for (const spans of frame.spans) {
 				// A body row starts with its cursor cell; the selected line below the list repeats an id and is not one.
@@ -1108,9 +1110,8 @@ describe("the entwurf resume picker", () => {
 	};
 	/** The selected line of a frame drawn with every directory shown. */
 	const selectedLine = (listing: typeof PLACED, columns: number, cursor: number): string =>
-		renderPickerFrame(listing, allRows(cursor), { columns, rows: 16 }, "tmux").lines.find((l) =>
-			l.startsWith("selected: "),
-		) ?? "";
+		renderPickerFrame(listing, allRows(cursor), { columns, rows: 16 }).lines.find((l) => l.startsWith("selected: ")) ??
+		"";
 
 	it("[QK:RESUMEPICK-PLACEMENT-SELECTED-LINE] at every width the list is drawn in, the selected line says where the row's terminal is in peer-facts' own word — a place, none or ambiguous — whole, or cut with `~` to no fewer than five cells, after the whole garden id and before a directory that keeps at least eight cells or all of a shorter one; a bookmarked row in a long wide-character tmux session from a wide-character directory fits too (#178)", () => {
 		const broken: string[] = [];
@@ -1120,7 +1121,7 @@ describe("the entwurf resume picker", () => {
 				const word = PLACE_WORD[n] as string;
 				if (word === "unobserved") continue;
 				const line =
-					renderPickerFrame(PLACED, allRows(cursor), { columns, rows: 16 }, "tmux").lines.find((l) =>
+					renderPickerFrame(PLACED, allRows(cursor), { columns, rows: 16 }).lines.find((l) =>
 						l.startsWith("selected: "),
 					) ?? "";
 				const m = /^selected: (\S+)(?: {2}\[[^\]]*\])? {2}at (.*?) {2}in (.*)$/.exec(line);
@@ -1201,7 +1202,7 @@ describe("the entwurf resume picker", () => {
 	);
 	/** The body's row lines (no section titles) of a frame drawn with every directory shown. */
 	const bodyRows = (listing: typeof PLACED, columns: number, query = ""): string[] => {
-		const lines = renderPickerFrame(listing, { ...allRows(), query }, { columns, rows: 16 }, "tmux").lines;
+		const lines = renderPickerFrame(listing, { ...allRows(), query }, { columns, rows: 16 }).lines;
 		return lines.slice(3, lines.length - 4).filter((l) => l.length > 0 && !l.startsWith("== "));
 	};
 	const plainRows = (lines: string[]): string[] => lines.filter((l) => !l.startsWith("> * ") && !l.startsWith("  * "));
@@ -1310,7 +1311,6 @@ describe("the entwurf resume picker", () => {
 				scoped,
 				{ ...INITIAL_PICKER_STATE, allDirectories, query },
 				{ columns: 110, rows: 16 },
-				"tmux",
 			).lines;
 			return lines.slice(3, lines.length - 4).filter((l) => l.length > 0 && !l.startsWith("== "));
 		};
@@ -1341,22 +1341,20 @@ describe("the entwurf resume picker", () => {
 	});
 
 	it("[QK:RESUMEPICK-EMPTY-SAYS-NEXT] when no row is drawn the body says what is empty and which keys bring rows back, the Enter line says Enter has nothing to reopen, Enter chooses nothing, and Esc still leaves with nothing opened", async () => {
-		const typed = renderPickerFrame(LISTING, { ...INITIAL_PICKER_STATE, query: "zzz" }, ROOMY, "tmux").lines;
+		const typed = renderPickerFrame(LISTING, { ...INITIAL_PICKER_STATE, query: "zzz" }, ROOMY).lines;
 		const typedAll = renderPickerFrame(
 			LISTING,
 			{ ...INITIAL_PICKER_STATE, query: "zzz", allDirectories: true },
 			ROOMY,
-			"herdr",
 		).lines;
 		const nothingHere = renderPickerFrame(
 			buildResumeListing([fact(1, { cwd: "/work/other" })], HERE, []),
 			INITIAL_PICKER_STATE,
 			ROOMY,
-			"tmux",
 		).lines;
 		const t = terminal();
 		let done = false;
-		const p = runResumePicker(LISTING, "tmux", t.io).then((r) => {
+		const p = runResumePicker(LISTING, t.io).then((r) => {
 			done = true;
 			return r;
 		});
@@ -1383,18 +1381,16 @@ describe("the entwurf resume picker", () => {
 
 	it("[QK:RESUMEPICK-EMPTY-MIN-KEYS] at the minimum size the body has one line, and with no row to draw that line names the keys that bring rows back rather than what is empty: the search line still shows what was typed and the Enter line says no row is listed", () => {
 		const MIN = PICKER_MIN_SIZE;
-		const smallest = renderPickerFrame(LISTING, { ...INITIAL_PICKER_STATE, query: "zzz" }, MIN, "tmux").lines;
+		const smallest = renderPickerFrame(LISTING, { ...INITIAL_PICKER_STATE, query: "zzz" }, MIN).lines;
 		const smallestAll = renderPickerFrame(
 			LISTING,
 			{ ...INITIAL_PICKER_STATE, query: "zzz", allDirectories: true },
 			MIN,
-			"tmux",
 		).lines;
 		const smallestNothingHere = renderPickerFrame(
 			buildResumeListing([fact(1, { cwd: "/work/other" })], HERE, []),
 			INITIAL_PICKER_STATE,
 			MIN,
-			"tmux",
 		).lines;
 		ok(
 			"at 64x8 the one empty line is the way back",
@@ -1420,7 +1416,7 @@ describe("the entwurf resume picker", () => {
 		);
 		// Rows: the bookmark, then 9, 3, 2 by recency; the cursor rests on 3.
 		const state = { ...INITIAL_PICKER_STATE, cursor: 2 };
-		const frame = renderPickerFrame(listing, state, { columns: 120, rows: 14 }, "tmux");
+		const frame = renderPickerFrame(listing, state, { columns: 120, rows: 14 });
 		const styled = styleFrame(frame, 120);
 		const row = (n: number): string => styled.find((l) => l.includes(fact(n).gardenId)) ?? "";
 		const cursorText = frame.lines[frame.cursorLine] ?? "";
@@ -1441,13 +1437,13 @@ describe("the entwurf resume picker", () => {
 	it("[QK:RESUMEPICK-NO-COLOR-PLAIN] with colour off (NO_COLOR) the terminal receives no colour or emphasis code at all — only the screen's own control — and the frame still says everything: `>` on the cursor's row, `*` on a bookmark, a rule for each section", async () => {
 		const listing = buildResumeListing(THREE_SHAPES, HERE, [{ gardenId: fact(1).gardenId, name: "운영코디" }]);
 		const plain = terminal(ROOMY, {}, false);
-		const pPlain = runResumePicker(listing, "tmux", plain.io);
+		const pPlain = runResumePicker(listing, plain.io);
 		plain.send("\x1b[B");
 		const plainScreen = plain.screen();
 		plain.send("\x03");
 		await pPlain;
 		const coloured = terminal(ROOMY, {}, true);
-		const pColoured = runResumePicker(listing, "tmux", coloured.io);
+		const pColoured = runResumePicker(listing, coloured.io);
 		coloured.send("\x03");
 		await pColoured;
 		ok(

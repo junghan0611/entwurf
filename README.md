@@ -104,7 +104,7 @@ can leave a visible terminal or tab, and says so. No workbench is a fallback for
 | Verb | Tool | What it does | Harnesses |
 |---|---|---|---|
 | **Open** | `entwurf_fresh_call` | Opens a new visible sibling beside the caller — a new Herdr tab, or a tmux window — and hands it a first task. The sibling's own callback supplies its garden id | tmux: pi, pi-durable, Claude Code, Copilot, Codex. Herdr: pi, pi-durable, Claude Code. Herdr Core: refused by name |
-| **Reopen** | `entwurf_resume_call`; from a terminal, `entwurf resume` | Reopens a dormant sibling under the same garden id, its record selecting the native session, in a tmux window, a Herdr tab or a Herdr Core terminal. Submits no prompt | pi, pi-durable, Claude Code. Into Herdr Core the cells differ by caller and by the core's `PATH`: [table](./docs/workbench-rails.md#table-1--reopening-the-same-id) |
+| **Reopen** | `entwurf_resume_call`; from a terminal, `entwurf resume` | Reopens a dormant sibling under the same garden id, its record selecting the native session. The terminal command opens a pi-durable sibling here, in the calling terminal (#180); the tool opens it beside the caller, in a tmux window, a Herdr tab or a Herdr Core terminal. Submits no prompt | pi, pi-durable, Claude Code. Into Herdr Core the cells differ by caller and by the core's `PATH`: [table](./docs/workbench-rails.md#table-1--reopening-the-same-id) |
 | **Message** | `entwurf_v2` | Delivers to an existing sibling over its own rail. Starts no process | pi, pi-durable, Claude Code, Copilot, Codex |
 | **Retire** | `entwurf_retire_call` | One guarded attempt on one sibling the human operator explicitly named. The record stays for a later same-id return | pi, Claude Code |
 
@@ -240,7 +240,7 @@ Reopening is the one verb that is also a shell command, below.
 ### Reopen a sibling from your terminal
 
 ```bash
-entwurf resume <garden-id>   # reopen exactly that sibling
+entwurf resume <garden-id>   # reopen exactly that sibling, here in this terminal (pi-durable)
 entwurf resume               # choose it from a list
 ```
 

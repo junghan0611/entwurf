@@ -581,6 +581,8 @@ acceptance there. First-release visible fresh/callback and native
 caller/target/cross-harness LIVE are owed by `smoke-pi-durable-fresh-live`, a release-gate MUST
 (LIVE=1; vendor V on a real Pi and a real pi-durable host); SDK or package green does not waive it.
 
+`check-resume-in-place-pty` (#180) is a CHECKOUT-ONLY real-process gate for `entwurf resume` opening a pi-durable citizen in the calling terminal: a private PTY (python3's builtin `pty`), an interactive bash typing `run.sh resume <id>`, a sandbox HOME/store/session directory with a real record and claim, the real per-gid lock and owner fence, and a controlled stub `entwurf` on PATH that adopts through the real fence and follows barrier commands. It measures what the beside test (`resume-in-place.test.ts`, order and deferral with fakes) cannot: terminal inheritance and foreground, job control, the parent's silence and the allowlisted terminal bytes, the SIGKILL cells; parent death after adoption is recorded, not asserted. Receipts go to a fresh temp dir named on stdout (run directly with node for `--receipt <abs dir outside the repo>`). python3 absent → SKIP 97. It touches no operating store or terminal; the real `entwurf pi-durable` child is a LIVE cell it does not run.
+
 | Axis | Required proof | Limit |
 |---|---|---|
 | Source | `pnpm run check:full` in the prepared SHA's CI `check` job | Does not prove an installed consumer. Kill-power of the committed claims is not re-measured per release (#144); the release record says so and lists any earlier-candidate PARTIAL separately. |

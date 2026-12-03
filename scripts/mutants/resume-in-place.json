@@ -1,0 +1,135 @@
+{
+	"schemaVersion": 1,
+	"lane": "resume-in-place",
+	"mutants": [
+		{
+			"claim": "RIP-ORDER",
+			"title": "the claim is not read again after the child ended, so a child that exited without adopting leaves its reservation standing while the result says kept",
+			"subject": "pi-extensions/lib/resume-in-place.ts",
+			"find": ["\tconst after = await disposeAfterExit(reservation as PiDurableReservation, deps);"],
+			"replace": [
+				"\tconst after = { disposition: \"kept-adopted\" as const, detail: \"\" };\n\tvoid disposeAfterExit;"
+			],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:RIP-ORDER]",
+			"signatureSource": "pi-extensions/lib/resume-in-place.test.ts"
+		},
+		{
+			"claim": "RIP-NO-TTY-FIRST",
+			"title": "stdout is not asked, so a TUI is spawned onto a pipe",
+			"subject": "pi-extensions/lib/resume-in-place.ts",
+			"find": ["\tif (!(stdin && stdout && stderr)) {"],
+			"replace": ["\tif (!(stdin && stderr)) {\n\t\tvoid stdout;"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:RIP-NO-TTY-FIRST]",
+			"signatureSource": "pi-extensions/lib/resume-in-place.test.ts"
+		},
+		{
+			"claim": "RIP-BACKEND-BEFORE-PATH",
+			"title": "a pi record passes the classifying read, so a pi citizen is reserved or launched by the same-terminal mode",
+			"subject": "pi-extensions/lib/resume-in-place.ts",
+			"find": ["\t\tif (backend !== \"pi-durable\") {"],
+			"replace": ["\t\tif (backend !== \"pi-durable\" && backend !== \"pi\") {"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:RIP-BACKEND-BEFORE-PATH]",
+			"signatureSource": "pi-extensions/lib/resume-in-place.test.ts"
+		},
+		{
+			"claim": "RIP-LISTENERS-AT-SPAWN",
+			"title": "the listeners are attached a turn after the spawn seam returned, so a spawn or error event can be missed",
+			"subject": "pi-extensions/lib/resume-in-place.ts",
+			"find": ["\t\tconst attached = attach(child);"],
+			"replace": ["\t\tawait Promise.resolve();\n\t\tconst attached = attach(child);"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:RIP-LISTENERS-AT-SPAWN]",
+			"signatureSource": "pi-extensions/lib/resume-in-place.test.ts"
+		},
+		{
+			"claim": "RIP-SPAWN-ERROR-NONE-CREATED",
+			"title": "a failed exec reports its withdrawal as one after a child existed",
+			"subject": "pi-extensions/lib/resume-in-place.ts",
+			"find": [
+				"\t\treturn { disposition: \"withdrawn-none-created\", detail: ` — ${held} was withdrawn, since nothing was created` };"
+			],
+			"replace": [
+				"\t\treturn { disposition: \"withdrawn-after-child-ended\", detail: ` — ${held} was withdrawn, since nothing was created` };"
+			],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:RIP-SPAWN-ERROR-NONE-CREATED]",
+			"signatureSource": "pi-extensions/lib/resume-in-place.test.ts"
+		},
+		{
+			"claim": "RIP-FIRST-READ-ADOPTED-NO-ORPHAN",
+			"title": "the exit outcome rejects, so a first read of adopted leaves an orphaned rejection that fires when the child ends",
+			"subject": "pi-extensions/lib/resume-in-place.ts",
+			"find": ["\t\tconst exitSeen = exited.then(() => CHILD_EXITED);"],
+			"replace": ["\t\tconst exitSeen = exited.then(() => {\n\t\t\tthrow CHILD_EXITED;\n\t\t});"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:RIP-FIRST-READ-ADOPTED-NO-ORPHAN]",
+			"signatureSource": "pi-extensions/lib/resume-in-place.test.ts"
+		},
+		{
+			"claim": "RIP-CHILD-EXIT-ENDS-WAIT",
+			"title": "a withdrawal after the child ended is reported as none-created",
+			"subject": "pi-extensions/lib/resume-in-place.ts",
+			"find": ["\t\t\t\t\tdisposition: \"withdrawn-after-child-ended\","],
+			"replace": ["\t\t\t\t\tdisposition: \"withdrawn-none-created\","],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:RIP-CHILD-EXIT-ENDS-WAIT]",
+			"signatureSource": "pi-extensions/lib/resume-in-place.test.ts"
+		},
+		{
+			"claim": "RIP-DEFERRED-UNTIL-EXIT",
+			"title": "a lock release that is not released throws while the child still owns the terminal",
+			"subject": "pi-extensions/lib/resume-in-place.ts",
+			"find": ["\t\t\tif (releaseFailure !== null) deferred.push(releaseFailure);"],
+			"replace": ["\t\t\tif (releaseFailure !== null) throw new Error(releaseFailure);"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:RIP-DEFERRED-UNTIL-EXIT]",
+			"signatureSource": "pi-extensions/lib/resume-in-place.test.ts"
+		},
+		{
+			"claim": "RIP-MIRROR-EXIT",
+			"title": "a signal-ended child is reported as 128 whatever the signal",
+			"subject": "pi-extensions/lib/resume-in-place.ts",
+			"find": ["\t\treturn 128 + (typeof n === \"number\" ? n : 0);"],
+			"replace": ["\t\treturn 128;\n\t\tvoid n;"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:RIP-MIRROR-EXIT]",
+			"signatureSource": "pi-extensions/lib/resume-in-place.test.ts"
+		},
+		{
+			"claim": "RIP-SILENT-MODULE",
+			"title": "the two scrubbed names reach the child, so the citizen inherits the caller's garden identity",
+			"subject": "pi-extensions/lib/resume-in-place.ts",
+			"find": ["\tfor (const scrubbed of SCRUBBED_INHERITED_ENV) delete env[scrubbed.slice(0, -1)];"],
+			"replace": ["\tvoid SCRUBBED_INHERITED_ENV;"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:RIP-SILENT-MODULE]",
+			"signatureSource": "pi-extensions/lib/resume-in-place.test.ts"
+		},
+		{
+			"claim": "RIP-RELEASE-IS-DATA",
+			"title": "a lock release that throws before a child exists escapes as a throw instead of becoming a measured fact in the refusal",
+			"subject": "pi-extensions/lib/resume-in-place.ts",
+			"find": [
+				"\t\t\treturn `releasing the lock for ${targetGardenId} threw (${messageOf(err)}) at ${claim.lockPath}; whether the per-gid lock is still held is not established`;"
+			],
+			"replace": ["\t\t\tthrow err;"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:RIP-RELEASE-IS-DATA]",
+			"signatureSource": "pi-extensions/lib/resume-in-place.test.ts"
+		}
+	]
+}
