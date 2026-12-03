@@ -3527,7 +3527,7 @@ let manifestCount: number;
 		"meta-hook-session-switch": 27,
 		"meta-identity": 9,
 		"meta-retire": 4,
-		"mux-boundary": 16,
+		"mux-boundary": 17,
 		"mux-fresh-call": 71,
 		"mux-launcher-fence": 8,
 		"landlord-home": 5,

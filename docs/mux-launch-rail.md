@@ -765,9 +765,10 @@ entwurf-v2 contract/decider/runner/production  -X-> mux-launch
 mux-placement                                  -X-> entwurf core
 mux-launch                                     -X-> entwurf core
 mux-placement                                  -X-> mux-launch        (leaf는 혼자 삭제 가능해야 한다)
-mux-launch                                      -> mux-placement
-mux-fresh-call                                  -> mux-launch + mux-placement + classify-tmux-cwd + resolve-tmux-session + copilot-fresh-preflight + codex-fresh-preflight(hint/type)
-mux-resume-call                                 -> mux-launch + mux-placement + classify-tmux-cwd + agent-guidance  (정확한 집합; #154 C1-D가 연 유일한 mux 밖 import)
+launch-runtime                                 -X-> 모든 mux/entwurf/herdr 모듈   (#180 launch 전제조건 leaf: resolveRuntimeOnPath·assertLaunchTarget·LaunchPreconditionError·SCRUBBED_INHERITED_ENV·RESUME_CALL_PI_DURABLE_RUNTIME; node:fs·node:path만)
+mux-launch                                      -> mux-placement + launch-runtime   (출하 importer 0 — launchPi는 게이트·LIVE 스모크만 부른다)
+mux-fresh-call                                  -> launch-runtime + mux-placement + classify-tmux-cwd + resolve-tmux-session + copilot-fresh-preflight + codex-fresh-preflight(hint/type)
+mux-resume-call                                 -> launch-runtime + mux-placement + classify-tmux-cwd + agent-guidance  (정확한 집합 `[QK:MUXRESUME-IMPORT-SET]`; #154 C1-D가 연 유일한 mux 밖 import)
 classify-tmux-cwd                              -X-> 모든 mux/entwurf 모듈   (공유 분류 leaf; node 표준만 본다)
 resolve-tmux-session                           -X-> 모든 mux/entwurf 모듈   (세션 lookup leaf; import 0, runner 주입)
 agent-guidance                                 -X-> 모든 mux/entwurf 모듈   (Root guidance reader leaf; node:fs만 본다)
@@ -778,14 +779,15 @@ herdr-resume-call                               -> herdr-fresh-call  (정확한 
 fresh-call-dispatch                             -> herdr-resume-call  (#157 G1a: 공통 rail root의 resume 진입점; 두 레일을 아는 유일한 모듈)
 visible-resume-launch                           -> fresh-call-dispatch + mux-resume-call + entwurf-v2-visible-resume(type)  (정확한 집합; #173: 두 resume 입구가 함께 쓰는 launcher, rail은 공통 root가 고른다)
 MCP bridge (entwurf-bridge/src/index.ts)        -> fresh-call-dispatch + visible-resume-launch + entwurf-v2-visible-resume  (fresh·resume 두 동사의 composition root; mux-resume-call·herdr-* 없음 — rail은 공통 root가 고른다)
-resume-cli (`entwurf resume`, #173)             -> visible-resume-launch + entwurf-v2-visible-resume + fresh-call-dispatch(selectFreshCallRail만) + mux-placement(readAnchor만) + agent-guidance + resume-picker-rows(buildResumeListing) + resume-picker·entwurf-facts(type)  (정확한 집합; 두 술어는 leaf 앞의 launch 문맥 조기 안내용이고 launcher·lock·record reader는 없다. 목록의 store·team.json·터미널은 entry가 주입한다)
+resume-in-place (`entwurf resume`, #180)        -> launch-runtime + entwurf-v2-visible-resume(adopt argv/env·observe·refusal) + meta-session(addressable read) + pi-durable-owner-fence(type/error)  (정확한 집합; 같은-터미널 composition. mux-launch·mux-placement·delivery import 0; CLI 전용, 루트 tsconfig exclude로 bridge emit 밖)
+resume-cli (`entwurf resume`, #180)             -> resume-in-place + entwurf-v2-visible-resume(makeVisibleResumeDeps) + resume-picker-rows(buildResumeListing) + resume-picker·peer-presentation·entwurf-facts(type)  (정확한 집합; env·rail 선택·launch 문맥 질문 없음 — #173의 visible-resume-launch·fresh-call-dispatch·readAnchor import는 #180에서 제거됐다. 목록의 store·team.json·터미널·picker는 entry가 주입한다)
 resume-picker / resume-picker-rows              -X-> 모든 mux/herdr/entwurf core 모듈   (선택기 UI와 목록 모델; entwurf-facts는 type만. 터미널은 PickerIo로 주입, node builtin import 0)
 resume-picker-production                        -> entwurf-fact-provider + meta-session + control-socket-path  (peer-facts와 같은 조립; `<호출 cwd>/team.json`의 garden_id·name 읽기와 process 터미널. launch·lock 없음)
 all other shipped production sources           -X-> mux-launch
 ```
 
 `check-mux-launch`는 출하 source 전체(`pi-extensions/**` + `mcp/**`, build artifact 제외)를 스캔해
-`mux-fresh-call.ts`와 `mux-resume-call.ts` **둘만** launch를 import하도록 강제하고(정확한 집합이며 `mux-*` 접두 규칙이 아니다 — 세 번째 모듈은 결정이어야 한다), delivery/core의 역의존을 금지한다.
+**어떤 출하 소스도** launch를 import하지 않음을 강제하고(production importer 집합 = 정확히 빈 집합; 게이트·LIVE 스모크는 이 corpus 밖), delivery/core의 역의존을 금지한다. #180까지는 `mux-fresh-call.ts`와 `mux-resume-call.ts` 둘만 허용된 importer였고 그 둘이 가져가던 것은 launch 전제조건(PATH 해석·launchable 증명·typed 거절·identity scrub)뿐이었다. 2026-12-03 #180에서 그 전제조건을 rail-neutral leaf `launch-runtime.ts`(node builtin만 import, `[QK:LAUNCH-RUNTIME-BUILTIN-ONLY]`)로 옮겨 같은-터미널 resume(`resume-in-place.ts`)도 복사 없이 재사용하게 했고, 울타리의 양의 절반은 "두 composition이 그 leaf를 import한다"가 됐다. 정책(whitespace 거절, PATH 첫 hit 거절-불-skip, 예외 identity·순서)은 바이트 그대로이며 이 패키지의 결정이지 OS 제약이 아니다.
 `MUX-LAUNCH-CORE-IMPORT-FREE` mutant는 delivery production root에 금지 import를 심어 이 경계를 죽인다.
 같은 게이트가 `resolve-tmux-session.ts`의 **import 0**(node builtin 조차 없음)과 그 leaf의 유일한 출하 importer가
 `mux-fresh-call.ts`뿐임을 함께 강제한다 — `RESOLVE-TMUX-SESSION-IMPORT-FREE` mutant는 그 leaf에

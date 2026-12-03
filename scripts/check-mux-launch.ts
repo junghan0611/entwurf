@@ -18,7 +18,8 @@
  *   MUX-LAUNCH-PATH-HIT-NOT-SKIPPED  that refusal is NOT a PATH skip — a later entry never takes over
  *   MUX-LAUNCH-NO-SHELL-ARGV       the fixed runtime is passed after `--`, never as a string
  *   MUX-LAUNCH-NO-CARRIER          argv is the append shape plus the runtime, nothing else
- *   MUX-LAUNCH-CORE-IMPORT-FREE    the launch module and entwurf delivery never import each other
+ *   MUX-LAUNCH-CORE-IMPORT-FREE    no shipped source imports the launch module, and it imports no entwurf core
+ *   LAUNCH-RUNTIME-BUILTIN-ONLY    the shared precondition leaf imports node builtins only
  *   RESOLVE-TMUX-SESSION-IMPORT-FREE  the session-lookup leaf imports nothing at all
  */
 
@@ -28,12 +29,10 @@ import os from "node:os";
 import path from "node:path";
 import {
 	assertLaunchTarget,
-	buildLaunchArgs,
 	LaunchPreconditionError,
 	type LaunchRejectReason,
-	PI_RUNTIME_COMMAND,
-	resolvePiRuntime,
-} from "../pi-extensions/lib/mux-launch.ts";
+} from "../pi-extensions/lib/launch-runtime.ts";
+import { buildLaunchArgs, PI_RUNTIME_COMMAND, resolvePiRuntime } from "../pi-extensions/lib/mux-launch.ts";
 import { APPEND_FORMAT } from "../pi-extensions/lib/mux-placement.ts";
 
 let passed = 0;
@@ -239,33 +238,48 @@ function main(): void {
 			"pi-extensions/lib/entwurf-v2-production.ts",
 		];
 		const PRODUCTION_SOURCES = [...walkTs("pi-extensions"), ...walkTs("mcp")].filter((f) => f !== LAUNCH_MODULE);
-		/** The allowed importers. T1-a shipped with none at all; the fresh-call composition was the
-		 * first, and S1's resume-call composition is the second. Both are allowed BECAUSE they are
-		 * the layer above — they reuse the launch preconditions rather than copying them, while
-		 * delivery stays as far away as it ever was. The set is exact, not a prefix rule: "any
-		 * mux-* file may import launch" would let a future module in without a decision. */
+		/** The compositions above the launch leaf. T1-a shipped with no importer at all; the fresh-call
+		 * composition was the first, S1's resume-call the second — allowed BECAUSE they were the layer
+		 * above, reusing the launch preconditions rather than copying them. #180 moved those
+		 * preconditions into the rail-neutral `launch-runtime.ts` so the same-terminal resume could
+		 * reuse them too, and the two compositions followed: today NO shipped source imports
+		 * mux-launch, and the positive half of the fence is that both compositions take their
+		 * preconditions from the leaf. Exact names, not a prefix rule: "any mux-* file may import
+		 * launch" would let a future module in without a decision. */
 		const FRESH_CALL_MODULE = "pi-extensions/lib/mux-fresh-call.ts";
 		const RESUME_CALL_MODULE = "pi-extensions/lib/mux-resume-call.ts";
-		const ALLOWED_LAUNCH_IMPORTERS = [FRESH_CALL_MODULE, RESUME_CALL_MODULE];
+		const RUNTIME_LEAF = "pi-extensions/lib/launch-runtime.ts";
+		const RUNTIME_LEAF_SRC = fs.readFileSync(RUNTIME_LEAF, "utf8");
+		const importsRuntimeLeaf = (file: string): boolean =>
+			importsOf(fs.readFileSync(file, "utf8")).includes("./launch-runtime.ts");
 		ok(
-			"corpus: the scanned corpus IS the shipped source — both roots, every delivery module and the bridge entrypoint present by name, no build artifacts, and the launch module itself the only exclusion",
+			"corpus: the scanned corpus IS the shipped source — both roots, every delivery module, the bridge entrypoint and the precondition leaf present by name, no build artifacts, and the launch module itself the only exclusion",
 			PRODUCTION_SOURCES.length >= 40 &&
 				DELIVERY_MODULES.every((m) => PRODUCTION_SOURCES.includes(m)) &&
 				PRODUCTION_SOURCES.includes("pi-extensions/lib/mux-placement.ts") &&
+				PRODUCTION_SOURCES.includes(RUNTIME_LEAF) &&
 				PRODUCTION_SOURCES.includes("pi-extensions/entwurf-control.ts") &&
 				PRODUCTION_SOURCES.includes("mcp/entwurf-bridge/src/index.ts") &&
 				!PRODUCTION_SOURCES.includes(LAUNCH_MODULE) &&
 				PRODUCTION_SOURCES.every((f) => !f.includes("node_modules") && !f.includes("/dist/")),
 		);
 		ok(
-			"[QK:MUX-LAUNCH-CORE-IMPORT-FREE] launch is not a delivery or core dependency: the ONLY shipped files that may import mux-launch are the two compositions above it — fresh-call and resume-call — not the four delivery modules, not anything else, and mux-launch still imports no entwurf core",
-			PRODUCTION_SOURCES.filter((m) => !ALLOWED_LAUNCH_IMPORTERS.includes(m)).every((m) => !importsLaunch(m)) &&
-				ALLOWED_LAUNCH_IMPORTERS.every((m) => importsLaunch(m)) &&
-				!/from\s+"\.\/(entwurf|meta)-[^"]*"/.test(LAUNCH_SRC),
+			"[QK:MUX-LAUNCH-CORE-IMPORT-FREE] launch is not a delivery or core dependency: NO shipped file imports mux-launch — not the four delivery modules, not the compositions, not anything else (the set of production importers is exactly empty; gates and LIVE smokes are outside this corpus) — and mux-launch still imports no entwurf core",
+			PRODUCTION_SOURCES.every((m) => !importsLaunch(m)) && !/from\s+"\.\/(entwurf|meta)-[^"]*"/.test(LAUNCH_SRC),
 		);
 		ok(
-			"boundary: mux-launch imports only node builtins and the placement leaf",
-			importsOf(LAUNCH_SRC).every((spec) => spec.startsWith("node:") || spec === "./mux-placement.ts"),
+			"boundary: both compositions take their launch preconditions from launch-runtime — fresh-call and resume-call each import the leaf, by its exact relative path",
+			[FRESH_CALL_MODULE, RESUME_CALL_MODULE].every((m) => importsRuntimeLeaf(m)),
+		);
+		ok(
+			"[QK:LAUNCH-RUNTIME-BUILTIN-ONLY] the precondition leaf imports node builtins only — no mux module, no entwurf core, no herdr — so sharing it across rails hands nobody a tmux, a record or an address",
+			importsOf(RUNTIME_LEAF_SRC).length > 0 && importsOf(RUNTIME_LEAF_SRC).every((spec) => spec.startsWith("node:")),
+		);
+		ok(
+			"boundary: mux-launch imports only node builtins, the placement leaf and the precondition leaf",
+			importsOf(LAUNCH_SRC).every(
+				(spec) => spec.startsWith("node:") || spec === "./mux-placement.ts" || spec === "./launch-runtime.ts",
+			),
 		);
 		ok(
 			"boundary: the placement leaf does not import the launch module — the leaf stays deletable on its own",

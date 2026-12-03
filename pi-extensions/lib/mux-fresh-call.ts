@@ -131,7 +131,7 @@ import {
 	type LaunchRejectReason,
 	resolveRuntimeOnPath,
 	SCRUBBED_INHERITED_ENV,
-} from "./mux-launch.ts";
+} from "./launch-runtime.ts";
 import {
 	APPEND_FORMAT,
 	assertSelector,
@@ -337,7 +337,7 @@ export interface FreshCallReceipt extends WindowHandle {
 
 export type FreshCallResult = { ok: true; receipt: FreshCallReceipt } | { ok: false; reason: FreshCallRejectReason };
 
-// The identity scrub every fresh window carries is `SCRUBBED_INHERITED_ENV` (mux-launch.ts), shared
+// The identity scrub every fresh window carries is `SCRUBBED_INHERITED_ENV` (launch-runtime.ts), shared
 // with the resume rail because the leak it closes is a property of tmux, not of either verb.
 
 /** Launch argv: the leaf's detached-append shape, the identity scrub, optionally `-c` at the

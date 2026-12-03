@@ -43,7 +43,8 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { buildLaunchArgs, LaunchPreconditionError, launchPi } from "../pi-extensions/lib/mux-launch.ts";
+import { LaunchPreconditionError } from "../pi-extensions/lib/launch-runtime.ts";
+import { buildLaunchArgs, launchPi } from "../pi-extensions/lib/mux-launch.ts";
 import { inspectPlacement, runTmux } from "../pi-extensions/lib/mux-placement.ts";
 import { skipLive } from "./lib/live-skip.ts";
 

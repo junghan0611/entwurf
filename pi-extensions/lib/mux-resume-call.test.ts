@@ -22,10 +22,10 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { RESUME_CALL_PI_DURABLE_RUNTIME } from "./launch-runtime.ts";
 import type { Placement } from "./mux-placement.ts";
 import {
 	buildResumeCallArgs,
-	RESUME_CALL_PI_DURABLE_RUNTIME,
 	RESUME_CALL_RUNTIME,
 	type ResumeCallPiDurableAdoptEnv,
 	resumeCall,

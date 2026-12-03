@@ -269,9 +269,14 @@ function main(): void {
 			...SRC.matchAll(/^\s*import\s+["']([^"']+)["']/gm),
 		].map((m) => m[1]);
 		ok(
-			"[QK:MUXRESUME-IMPORT-SET] it imports exactly the mux lane plus the guidance reader — no entwurf core, no delivery, no dynamic import",
+			"[QK:MUXRESUME-IMPORT-SET] it imports exactly the mux lane (placement leaf, cwd classifier, the launch-runtime precondition leaf) plus the guidance reader — no entwurf core, no delivery, no dynamic import",
 			JSON.stringify([...resumeImports].sort()) ===
-				JSON.stringify(["./agent-guidance.ts", "./classify-tmux-cwd.ts", "./mux-launch.ts", "./mux-placement.ts"]) &&
+				JSON.stringify([
+					"./agent-guidance.ts",
+					"./classify-tmux-cwd.ts",
+					"./launch-runtime.ts",
+					"./mux-placement.ts",
+				]) &&
 				!/\bimport\s*\(|\brequire\s*\(/.test(SRC) &&
 				!/meta-session/.test(SRC),
 		);

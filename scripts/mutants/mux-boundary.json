@@ -106,7 +106,7 @@
 		{
 			"claim": "MUX-LAUNCH-PRECONDITION-FIRST",
 			"title": "the runtime precondition is skipped, so a window is opened onto a runtime that cannot start and the receipt looks identical to a good launch",
-			"subject": "pi-extensions/lib/mux-launch.ts",
+			"subject": "pi-extensions/lib/launch-runtime.ts",
 			"find": ["\tif (!isAbsolute(runtimePath)) {"],
 			"replace": ["\tif (false && !isAbsolute(runtimePath)) {"],
 			"gate": ["bash", "run.sh", "check-mux-launch"],
@@ -117,7 +117,7 @@
 		{
 			"claim": "MUX-LAUNCH-PATH-NO-SPLIT",
 			"title": "the whitespace guard is dropped, so tmux re-splits a spaced runtime path and launches a truncated binary with the remainder as an argument",
-			"subject": "pi-extensions/lib/mux-launch.ts",
+			"subject": "pi-extensions/lib/launch-runtime.ts",
 			"find": ["\tif (WHITESPACE.test(runtimePath)) {"],
 			"replace": ["\tif (false && WHITESPACE.test(runtimePath)) {"],
 			"gate": ["bash", "run.sh", "check-mux-launch"],
@@ -128,7 +128,7 @@
 		{
 			"claim": "MUX-LAUNCH-PATH-HIT-NOT-SKIPPED",
 			"title": "the launchability proof is moved inside the PATH loop's catch, so an unlaunchable FIRST hit is silently skipped and a later entry launches a different install than the operator's own `pi`",
-			"subject": "pi-extensions/lib/mux-launch.ts",
+			"subject": "pi-extensions/lib/launch-runtime.ts",
 			"find": [
 				"\t\t} catch {",
 				"\t\t\tcontinue;",
@@ -190,6 +190,20 @@
 			"gate": ["bash", "run.sh", "check-mux-launch"],
 			"timeoutSeconds": 60,
 			"signature": "[QK:MUX-LAUNCH-CORE-IMPORT-FREE]",
+			"signatureSource": "scripts/check-mux-launch.ts"
+		},
+		{
+			"claim": "LAUNCH-RUNTIME-BUILTIN-ONLY",
+			"title": "the shared precondition leaf grows a tmux of its own — one placement import turns a rail-neutral proof into a second place that can open windows",
+			"subject": "pi-extensions/lib/launch-runtime.ts",
+			"find": ["import { delimiter, isAbsolute, join } from \"node:path\";"],
+			"replace": [
+				"import { delimiter, isAbsolute, join } from \"node:path\";",
+				"import { runTmux as _runTmux } from \"./mux-placement.ts\";"
+			],
+			"gate": ["bash", "run.sh", "check-mux-launch"],
+			"timeoutSeconds": 60,
+			"signature": "[QK:LAUNCH-RUNTIME-BUILTIN-ONLY]",
 			"signatureSource": "scripts/check-mux-launch.ts"
 		},
 		{

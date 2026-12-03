@@ -82,9 +82,13 @@ import {
 	piDurableReserveRefusal,
 	type VisibleResumeDeps,
 } from "./entwurf-v2-visible-resume.ts";
+import {
+	LaunchPreconditionError,
+	RESUME_CALL_PI_DURABLE_RUNTIME,
+	resolveRuntimeOnPath,
+	SCRUBBED_INHERITED_ENV,
+} from "./launch-runtime.ts";
 import { readAddressableMetaIdentity } from "./meta-session.ts";
-import { LaunchPreconditionError, resolveRuntimeOnPath, SCRUBBED_INHERITED_ENV } from "./mux-launch.ts";
-import { RESUME_CALL_PI_DURABLE_RUNTIME } from "./mux-resume-call.ts";
 import { PiDurableOwnerFenceError, type PiDurableReservation } from "./pi-durable-owner-fence.ts";
 import { isValidSessionId } from "./session-id.js";
 

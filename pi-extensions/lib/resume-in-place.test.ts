@@ -42,7 +42,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { AcquireLockResult, LockClaim } from "./entwurf-v2-lock.ts";
-import { LaunchPreconditionError } from "./mux-launch.ts";
+import { LaunchPreconditionError } from "./launch-runtime.ts";
 import type { PiDurableReservation, PiDurableReservationObservation } from "./pi-durable-owner-fence.ts";
 import {
 	mirroredExitCode,

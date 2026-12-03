@@ -59,9 +59,10 @@ import {
 	assertLaunchTarget,
 	LaunchPreconditionError,
 	type LaunchRejectReason,
+	RESUME_CALL_PI_DURABLE_RUNTIME,
 	resolveRuntimeOnPath,
 	SCRUBBED_INHERITED_ENV,
-} from "./mux-launch.ts";
+} from "./launch-runtime.ts";
 import {
 	APPEND_FORMAT,
 	assertSelector,
@@ -80,14 +81,6 @@ import {
  * of the same fact. */
 export const RESUME_CALL_RUNTIME = { pi: "pi", "claude-code": "claude" } as const;
 export type ResumeCallBackend = keyof typeof RESUME_CALL_RUNTIME;
-
-/**
- * #157 B3: a pi-durable resume reopens through the MANAGED verb, exactly as its fresh call does —
- * `entwurf pi-durable` verifies this package's carrier and its SDK set before anything runs, and the
- * durable app is never started bare. It is its own entry (`resumePiDurableCall`) rather than a row of
- * the table above, because it is the one resume whose launch also carries an environment.
- */
-export const RESUME_CALL_PI_DURABLE_RUNTIME = "entwurf";
 
 /**
  * The pi-durable adopt launch projection (#157 B3, L3-A1 §1): EXACTLY these five names, each read by
