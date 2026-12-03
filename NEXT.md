@@ -3,6 +3,7 @@
 # RAIL — 현재 좌표
 
 - [x] **1. #178 Core/App 첫 지원·OMP 지원 제거·0.70.0 출하.** `5918219e`, U2/U3 통과. 대칭 미완 항목은 #179에 넘겼다.
+- [x] **1b. #180 `entwurf resume` 같은 터미널 열기 + Herdr fixed/reader 체크포인트 main 통합.** `eb545c0f`(#180) + `8fab66a8`/`f9f9cda1`(Herdr) → merge; 실제 SDK TUI child·설치 패키지·LIVE 미측정(이슈 종결 댓글에 경계 명시). #181(hc fresh)은 검토만, 구현 승인 없음.
 - [ ] **2. #156 첫 수선 범위.** ← CURRENT: 합성 입력으로 첫 결함을 분리 검증할 범위·writer를 GLG와 확정.
 - [ ] **별도 레일: #170 같은 garden ID 복귀 벤치마크.** #156과 순서·인수·완료 조건을 묶지 않는다.
 
@@ -20,6 +21,8 @@
 - **Do not touch:** 운영 세션·profile, SDK pin·설치, 출하 바이트, commit/push는 이 계획 정리로 승인된 것이 아니다.
 
 # RECENT
+
+- **2026-12-03 · #180 착지:** 운영자 CLI `entwurf resume`가 pi-durable 대상을 부른 터미널에서 foreground child로 연다(`pi-extensions/lib/resume-in-place.ts`); pi/Claude Code는 `resume-same-terminal-unsupported-backend`로 명명 거절, `entwurf_resume_call`은 배치 leaf 그대로. 증거: beside 11+13 QK, `check-resume-in-place-pty` 11셀·51 단언 통과(stub child, 사설 PTY), PARTIAL visible-resume 271/271·peer-presentation 30/30·install-surface 44/44(후보 diff `9679d3a4…`, 영수증 `/tmp/entwurf-180.aFqM2Q/partial2/`). Herdr `herdr-latest-acquire`의 두 체크포인트를 같은 통합에 포함(미구현 latest writer는 추가하지 않음). 브랜치 NEXT는 `~/.local/state/entwurf-handoffs/`에 보존 후 삭제.
 
 - **2026-11-29 · 0.70.0:** [릴리즈](https://github.com/junghan0611/entwurf/releases/tag/v0.70.0), FULL 통과·필수 LIVE 23/23·[exact-SHA CI 4/4](https://github.com/junghan0611/entwurf/actions/runs/46245895468). GLG가 게시, `latest`=0.70.0·`repair`=0.12.8-repair.1. 레지스트리 tarball은 수용 후보와 해시가 같고, Pi 1.6.1 격리 설치 U3 통과(`~/.local/share/entwurf-lab/070/publish/u3.log`). Oracle Claude `meta-bridge`는 착지 후 갱신했고 진단 PASS(`070/writers/`); 운영 Codex 데몬은 되살리지 않았다.
 - **2026-11-29 · Herdr re-pin 0.70.0:** `plugins/herdr/runtime-lock.json`이 npm `@junghanacs/entwurf@0.70.0`(registry sha512 = `dist.integrity`)을 가리킨다. 이전 pin은 0.64.2. 증거는 CHANGELOG `v2026.11.29-herdr.0.70.0` 항목.

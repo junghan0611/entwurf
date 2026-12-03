@@ -4,6 +4,14 @@ All notable changes to this project will be documented here. Format follows [Kee
 
 ## Unreleased
 
+### Added
+
+- **`entwurf resume` opens a pi-durable target in the calling terminal (#180).** The operator command runs the selected pi-durable session as a foreground child with the calling terminal's stdio (`pi-extensions/lib/resume-in-place.ts`: TTY check, grammar, per-gid lock, one addressable record read, runtime on PATH, reserve, spawn, bounded adoption observation ending on child exit, lock released before the child is waited for, claim re-read when it ends, child exit status mirrored). A pi or Claude Code target is refused by name (`resume-same-terminal-unsupported-backend`) before anything is reserved and never falls through to a placement rail; `entwurf_resume_call` keeps the placement leaf. The picker's Enter line follows the cursor row's backend. Proof: beside tests (11 leaf + 13 CLI QKs), `check-resume-in-place-pty` (real processes on a private PTY, stub child: 11 cells, 51 passed assertions), lanes `resume-in-place` 11 and `resume-cli` 64; PARTIAL on the pre-commit candidate (diff `9679d3a4…`): visible-resume 271/271, peer-presentation 30/30, install-surface 44/44. Not measured: the real SDK TUI child, the installed package path, LIVE.
+
+### Changed
+
+- **Herdr runtime acquisition (checkpoints `8fab66a8`, `f9f9cda1`).** Runtime installation binds to the admitted artifact: the fixed request resolves once and conflicting interrupted acquisitions are refused before staging; the journal change check is kept separate from a concurrency guarantee. Prepared and wiring rebind journals are recognized read-only, and deactivation / operator-link withdrawal are fenced before they change the host. No latest-writer is added.
+
 ## 0.71.0 — 2026-12-01
 
 ### What an npm user gets
