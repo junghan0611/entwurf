@@ -41,6 +41,7 @@ import {
 } from "./herdr-activation.mjs";
 import {
 	artifactCompleteness,
+	fenceRuntimeRebind,
 	readCertifiedJournal,
 	resolveRuntimeLayout,
 	verifyInstalledRuntime,
@@ -337,6 +338,7 @@ export function withdraw(env, argv) {
 	if (argv.length !== 0) usage(`withdraw takes no arguments, got ${JSON.stringify(argv)}`);
 	const runtime = resolveRuntimeLayout(env);
 	admitSelf(runtime, "withdraw");
+	fenceRuntimeRebind(runtime);
 	const receipt = readCertifiedOperatorLink(resolveOperatorLinkLayout(env), runtime.activeDir);
 	if (receipt === null) return "no operator link";
 	const ledger = readCertifiedLedger(resolveActivationLayout(env));

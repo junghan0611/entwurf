@@ -1750,7 +1750,8 @@ function ledgerWith(
 		PATH: `${fakeClaude(comp)}${path.delimiter}${comp.PATH}`,
 		FAKE_CLAUDE_LOG: path.join(comp.HOME as string, "claude.log"),
 	};
-	seedRuntime(comp);
+	const from = { ...IDENTITY_NPM, expectedIntegrity: `sha512-${Buffer.alloc(64, 7).toString("base64")}` };
+	seedRuntime(comp, from);
 	fs.writeFileSync(path.join(comp.PI_CODING_AGENT_DIR as string, "settings.json"), '{"theme":"dark"}\n');
 	const compActivated = spawnSync("node", [ACTIVATE, "pi", "claude-code"], { encoding: "utf8", env: compEnv });
 	const compLayout = resolveActivationLayout(comp);
@@ -1759,6 +1760,41 @@ function ledgerWith(
 		writeLedger(compLayout, 3, Object.fromEntries(Object.entries(born).filter(([k]) => k !== "schemaVersion")));
 	}
 	const compLink = linked(comp, "ours");
+	// Use the admitted, active harnesses and actual linked inverse, not a no-ledger early exit.
+	const jp = path.join(comp.XDG_DATA_HOME as string, "entwurf", "herdr-plugin", "journal.json");
+	const ordinary = fs.readFileSync(jp);
+	const target = {
+		kind: "npm",
+		name: PACKAGE,
+		version: "0.22.0",
+		expectedIntegrity: `sha512-${Buffer.alloc(64, 8).toString("base64")}`,
+	};
+	const prepared = {
+		schemaVersion: 3,
+		kind: "npm-latest-rebind",
+		phase: "prepared",
+		runtimeRoot: runtimeRootOf(comp),
+		backends: ["pi", "claude-code"],
+		from,
+		to: target,
+	};
+	const blocked = [prepared, { ...prepared, phase: "bogus" }].map((record) => {
+		fs.writeFileSync(jp, JSON.stringify(record));
+		const before = treeDigest(comp.HOME as string);
+		const r = spawnSync("node", [DEACTIVATE], { encoding: "utf8", env: compEnv });
+		return (
+			r.status !== 0 &&
+			(r.stderr || "").includes(
+				record.phase === "prepared" ? "runtime-npm-rebind-in-progress" : "runtime-journal-uncertified",
+			) &&
+			treeDigest(comp.HOME as string) === before
+		);
+	});
+	fs.writeFileSync(jp, ordinary);
+	ok(
+		"[QK:HAC-REBIND-BEFORE-INVERSE] valid and malformed rebind records fence the actual inverse before its ledger, link and component writes",
+		compActivated.status === 0 && blocked.every(Boolean),
+	);
 	const unameShim = path.join(comp.HOME as string, "uname-shim");
 	fs.mkdirSync(unameShim, { recursive: true });
 	fs.writeFileSync(path.join(unameShim, "uname"), "#!/bin/sh\necho Plan9\n", { mode: 0o755 });

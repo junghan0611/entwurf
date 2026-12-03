@@ -666,7 +666,7 @@ export function sameArtifactRequest(ready, requested) {
  * that contradicts the writer state its own phase implies — grants no authority to delete, rename or
  * replace anything.
  */
-export function readCertifiedJournal(layout) {
+function readJournalValue(layout) {
 	let raw;
 	try {
 		raw = fs.readFileSync(layout.journalPath, "utf8");
@@ -680,6 +680,15 @@ export function readCertifiedJournal(layout) {
 	} catch (err) {
 		throw new RuntimeBootstrapError("runtime-journal-uncertified", `${layout.journalPath}: ${err.message}`);
 	}
+	return { parsed };
+}
+
+/** Decode the declared transaction, without claiming its phase proves what is on disk. */
+export function inspectRuntimeJournal(layout) {
+	const input = readJournalValue(layout);
+	if (!input) return null;
+	const { parsed } = input;
+	if (isRebindRecord(parsed)) return certifyRebind(parsed, layout);
 	if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
 		throw new RuntimeBootstrapError(
 			"runtime-journal-uncertified",
@@ -721,6 +730,68 @@ export function readCertifiedJournal(layout) {
 		);
 	}
 	return Object.freeze(parsed);
+}
+
+const isRebindRecord = (value) => value?.schemaVersion === 3 || value?.kind === "npm-latest-rebind";
+
+function certifyRebind(record, layout) {
+	const invalid = (what) => {
+		throw new RuntimeBootstrapError("runtime-journal-uncertified", `invalid npm rebind ${what}`);
+	};
+	if (
+		Object.keys(record).sort().join(",") !== "backends,from,kind,phase,runtimeRoot,schemaVersion,to" ||
+		record.schemaVersion !== 3 ||
+		record.kind !== "npm-latest-rebind" ||
+		!["prepared", "wiring"].includes(record.phase)
+	)
+		invalid("header");
+	if (record.runtimeRoot !== layout.activeDir)
+		throw new RuntimeBootstrapError("runtime-journal-foreign-root", "rebind journal names another active root");
+	const ids = [
+		certifyArtifactIdentity("rebind.from", record.from, "ready"),
+		certifyArtifactIdentity("rebind.to", record.to, record.phase === "prepared" ? "requested" : "ready"),
+	];
+	for (const id of ids) {
+		if (
+			id.kind !== "npm" ||
+			id.name !== "@junghanacs/entwurf" ||
+			!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(id.version)
+		)
+			invalid("artifact");
+		const digest = Buffer.from(id.expectedIntegrity.slice(7), "base64");
+		if (digest.length !== 64 || `sha512-${digest.toString("base64")}` !== id.expectedIntegrity) invalid("integrity");
+	}
+	if (ids[0].expectedIntegrity === ids[1].expectedIntegrity || ids[0].observedDigest === ids[1].observedDigest)
+		invalid("identical artifacts");
+	const [a, b] = ids.map((id) => id.version.split(".").map(BigInt));
+	const i = a.findIndex((n, i) => n !== b[i]);
+	if (i === -1 || b[i] < a[i]) invalid("version order");
+	if (
+		!Array.isArray(record.backends) ||
+		!['["pi"]', '["claude-code"]', '["pi","claude-code"]'].includes(JSON.stringify(record.backends))
+	)
+		invalid("backends");
+	return Object.freeze({ ...record, from: ids[0], to: ids[1], backends: Object.freeze([...record.backends]) });
+}
+
+function refuseRebind(record) {
+	throw new RuntimeBootstrapError(
+		"runtime-npm-rebind-in-progress",
+		`explicit npm rebind is ${record.phase}; this operation cannot continue it`,
+	);
+}
+
+/** Acquisition, activation, expose and removal accept only the ordinary journal. */
+export function readCertifiedJournal(layout) {
+	const record = inspectRuntimeJournal(layout);
+	if (record?.schemaVersion === 3) refuseRebind(record);
+	return record;
+}
+
+/** Inverses historically judge v2 runtime ownership late. Inspect only the routing discriminator here. */
+export function fenceRuntimeRebind(layout) {
+	const input = readJournalValue(layout);
+	if (input && isRebindRecord(input.parsed)) refuseRebind(certifyRebind(input.parsed, layout));
 }
 
 /**
@@ -992,14 +1063,41 @@ function activePackageName(certified) {
  *
  * @returns frozen `{phase, changed, recovered, journal}`
  */
-export function bootstrapRuntime({
-	env,
-	lock,
-	checkoutRoot = defaultCheckoutRoot(),
-	acquire = acquireArtifact,
-	resolveCommit = resolveCheckoutCommit,
-	admitCandidate,
-}) {
+export function bootstrapRuntime(options) {
+	return beginRuntimeTransaction(options).install(options);
+}
+
+/** Read-only acquisition boundary. The caller admits `requested`; install has no selector. */
+export function beginRuntimeTransaction({ env, lock, checkoutRoot = defaultCheckoutRoot(), resolveCommit }) {
+	const layout = resolveRuntimeLayout(env);
+	const certified = readCertifiedJournal(layout);
+	if (certified?.phase === "removing") {
+		throw new RuntimeBootstrapError("runtime-removal-in-progress", "finish the owned runtime removal before acquiring");
+	}
+	// Both shipped sources are fixed: the plugin's checked-out commit, or its exact npm lock.
+	// An interrupted journal cannot substitute yesterday's request for the one this build owns.
+	const requested = requestedArtifactIdentity({ lock, checkoutRoot, resolveCommit });
+	if (certified?.phase === "installing" && !sameArtifactRequest(certified.artifactIdentity, requested)) {
+		throw new RuntimeBootstrapError(
+			"runtime-interrupted-request-conflict",
+			`retry the interrupted acquisition with its original checkout/lock (${JSON.stringify(certified.artifactIdentity)}); nothing was swapped`,
+		);
+	}
+	return Object.freeze({
+		requested,
+		install: ({ acquire = acquireArtifact, admitCandidate } = {}) => {
+			if (JSON.stringify(readCertifiedJournal(layout)) !== JSON.stringify(certified)) {
+				throw new RuntimeBootstrapError(
+					"runtime-transaction-journal-changed",
+					"the journal changed after acquisition planning",
+				);
+			}
+			return installRequestedRuntime({ env, layout, certified, requested, acquire, admitCandidate });
+		},
+	});
+}
+
+function installRequestedRuntime({ env, layout, certified, requested, acquire, admitCandidate }) {
 	// ADMISSION (#153) is an optional, SYNCHRONOUS observation of the verified candidate, made before
 	// the first rename: return nothing to admit it, throw to refuse it. This module never decides what
 	// is asked — the caller that owns the question supplies it — so it imports nothing to ask it with.
@@ -1010,13 +1108,9 @@ export function bootstrapRuntime({
 			`admitCandidate is ${typeof admitCandidate}; it is a synchronous function or absent`,
 		);
 	}
-	const requested = requestedArtifactIdentity({ lock, checkoutRoot, resolveCommit });
-	const layout = resolveRuntimeLayout(env);
-
 	// PRE-MUTATION, and that word is literal: not one directory is created before ownership and the
 	// disk state have been decided. A module that mkdirs its own root first has answered "is this
 	// ours?" with its own footprint.
-	const certified = readCertifiedJournal(layout);
 	const assessed = assessRuntimeState(layout, certified);
 	if (assessed.state === "path-kind-refused") {
 		throw new RuntimeBootstrapError(

@@ -742,8 +742,13 @@ built over, does the ledger still describe the runtime actually standing at the 
 request still cover every activated backend. A refusal there leaves the runtime, its journal, our
 cache, the ledger and both harnesses' bytes exactly as they were found. (An earlier cut bootstrapped
 first and refused afterwards, which left the stable root holding an artifact no record accounted for
-while the run reported failure — and the wiring names that root, not the version.) After the install,
-what landed must be exactly what was admitted; a source that moved in between is a named refusal.
+while the run reported failure — and the wiring names that root, not the version.) Admission and installation use one exact request; the build still checks what landed before activation.
+
+An interrupted acquisition keeps its exact request in the `installing` journal. A later build with a different checkout commit or npm pin (including a different integrity for the same version) refuses before acquisition or swap with `runtime-interrupted-request-conflict`. A retry requires a plugin checkout or lock that still requests the recorded artifact, and the source must still serve it. If the managed shallow checkout has moved away from that commit and the original checkout is unavailable, or the exact npm artifact is unavailable, stop. The journal is not an archive: it does not restore the old checkout, authorize a substitute, or guarantee recovery.
+
+**Runtime journal compatibility.** The ordinary writer still emits schema 2 only. The shipped `scripts/herdr-runtime.mjs` reader also recognizes the closed schema 3 `npm-latest-rebind` record: `prepared` records the previous exact npm artifact and the newly requested exact artifact; `wiring` records both with observed digests. These are transaction declarations, not proof of active bytes, a compatible Pi, a successful swap or completed wiring. No command in this version creates or resumes this transaction or resolves `latest`.
+
+Ordinary runtime and activation commands refuse an in-flight rebind (`runtime-npm-rebind-in-progress`); malformed rebind records refuse certification. This reader's deactivate and operator-link withdrawal check the discriminator before touching harness settings, the link or the ledger. A parseable ordinary journal is not certified early by that check: deactivate still judges runtime ownership at its existing, later removal step. An unreadable or unparseable journal cannot be identified by schema and stops at the read. These fences apply to commands carrying this reader, not to older installed code or to every operation an enclosing setup script may perform.
 
 **The selected harnesses' own owners are asked before anything is installed, too (#135).** For each
 backend in `A`, the build runs the same read-only preflight the installed activation verb runs —

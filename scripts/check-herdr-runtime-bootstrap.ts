@@ -146,6 +146,7 @@ interface Leaf {
 	buildCheckoutPackArgv: (identity: ArtifactIdentity, dest: string) => string[];
 	checkoutAcquire: (args: AcquireArgs & { npmBin?: string }) => AcquireResult;
 	assessRuntimeState: (layout: Layout, certified: Journal | null) => Assessed;
+	inspectRuntimeJournal: (layout: Layout) => unknown;
 	readCertifiedJournal: (layout: Layout) => Journal | null;
 	buildPackArgv: (spec: Spec, dest: string) => string[];
 	buildInstallArgv: (tarball: string, prefix: string) => string[];
@@ -162,6 +163,14 @@ interface Leaf {
 		resolveCommit?: (root: string) => string;
 		admitCandidate?: unknown;
 	}) => BootstrapResult;
+	beginRuntimeTransaction: (args: {
+		env: NodeJS.ProcessEnv;
+		lock: Lock;
+		checkoutRoot: string;
+		resolveCommit?: () => string;
+	}) => {
+		install: (options: { acquire: () => never }) => BootstrapResult;
+	};
 	removeOwnedRuntime: (args: { env: NodeJS.ProcessEnv }) => { removed: string[]; reason: string | null };
 }
 
@@ -1411,4 +1420,138 @@ function install(
 	);
 }
 
+// A removing journal belongs to the inverse. The forward path must not even resolve a checkout.
+{
+	const env = world("txn-removing");
+	const layout = resolveRuntimeLayout(env);
+	install(env);
+	const persisted = JSON.parse(fs.readFileSync(layout.journalPath, "utf8"));
+	fs.writeFileSync(layout.journalPath, JSON.stringify({ ...persisted, phase: "removing" }));
+	const before = fs.readFileSync(layout.journalPath);
+	const tree = treeDigest(layout.runtimeRoot);
+	let lookups = 0;
+	let acquisitions = 0;
+	const code = refusal(() =>
+		bootstrapRuntime({
+			env,
+			lock: CHECKOUT_LOCK,
+			checkoutRoot: fixtureCheckout(CHECKOUT_LOCK),
+			resolveCommit: () => {
+				lookups++;
+				return COMMIT_A;
+			},
+			acquire: () => {
+				acquisitions++;
+				throw new Error("removing transaction reached acquisition");
+			},
+		}),
+	);
+	ok(
+		"[QK:HRB-REMOVING-BLOCKS-ACQUIRE] removal refuses before lookup, acquisition or journal/runtime change",
+		code === "runtime-removal-in-progress" &&
+			lookups === 0 &&
+			acquisitions === 0 &&
+			before.equals(fs.readFileSync(layout.journalPath)) &&
+			tree === treeDigest(layout.runtimeRoot),
+	);
+}
+
+// Between explicit planning and installation a different certified transaction can finish. This
+// checks the snapshot comparison at entry to install, not exclusion of concurrent writers.
+{
+	const env = world("txn-stale-plan");
+	const layout = resolveRuntimeLayout(env);
+	const plan = leaf.beginRuntimeTransaction({ env, lock: LOCK_A, checkoutRoot: fixtureCheckout(LOCK_A) });
+	install(env, LOCK_B);
+	const before = fs.readFileSync(layout.journalPath);
+	const manifest = path.join(layout.activeDir, "node_modules", PACKAGE, "package.json");
+	const active = fs.readFileSync(manifest);
+	let acquisitions = 0;
+	const code = refusal(() =>
+		plan.install({
+			acquire: () => {
+				acquisitions++;
+				throw new Error("stale plan reached acquisition");
+			},
+		}),
+	);
+	ok(
+		"[QK:HRB-CHANGED-JOURNAL-BLOCKS-INSTALL] the stale plan leaves the new ready artifact and journal untouched",
+		code === "runtime-transaction-journal-changed" &&
+			acquisitions === 0 &&
+			before.equals(fs.readFileSync(layout.journalPath)) &&
+			active.equals(fs.readFileSync(manifest)) &&
+			!fs.existsSync(layout.stagingDir) &&
+			!fs.existsSync(layout.previousDir),
+	);
+}
+
+// Future writer deliberately absent: disk bytes below are an independent wire oracle.
+{
+	const env = world("readonly-v3");
+	install(env);
+	const layout = resolveRuntimeLayout(env);
+	const id = (version: string, n: number) => ({
+		kind: "npm",
+		name: "@junghanacs/entwurf",
+		version,
+		expectedIntegrity: `sha512-${Buffer.alloc(64, n).toString("base64")}`,
+	});
+	const from = { ...id("0.9.9", 1), observedDigest: `sha256-${"1".repeat(64)}` };
+	const to = id("0.10.0", 2);
+	const p = {
+		schemaVersion: 3,
+		kind: "npm-latest-rebind",
+		phase: "prepared",
+		runtimeRoot: layout.activeDir,
+		backends: ["pi"],
+		from,
+		to,
+	};
+	const w = { ...p, phase: "wiring", to: { ...to, observedDigest: `sha256-${"2".repeat(64)}` } };
+	const place = (r: unknown) => fs.writeFileSync(layout.journalPath, JSON.stringify(r));
+	const phases = [p, w].map((r) => {
+		place(r);
+		const bytes = fs.readFileSync(layout.journalPath);
+		const observed = leaf.inspectRuntimeJournal(layout);
+		return (
+			JSON.stringify(observed) === JSON.stringify(r) &&
+			refusal(() => readCertifiedJournal(layout)) === "runtime-npm-rebind-in-progress" &&
+			refusal(() => removeOwnedRuntime({ env })) === "runtime-npm-rebind-in-progress" &&
+			bytes.equals(fs.readFileSync(layout.journalPath))
+		);
+	});
+	ok(
+		"[QK:HRB-REBIND-INSPECT-ONLY] both phases are readable facts, never an ordinary journal granting removal",
+		phases.every(Boolean),
+	);
+	const malformed = [
+		{ ...p, extra: 0 },
+		{ ...p, kind: "other" },
+		{ ...p, runtimeRoot: "/other" },
+		{ ...p, schemaVersion: 2 },
+		{ ...p, phase: "swapping" },
+		{ ...p, from: to },
+		{ ...p, to: w.to },
+		{ ...w, to },
+		{ ...p, backends: [] },
+		{ ...p, backends: ["pi", "pi"] },
+		{ ...p, backends: ["claude-code", "pi"] },
+		{ ...p, to: { ...to, name: "elsewhere" } },
+		{ ...p, to: { ...to, kind: "herdr-checkout" } },
+		{ ...p, to: { ...to, expectedIntegrity: "sha512-eA==" } },
+		{ ...p, to: { ...to, expectedIntegrity: from.expectedIntegrity } },
+		{ ...p, to: { ...to, version: "0.9.9" } },
+		{ ...p, to: { ...to, version: "0.9.8" } },
+		{ ...p, to: { ...to, version: "0.10.0-rc.1" } },
+	];
+	const refused = malformed.every((r) => {
+		place(r);
+		return refusal(() => leaf.inspectRuntimeJournal(layout)) !== null;
+	});
+	ok(
+		"[QK:HRB-REBIND-CLOSED-SHAPE] refuse mismatched stage, identity, root, kind, order, integrity or backend set",
+		refused,
+	);
+}
 console.log(`\ncheck-herdr-runtime-bootstrap: ${passed} assertions passed`);
