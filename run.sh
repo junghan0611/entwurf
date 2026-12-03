@@ -6434,15 +6434,28 @@ process.stdout.write(resolveCodexDefaultSocketPath(process.env));
   fi
   echo "[check-pack-install] installed operator commands pass (new-session-id id-shaped, doctor-pi-provider reaches its verdict, meta-bridge-prune walks a 0-record store, fresh-cut opens a generation)"
 
-  # #173 — installed `entwurf resume`, through the real bin and its compiled twin. `resume --help`
+  # #173/#180 — installed `entwurf resume`, through the real bin and its compiled twin. `resume --help`
   # would prove nothing here: the dispatcher's help preflight answers it before the arm. Three
-  # drives, none of which can open anything: (1) no argument where there is no terminal (this gate's
-  # stdin is not one) is the usage refusal — exit 2, EMPTY stdout, the no-terminal line on stderr,
-  # no list; (2) a terminal with no launch context is refused early by
-  # name — exit 4, before any record read; (3) with a syntactically valid tmux anchor a malformed id
-  # reaches the LEAF, which refuses it as target-invalid before it takes a lock — exit 4, and proof
-  # that the twin loaded the whole leaf graph under node_modules. The anchor in (3) names no real
-  # tmux server and nothing asks tmux anything on that path.
+  # drives, none of which can open anything, all without a terminal (this gate's stdin is not one,
+  # and </dev/null makes that explicit): (1) no argument is the usage refusal — exit 2, EMPTY stdout,
+  # the no-terminal line on stderr, no list; (2) a well-formed id reaches the same-terminal LEAF
+  # (#180), whose FIRST question is whether stdin, stdout and stderr are terminals — refused by name
+  # as resume-no-tty, exit 4, before any record read, lock or reservation; (3) a malformed id gets
+  # the SAME refusal, because the terminal question precedes the grammar question — nothing was
+  # read. (2) and (3) prove the twin LOADED the whole leaf graph under node_modules (resume-cli →
+  # resume-in-place → visible-resume, meta-session, launch-runtime): the import graph resolves
+  # before the first question is asked. Loading is not dispatch, so (4) gives the installed launcher
+  # a private PTY (python3 pty.fork: stdin, stdout and stderr are one terminal) and a malformed id:
+  # the leaf passes its terminal question and REFUSES the grammar by name — target-invalid, exit 4.
+  # Beside that, the consumer's agent/XDG roots show no persistent change (file list + contents
+  # hashed before and after). That comparison observes final bytes only: it does not see a
+  # transient lock or a short-lived process, so "nothing was locked or spawned" is not read from it
+  # — it is sourced from the leaf, where the grammar question precedes the lock and the spawn
+  # (pi-extensions/lib/resume-in-place.ts, step 2 before step 3; its beside test RIP-ORDER holds
+  # that order). That is the #173 target-invalid coverage on the #180 contract.
+  # The #173 cells asked for the tmux context refusal and reached target-invalid behind a syntactic
+  # tmux anchor; #180 removed the context question from the CLI, and the leaf asks the terminal
+  # question first. A kernel-decided TUI session itself stays with check-resume-in-place-pty.
   local rs_out="$npm_tmp/resume.out" rs_err="$npm_tmp/resume.err" rs_rc
   rs_rc=0
   env -u TMUX -u TMUX_PANE -u HERDR_ENV HOME="$npmhome" XDG_DATA_HOME="$op_xdg_data" XDG_STATE_HOME="$op_xdg_state" XDG_CACHE_HOME="$op_xdg_cache" PI_CODING_AGENT_DIR="$op_agent" \
@@ -6453,22 +6466,139 @@ process.stdout.write(resolveCodexDefaultSocketPath(process.env));
     return 1
   fi
   rs_rc=0
-  env -u TMUX -u TMUX_PANE -u HERDR_ENV HOME="$npmhome" XDG_DATA_HOME="$op_xdg_data" XDG_STATE_HOME="$op_xdg_state" XDG_CACHE_HOME="$op_xdg_cache" PI_CODING_AGENT_DIR="$op_agent" \
-    "$installed_entwurf" resume 20260101T000000-feed00 >"$rs_out" 2>"$rs_err" || rs_rc=$?
-  if [ "$rs_rc" -ne 4 ] || [ -s "$rs_out" ] || ! grep -q '^entwurf resume refused: no-tmux-context ' "$rs_err"; then
-    fail "[check-pack-install] installed 'entwurf resume <id>' in a terminal with no launch context is not the early refusal (want exit 4, empty stdout, no-tmux-context on stderr): rc=$rs_rc"
+  env -u TMUX -u TMUX_PANE -u HERDR_ENV -u HC_TERMINAL_ID -u HC_TERMINAL_SOCKET -u PI_SESSION_ID -u PI_AGENT_ID -u ENTWURF_DIR -u ENTWURF_META_SESSIONS_DIR -u ENTWURF_META_RECEIVERS_DIR -u ENTWURF_META_SENDERS_DIR -u ENTWURF_META_MAILBOX_DIR \
+    HOME="$npmhome" XDG_DATA_HOME="$op_xdg_data" XDG_STATE_HOME="$op_xdg_state" XDG_CACHE_HOME="$op_xdg_cache" PI_CODING_AGENT_DIR="$op_agent" \
+    "$installed_entwurf" resume 20260101T000000-feed00 </dev/null >"$rs_out" 2>"$rs_err" || rs_rc=$?
+  if [ "$rs_rc" -ne 4 ] || [ -s "$rs_out" ] || ! grep -q '^entwurf resume refused: resume-no-tty ' "$rs_err"; then
+    fail "[check-pack-install] installed 'entwurf resume <id>' without a terminal is not the leaf's first refusal (want exit 4, empty stdout, resume-no-tty on stderr): rc=$rs_rc"
     tail -8 "$rs_err" | sed 's/^/    /' >&2
     return 1
   fi
   rs_rc=0
-  env -u HERDR_ENV TMUX="$npm_tmp/no-such-tmux-socket,1,0" TMUX_PANE="%0" HOME="$npmhome" XDG_DATA_HOME="$op_xdg_data" XDG_STATE_HOME="$op_xdg_state" XDG_CACHE_HOME="$op_xdg_cache" PI_CODING_AGENT_DIR="$op_agent" \
-    "$installed_entwurf" resume not-a-garden-id >"$rs_out" 2>"$rs_err" || rs_rc=$?
-  if [ "$rs_rc" -ne 4 ] || [ -s "$rs_out" ] || ! grep -q 'target-invalid' "$rs_err" || ! grep -q 'No window was opened\.' "$rs_err"; then
-    fail "[check-pack-install] installed 'entwurf resume <malformed id>' did not reach the leaf's target-invalid refusal (want exit 4, empty stdout): rc=$rs_rc"
+  env -u TMUX -u TMUX_PANE -u HERDR_ENV -u HC_TERMINAL_ID -u HC_TERMINAL_SOCKET -u PI_SESSION_ID -u PI_AGENT_ID -u ENTWURF_DIR -u ENTWURF_META_SESSIONS_DIR -u ENTWURF_META_RECEIVERS_DIR -u ENTWURF_META_SENDERS_DIR -u ENTWURF_META_MAILBOX_DIR \
+    HOME="$npmhome" XDG_DATA_HOME="$op_xdg_data" XDG_STATE_HOME="$op_xdg_state" XDG_CACHE_HOME="$op_xdg_cache" PI_CODING_AGENT_DIR="$op_agent" \
+    "$installed_entwurf" resume not-a-garden-id </dev/null >"$rs_out" 2>"$rs_err" || rs_rc=$?
+  if [ "$rs_rc" -ne 4 ] || [ -s "$rs_out" ] || ! grep -q '^entwurf resume refused: resume-no-tty ' "$rs_err" || grep -q 'target-invalid' "$rs_err"; then
+    fail "[check-pack-install] installed 'entwurf resume <malformed id>' without a terminal did not stop at the terminal question (want exit 4, empty stdout, resume-no-tty and no target-invalid on stderr): rc=$rs_rc"
     tail -8 "$rs_err" | sed 's/^/    /' >&2
     return 1
   fi
-  echo "[check-pack-install] installed 'entwurf resume' pass (usage exit 2 with empty stdout, early no-tmux-context exit 4, leaf target-invalid exit 4 through the compiled twin; nothing opened)"
+  # Every resume drive scrubs the HC, tmux, Herdr and identity carriers and the ENTWURF_META_* /
+  # ENTWURF_DIR store roots by name, so an operator shell's values cannot stand in for the sandbox
+  # defaults; (4) additionally runs under its own config/runtime roots, so a refusal path that
+  # returns early still never saw the operator's.
+  local rs_pty="$npm_tmp/resume-pty.log" rs_snap="$npm_tmp/resume-snap.py" rs_before="$npm_tmp/resume-roots-before.txt" rs_after="$npm_tmp/resume-roots-after.txt"
+  local op_xdg_config="$npmhome/.config" op_xdg_runtime="$npm_tmp/op-runtime"
+  mkdir -p "$op_xdg_config" && mkdir -m 700 -p "$op_xdg_runtime"
+  cat >"$rs_snap" <<'PY'
+# Regular files only, under the named roots: path, size, sha256. A root that does not exist is
+# reported as such (not as "empty"), and an unreadable entry is a SCAN-ERROR line — neither is
+# folded into the comparison silently.
+import hashlib, os, sys
+for root in sys.argv[1:]:
+    if not os.path.isdir(root):
+        print("MISSING-ROOT " + root)
+        continue
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames.sort()
+        for name in sorted(filenames):
+            path = os.path.join(dirpath, name)
+            try:
+                st = os.lstat(path)
+                if not os.path.isfile(path) or os.path.islink(path):
+                    continue
+                with open(path, "rb") as f:
+                    digest = hashlib.sha256(f.read()).hexdigest()
+                print("%s %d %s" % (digest, st.st_size, path))
+            except OSError as err:
+                print("SCAN-ERROR %s %s" % (path, err.__class__.__name__))
+PY
+  python3 "$rs_snap" "$op_agent" "$op_xdg_config" "$op_xdg_data" "$op_xdg_state" "$op_xdg_runtime" >"$rs_before"
+  rs_rc=0
+  env -u TMUX -u TMUX_PANE -u HERDR_ENV -u HERDR_PANE_ID -u HERDR_SOCKET_PATH -u HERDR_BIN_PATH -u HC_TERMINAL_ID -u HC_TERMINAL_SOCKET -u PI_SESSION_ID -u PI_AGENT_ID \
+    -u ENTWURF_DIR -u ENTWURF_META_SESSIONS_DIR -u ENTWURF_META_RECEIVERS_DIR -u ENTWURF_META_SENDERS_DIR -u ENTWURF_META_MAILBOX_DIR -u ENTWURF_HC_PLACEMENT_SOCKET \
+    HOME="$npmhome" XDG_CONFIG_HOME="$op_xdg_config" XDG_DATA_HOME="$op_xdg_data" XDG_STATE_HOME="$op_xdg_state" XDG_CACHE_HOME="$op_xdg_cache" XDG_RUNTIME_DIR="$op_xdg_runtime" PI_CODING_AGENT_DIR="$op_agent" \
+    python3 - "$installed_entwurf" "$rs_pty" <<'PY' || rs_rc=$?
+# One private PTY for one direct child. Bounded by a monotonic deadline that covers the drain,
+# output capped, the child reaped in every path, the master fd closed in finally. On timeout only
+# the child's own process group (pty.fork makes it a session leader) is signalled — nothing ambient.
+import os, pty, select, signal, sys, time
+exe, logp = sys.argv[1], sys.argv[2]
+DEADLINE = time.monotonic() + 60.0
+CAP = 256 * 1024
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvp(exe, [exe, "resume", "not-a-garden-id"])
+out = bytearray()
+status = None
+timed_out = False
+try:
+    while True:
+        remaining = DEADLINE - time.monotonic()
+        if remaining <= 0:
+            timed_out = True
+            break
+        r, _, _ = select.select([fd], [], [], min(0.1, remaining))
+        if fd in r:
+            try:
+                data = os.read(fd, 65536)
+            except OSError:
+                data = b""
+            if data and len(out) < CAP:
+                out += data[: CAP - len(out)]
+        wpid, st = os.waitpid(pid, os.WNOHANG)
+        if wpid == pid:
+            status = st
+            break
+    if timed_out:
+        # status is None here, so the child is not yet reaped and pid cannot have been reused.
+        # Signal its process group only when that group IS the child (pty.fork made it a session
+        # leader, so pgid == pid); anything else means signal the one child and nothing beside it.
+        try:
+            own_group = os.getpgid(pid) == pid
+        except OSError:
+            own_group = False
+        if own_group:
+            os.killpg(pid, signal.SIGKILL)
+        else:
+            os.kill(pid, signal.SIGKILL)
+        _, status = os.waitpid(pid, 0)
+    else:
+        # drain what the child wrote before it exited, within the same deadline
+        while time.monotonic() < DEADLINE:
+            r, _, _ = select.select([fd], [], [], 0.1)
+            if fd not in r:
+                break
+            try:
+                data = os.read(fd, 65536)
+            except OSError:
+                break
+            if not data:
+                break
+            if len(out) < CAP:
+                out += data[: CAP - len(out)]
+finally:
+    os.close(fd)
+    with open(logp, "wb") as f:
+        f.write(bytes(out))
+if timed_out:
+    sys.exit(99)
+sys.exit(os.waitstatus_to_exitcode(status))
+PY
+  python3 "$rs_snap" "$op_agent" "$op_xdg_config" "$op_xdg_data" "$op_xdg_state" "$op_xdg_runtime" >"$rs_after"
+  # CR-normalized: exactly one refusal line, anchored, naming the grammar; no other refusal, usage or stack line.
+  local rs_norm="$npm_tmp/resume-pty.txt" rs_refusals rs_grammar rs_noise
+  tr -d '\r' <"$rs_pty" >"$rs_norm"
+  rs_refusals=$(grep -c '^entwurf resume refused: ' "$rs_norm" || true)
+  rs_grammar=$(grep -c '^entwurf resume refused: target-invalid — "not-a-garden-id" is not a garden id (YYYYMMDDTHHMMSS-xxxxxx)$' "$rs_norm" || true)
+  rs_noise=$(grep -cE '^entwurf resume: |resume-no-tty|^\s+at |Error:' "$rs_norm" || true)
+  if [ "$rs_rc" -ne 4 ] || [ "$rs_refusals" -ne 1 ] || [ "$rs_grammar" -ne 1 ] || [ "$rs_noise" -ne 0 ] || grep -qE '^(MISSING-ROOT|SCAN-ERROR) ' "$rs_before" "$rs_after" || ! cmp -s "$rs_before" "$rs_after"; then
+    fail "[check-pack-install] installed 'entwurf resume <malformed id>' on a private PTY did not reach exactly the leaf's named grammar refusal, or the consumer's roots could not be compared as unchanged (want exit 4, one anchored target-invalid line, no other refusal/usage/stack line, every root present and readable, regular-file snapshot identical): rc=$rs_rc refusals=$rs_refusals grammar=$rs_grammar noise=$rs_noise snapshot-identical=$(cmp -s "$rs_before" "$rs_after" && echo yes || echo no)"
+    grep -E '^(MISSING-ROOT|SCAN-ERROR) ' "$rs_before" "$rs_after" | sed 's/^/    /' >&2 || true
+    tail -8 "$rs_norm" | sed 's/^/    /' >&2
+    return 1
+  fi
+  echo "[check-pack-install] installed 'entwurf resume' pass (usage exit 2 with empty stdout; well-formed and malformed ids refused resume-no-tty exit 4 without a terminal; on a private PTY the malformed id reached exactly the leaf's target-invalid exit 4 with no persistent change observed in the consumer's agent/XDG roots' regular files; nothing opened)"
 
   # ── generation lane: the INSTALLED lifecycle on a host that already carries a
   # previous-generation store. Everything above this line meets an empty store,
