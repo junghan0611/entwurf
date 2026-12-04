@@ -1,6 +1,12 @@
 import { BACKGROUND_CONTEXT } from "@earendil-works/chord/context";
-import { clampThinkingLevel, getSupportedThinkingLevels, type ModelThinkingLevel } from "@earendil-works/pi-ai";
 import {
+	clampThinkingLevel,
+	getSupportedThinkingLevels,
+	type ImageContent,
+	type ModelThinkingLevel,
+} from "@earendil-works/pi-ai";
+import {
+	AgentDoc,
 	type AgentState,
 	type Conversation,
 	type ConversationId,
@@ -23,7 +29,10 @@ import {
 	type TranscriptView,
 	type WatchEnd,
 } from "@earendil-works/pi-durable";
+import { fitImage } from "@earendil-works/pi-durable/images/fit";
+import { createNodePiImages } from "@earendil-works/pi-durable/images/pi-images/node";
 import { openNodeSqliteStorage } from "@earendil-works/pi-durable/storage/sqlite/node";
+import { type ImageLimits, type ImageProcessor, imageLimits } from "@earendil-works/pi-durable/tools";
 import { ModelRuntime } from "../../core/model-runtime.ts";
 import { SettingsManager } from "../../core/settings-manager.ts";
 import {
@@ -104,10 +113,72 @@ export interface DurableViewSource {
 	subscribe(listener: () => void): () => void;
 }
 
+/**
+ * The image processor pastes are fitted with unless the open names one: the SDK's pi-images (1.8.0), in a worker
+ * thread off the event loop, which falls back to the calling thread for good when no worker can start.
+ *
+ * The worker inherits the process's `execArgv`: one started with `--input-type=module -e` gives it a flag Node refuses
+ * for a file (ERR_INPUT_TYPE_NOT_ALLOWED), the worker exits, and every later fit blocks the event loop (measured on the
+ * 1.8.0 set, 2026-12-04). The carrier starts as `node --import <resolver> bootstrap.mjs`, a file.
+ */
+const createPasteImages = (): Promise<ImageProcessor> => createNodePiImages();
+
+/**
+ * What a paste is for, read at the moment the paste key is pressed: the conversation shown then, the model it uses
+ * then, and that model's image limits. An image is fitted for exactly this and goes nowhere else.
+ */
+export interface PasteTarget {
+	readonly conversation: ConversationId;
+	/** `provider/modelId`. */
+	readonly model: string;
+	readonly limits: ImageLimits;
+}
+
+/** Whether two targets are the same conversation, model and limits. */
+export function sameTarget(left: PasteTarget, right: PasteTarget): boolean {
+	return (
+		left.conversation === right.conversation &&
+		left.model === right.model &&
+		left.limits.maxWidth === right.limits.maxWidth &&
+		left.limits.maxHeight === right.limits.maxHeight &&
+		left.limits.maxBytes === right.limits.maxBytes
+	);
+}
+
+/** An image the screen pasted, fitted for its target. */
+export interface PastedImage {
+	readonly target: PasteTarget;
+	readonly image: ImageContent;
+	/** What fitting changed, as the SDK says it; never the image's data. */
+	readonly notes: readonly string[];
+}
+
 /** What the TUI may ask for. */
 export interface DurableController {
 	/** Prompt when idle; otherwise steer or queue a follow-up. */
 	submit(text: string, whenBusy: "steer" | "followUp"): Promise<void>;
+	/**
+	 * The target of a paste pressed now: the shown conversation, its model and that model's image limits, read
+	 * synchronously from what is shown. Throws, saying why, when the session failed or is closing, no model is
+	 * selected, or the model takes no images.
+	 */
+	pasteTarget(): PasteTarget;
+	/**
+	 * Fit pasted image bytes for `target` (the SDK's `fitImage` with `target.limits`). In its turn in the command queue
+	 * it first checks that `target` is still the shown conversation and, read from the store, still its model and
+	 * limits; otherwise, as when the image cannot be prepared, undefined with a notice. It reads no clipboard: the
+	 * screen hands it bytes, and bounds them before.
+	 */
+	prepareImage(bytes: Uint8Array, mimeType: string, target: PasteTarget): Promise<PastedImage | undefined>;
+	/**
+	 * `text` and `images` as ONE input to the images' target, checked in its turn in the command queue as
+	 * `prepareImage` checks: never to another conversation, and never fitted for another model or other limits. True
+	 * once the input is durably admitted (prompted, steered or queued), decided before anything else follows from
+	 * it; false, with a notice, otherwise, so the caller keeps what it pasted.
+	 */
+	submitImages(text: string, images: readonly PastedImage[], whenBusy: "steer" | "followUp"): Promise<boolean>;
+	/** A notice about the screen's own action, such as a paste that found no image. */
+	notify(level: "info" | "error", message: string): void;
 	compact(instructions: string | undefined): Promise<void>;
 	abort(): Promise<void>;
 	cycleThinking(): Promise<void>;
@@ -128,6 +199,8 @@ export interface OpenDurableOptions {
 	readonly model?: { readonly provider: string; readonly model: string };
 	/** The owner fence taken before the native lease (#157 B3); every owned open has one. */
 	readonly fence: SessionFence;
+	/** The processor pastes are fitted with; by default the SDK's pi-images in a worker thread (`createPasteImages`). */
+	readonly images?: ImageProcessor;
 }
 
 export interface OpenDurableResult {
@@ -525,6 +598,52 @@ export async function openDurable(options: OpenDurableOptions): Promise<OpenDura
 				throw new Error(ref === undefined ? "No model selected" : "Current model is unavailable");
 			return model;
 		};
+		const refuseInput = (): void => {
+			if (closing !== undefined) throw new Error("The session is closing and takes no input.");
+			if (state.failure !== undefined) {
+				throw new Error("The session failed and takes no input. Close it, then reopen it with --continue.");
+			}
+		};
+		/** The target `model` makes for `conversation`, or why it makes none. */
+		const targetOf = (
+			conversation: ConversationId,
+			ref: ModelRef | undefined,
+		): { target: PasteTarget } | { refusal: string } => {
+			const model = ref === undefined ? undefined : modelRuntime.getModel(ref.provider, ref.modelId);
+			if (model === undefined) {
+				return {
+					refusal: ref === undefined ? "No model selected" : `Model ${ref.provider}/${ref.modelId} is unavailable`,
+				};
+			}
+			if (!model.input.includes("image")) {
+				return { refusal: `${model.provider}/${model.id} takes no images. Select another model with /model` };
+			}
+			return { target: { conversation, model: `${model.provider}/${model.id}`, limits: imageLimits(model) } };
+		};
+		/**
+		 * In the command queue: `target` is still the shown conversation and, read from the store rather than from the
+		 * last view, still its model and limits; otherwise a refusal saying what changed.
+		 */
+		const recheck = async (target: PasteTarget, refusal: string): Promise<Conversation> => {
+			refuseInput();
+			const shownNow = current;
+			if (shownNow.id !== target.conversation) {
+				throw new Error(
+					`${refusal}: the images are for conversation ${target.conversation}, and conversation ${shownNow.id} is shown. Switch back with /agents, or drop them with /detach`,
+				);
+			}
+			const stored = await opened.snapshot(AgentDoc, shownNow.id, context);
+			const now = targetOf(shownNow.id, stored?.model);
+			if ("refusal" in now) throw new Error(`${refusal}: ${now.refusal}`);
+			if (!sameTarget(now.target, target)) {
+				throw new Error(
+					`${refusal}: the images were fitted for ${target.model}, and the conversation now uses ${now.target.model} with its own limits. Drop them with /detach and paste them again`,
+				);
+			}
+			return shownNow;
+		};
+		// The SDK's Node image processor, started at the first paste; its worker exits on its own when idle.
+		let images: Promise<ImageProcessor> | undefined;
 		const controller: DurableController = {
 			submit: (text, whenBusy) =>
 				command(async () => {
@@ -534,6 +653,61 @@ export async function openDurable(options: OpenDurableOptions): Promise<OpenDura
 					const target = current;
 					watchAnswer(await target.submit({ type: "input", content: text, whenBusy }, context), target);
 				}),
+			pasteTarget: () => {
+				refuseInput();
+				const made = targetOf(current.id, agentOf(state.conversation).model);
+				if ("refusal" in made) throw new Error(made.refusal);
+				return made.target;
+			},
+			// The fit runs OUTSIDE the command queue, between two short rechecks in it: no line, switch or model change
+			// is queued behind an image.
+			prepareImage: async (bytes, mimeType, target) => {
+				let still = false;
+				const confirm = () =>
+					command(async () => {
+						still = false;
+						await recheck(target, "Image not attached");
+						still = true;
+					});
+				await confirm();
+				if (!still) return undefined;
+				let fitted: Awaited<ReturnType<typeof fitImage>>;
+				try {
+					images ??= options.images === undefined ? createPasteImages() : Promise.resolve(options.images);
+					// The bytes as read, a pooled Node Buffer included: SDK 1.8's worker host copies them before it transfers
+					// (dist/images/thread.js), and the calling thread only reads them (measured on the 1.8.0 set, 2026-12-04).
+					fitted = await fitImage(bytes, mimeType, target.limits, await images);
+				} catch (error) {
+					fail(new Error(`Image not attached: ${error instanceof Error ? error.message : String(error)}`));
+					return undefined;
+				}
+				if (fitted.kind === "omitted") {
+					fail(new Error(`Image not attached: ${fitted.note}`));
+					return undefined;
+				}
+				await confirm();
+				return still ? { target, image: fitted.image, notes: fitted.notes } : undefined;
+			},
+			submitImages: (text, pastedImages, whenBusy) => {
+				let admitted = false;
+				return command(async () => {
+					const target = pastedImages[0]?.target;
+					if (target === undefined) throw new Error("Not sent: no pasted images");
+					if (pastedImages.some((pasted) => !sameTarget(pasted.target, target))) {
+						throw new Error(
+							"Not sent: the pasted images were fitted for different targets. Drop them with /detach",
+						);
+					}
+					const conversation = await recheck(target, "Not sent");
+					const content: (ImageContent | { type: "text"; text: string })[] = text ? [{ type: "text", text }] : [];
+					for (const pasted of pastedImages) content.push(pasted.image);
+					const submission = await conversation.submit({ type: "input", content, whenBusy }, context);
+					// Admitted: decided before anything that follows can throw, so the caller never sends it twice.
+					admitted = true;
+					watchAnswer(submission, conversation);
+				}).then(() => admitted);
+			},
+			notify: (level, message) => notice(level, message),
 			compact: (instructions) =>
 				command(async () => {
 					const id = await current.compact(instructions, context);

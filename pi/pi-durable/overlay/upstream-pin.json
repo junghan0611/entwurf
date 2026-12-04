@@ -70,14 +70,14 @@
 			{
 				"name": "runtime.js",
 				"source": "pi/pi-durable/src/experimental/durable/runtime.ts",
-				"blob": "a00734c297c3e190c3cb5ae71206eba1bfe23b7b",
-				"sha256": "e0c2c9ab7b86f850c962f67b96f3c329605aba0a9333dae2256cca167302b8da"
+				"blob": "2718a0cb69280c33a7eff9cf2c6359626b5f6bc3",
+				"sha256": "33cbf4517484d5b1af8debb8271c24da4bfc6f6699ef3acd522f786ceb069b0e"
 			},
 			{
 				"name": "tui.js",
 				"source": "pi/pi-durable/src/experimental/durable/tui.ts",
-				"blob": "a54cbe5b136a7c8ce24e197e956c098bf40d1c37",
-				"sha256": "013032a6dad84fd06ae427f05c96f647507e3e08736583cafeff1c5d1f991d4d"
+				"blob": "aa0656462553c03129d91ec8d81c6fd4ec926836",
+				"sha256": "d7d493a78be353d99136081ad4e8e429fbd154107efa2912064915fdcdee0a21"
 			},
 			{
 				"name": "harness-setup.js",
@@ -140,22 +140,24 @@
 			"modes/interactive/components/tool-execution.js",
 			"modes/interactive/components/user-message.js",
 			"modes/interactive/theme/theme-controller.js",
-			"modes/interactive/theme/theme.js"
+			"modes/interactive/theme/theme.js",
+			"utils/clipboard-image.js"
 		]
 	},
 	"sdk": {
-		"comment": "The published library set the carrier runs against, derived from the 1.7.0 declarations. members: the @earendil-works packages the carrier imports and every @earendil-works package those declare (1.5.0 adds pi-schema, declared by chord, pi-agent-core, pi-ai and pi-durable). direct: a third-party package a carrier file imports itself (sessions.ts: proper-lockfile, at the version pi-coding-agent 1.5.2 pins). Each is an exact production dependency in package.json. Since 1.3.0 the members' own edges are exact too (upstream #10865), and the installed physical edges are still what must equal these versions.",
+		"comment": "The published library set the carrier runs against, derived from the 1.8.0 declarations. members: the @earendil-works packages the carrier imports and every @earendil-works package those declare (1.5.0 adds pi-schema, declared by chord, pi-agent-core, pi-ai and pi-durable; 1.8.0 adds pi-images, which pi-durable declares at exactly 0.1.1, the one member outside the generation version). direct: a third-party package a carrier file imports itself (sessions.ts: proper-lockfile, at the version pi-coding-agent 1.5.2 pins). Each is an exact production dependency in package.json. Since 1.3.0 the members' own edges are exact too (upstream #10865), and the installed physical edges are still what must equal these versions.",
 		"members": {
-			"@earendil-works/chord": "1.7.0",
-			"@earendil-works/pi-agent-core": "1.7.0",
-			"@earendil-works/pi-ai": "1.7.0",
-			"@earendil-works/pi-codemode": "1.7.0",
-			"@earendil-works/pi-coding-agent": "1.7.0",
-			"@earendil-works/pi-durable": "1.7.0",
-			"@earendil-works/pi-mcp": "1.7.0",
-			"@earendil-works/pi-schema": "1.7.0",
-			"@earendil-works/pi-telemetry": "1.7.0",
-			"@earendil-works/pi-tui": "1.7.0"
+			"@earendil-works/chord": "1.8.0",
+			"@earendil-works/pi-agent-core": "1.8.0",
+			"@earendil-works/pi-ai": "1.8.0",
+			"@earendil-works/pi-codemode": "1.8.0",
+			"@earendil-works/pi-coding-agent": "1.8.0",
+			"@earendil-works/pi-durable": "1.8.0",
+			"@earendil-works/pi-images": "0.1.1",
+			"@earendil-works/pi-mcp": "1.8.0",
+			"@earendil-works/pi-schema": "1.8.0",
+			"@earendil-works/pi-telemetry": "1.8.0",
+			"@earendil-works/pi-tui": "1.8.0"
 		},
 		"direct": {
 			"proper-lockfile": "4.1.2"

@@ -139,9 +139,12 @@ directory that harness owns, and it will not invent one: `herdr integration inst
 commands are ordinary invocations — no model turn, no login, no account.
 
 **Which runtime these steps install.** The `runtime-lock.json` at the ref Herdr resolves names
-what step 5 acquires. This checkout's unpublished 0.71.0 preparation uses the closed
-`herdr-checkout` verification carrier: the exact commit Herdr checked out, with the Pi 1.7.0 SDK set
-and host Pi `>=1.7.0 <1.8`. It is not an npm 0.71.0 pin or evidence of acquisition, activation or LIVE.
+what step 5 acquires. At this ref the lock is the closed
+`herdr-checkout` verification carrier: the exact commit Herdr checked out, with that commit's own SDK
+set and host Pi range. This unreleased development candidate, after 0.71.0, carries the Pi 1.8.0 SDK
+set and host Pi `>=1.8.0 <1.9`; the released 0.71.0 carried the Pi 1.7.0 SDK set and the Pi 1.7 host
+line from 1.7.0, and Herdr was not re-pinned to it. The carrier is not an npm pin or evidence of
+acquisition, activation or LIVE.
 The last published npm pin is `@junghanacs/entwurf@0.70.0` (SDK 1.6.1, host Pi
 <!-- entwurf:published @junghanacs/entwurf@0.70.0 pi 1.6.1 -->`>=1.6.1 <1.7`<!-- /entwurf:published -->, snapshot `v2026.11.29-herdr.0.70.0`,
 registry sha512 `sha512-Jhie3JMuI4Up4UebHFuSf9gXuR33VO8uaVxeDF2B7xkpT/RJNvIAPxcQC4pWH1ofh7Ftm+CutZhTDCBw6vWPxg==`).
@@ -179,7 +182,8 @@ host follows the same-source rebind conditions
 The following nine steps were recorded for the published 0.53.1 / Pi 1.5.2 pairing; the 0.55.1,
 0.60.0 and 0.61.0 pins used the same host Pi range and SDK set. The 0.62.0 and 0.63.0 pins moved
 step 1 to the Pi 1.6 host line from 1.6.0 (SDK 1.6.0), and the 0.64.0, 0.64.1, 0.64.2 and 0.70.0 pins move it to <!-- entwurf:published @junghanacs/entwurf@0.70.0 pi 1.6.1 -->`>=1.6.1 <1.7`<!-- /entwurf:published -->
-(SDK 1.6.1), and the unpublished 0.71.0 checkout candidate moves it to `>=1.7.0 <1.8` (SDK 1.7.0); the
+(SDK 1.6.1); the released 0.71.0 moved it to the Pi 1.7 host line from 1.7.0 (SDK 1.7.0), and this development candidate's
+`herdr-checkout` carrier moves it to `>=1.8.0 <1.9` (SDK 1.8.0); the
 steps were not re-recorded on any pairing. The unversioned
 plugin command follows the resolved ref's lock; inspect it rather than assuming a version.
 
@@ -542,7 +546,7 @@ read. Every field the provider attached is shown, in sorted key order.
     named red (`herdr-integration-not-current`) until you run `herdr integration install claude`
     again. In the measured 0.9.4-seeded private sandbox, the reinstall changed only the hook's version
     line; the pi extension and the Claude settings stayed byte-identical.
-- **Pi <!-- entwurf:published @junghanacs/entwurf@0.70.0 pi 1.6.1 -->`>=1.6.1 <1.7`<!-- /entwurf:published -->** for the published npm 0.70.0 pin and the previous 0.64.2, 0.64.1 and 0.64.0 pins (SDK 1.6.1); the unpublished 0.71.0 checkout candidate requires Pi `>=1.7.0 <1.8` (SDK 1.7.0). The previous 0.63.0 and 0.62.0 pins, on SDK 1.6.0, required the Pi 1.6 host line from 1.6.0, and the 0.61.0, 0.60.0, 0.55.1, 0.53.1 and 0.52.0 pins, all on SDK 1.5.2, the Pi 1.5 host line from 1.5.2; a host reinstalling onto 0.64.2 from one of them moves Pi first, since activation refuses a host below the range by name. The historical
+- **Pi <!-- entwurf:published @junghanacs/entwurf@0.70.0 pi 1.6.1 -->`>=1.6.1 <1.7`<!-- /entwurf:published -->** for the published npm 0.70.0 pin and the previous 0.64.2, 0.64.1 and 0.64.0 pins (SDK 1.6.1); the released 0.71.0 required the Pi 1.7 host line from 1.7.0 (SDK 1.7.0), and this development candidate's `herdr-checkout` carrier requires `>=1.8.0 <1.9` (SDK 1.8.0). The previous 0.63.0 and 0.62.0 pins, on SDK 1.6.0, required the Pi 1.6 host line from 1.6.0, and the 0.61.0, 0.60.0, 0.55.1, 0.53.1 and 0.52.0 pins, all on SDK 1.5.2, the Pi 1.5 host line from 1.5.2; a host reinstalling onto 0.64.2 from one of them moves Pi first, since activation refuses a host below the range by name. The historical
   0.51.0 pairing required the Pi 1.5 host line from 1.5.0 on the Pi 1.5.0
   SDK set. The older npm pin, 0.50.0, and the `v2026.10.27-herdr.0.45.0` snapshot carry the
   Pi 1.4.0 SDK set and its Pi 1.4 requirement.

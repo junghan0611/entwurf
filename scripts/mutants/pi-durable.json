@@ -525,7 +525,7 @@
 			"claim": "PI-DURABLE-CARRIER-PIN-MATCHES",
 			"title": "the pin records a digest the committed carrier file does not carry, so a carrier edited after emission would still be the declared one",
 			"subject": "pi/pi-durable/overlay/upstream-pin.json",
-			"find": ["\"sha256\": \"e0c2c9ab7b86f850c962f67b96f3c329605aba0a9333dae2256cca167302b8da\""],
+			"find": ["\"sha256\": \"33cbf4517484d5b1af8debb8271c24da4bfc6f6699ef3acd522f786ceb069b0e\""],
 			"replace": ["\"sha256\": \"0000000000000000000000000000000000000000000000000000000000000000\""],
 			"gate": ["bash", "run.sh", "check-pi-durable-carrier"],
 			"timeoutSeconds": 300,

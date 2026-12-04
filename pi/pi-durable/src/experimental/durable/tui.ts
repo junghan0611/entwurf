@@ -48,8 +48,18 @@ import { ToolExecutionComponent, type ToolRenderers } from "../../modes/interact
 import { UserMessageComponent } from "../../modes/interactive/components/user-message.ts";
 import { getEditorTheme, getMarkdownTheme, initTheme, theme } from "../../modes/interactive/theme/theme.ts";
 import { InteractiveThemeController } from "../../modes/interactive/theme/theme-controller.ts";
+import { type ClipboardImage, readClipboardImage } from "../../utils/clipboard-image.ts";
 import { RESTING_REASONS, RootStatusSink, rootStatusFact } from "./program-status.ts";
-import { agentOf, type DurableController, type DurableView, type DurableViewSource, type Notice } from "./runtime.ts";
+import {
+	agentOf,
+	type DurableController,
+	type DurableView,
+	type DurableViewSource,
+	type Notice,
+	type PastedImage,
+	type PasteTarget,
+	sameTarget,
+} from "./runtime.ts";
 
 const SELECT_THEME: SelectListTheme = {
 	selectedPrefix: (text) => theme.fg("accent", text),
@@ -196,6 +206,8 @@ export interface Handlers {
 	exit(): void;
 	selectModel(): void;
 	cycleThinking(): void;
+	/** The paste key (`app.clipboard.pasteImage`); absent, the key does what it did before: nothing. */
+	pasteImage?(): void;
 }
 
 /** What the session's screen supplies itself: the two lists it mounts, and its exit. */
@@ -205,24 +217,407 @@ export interface DurableLocalActions {
 	exit(): void;
 }
 
+/** The decoded size of a base64 payload, for a label that never carries the payload itself. */
+function decodedBytes(data: string): number {
+	const padding = data.endsWith("==") ? 2 : data.endsWith("=") ? 1 : 0;
+	return Math.floor((data.length * 3) / 4) - padding;
+}
+
+function mebibytes(bytes: number): string {
+	return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
+}
+
+/**
+ * This screen's own bounds on pasted images; no provider states them. `readBytes` refuses a clipboard image right after
+ * the reader returns it, before this app copies or fits it; it does not bound the reader (wl-paste, xclip, the native
+ * clipboard), which has already held what it read. `images` and `draftBytes` bound what may wait: how many fitted
+ * images, and their base64 together.
+ */
+export const PASTE_LIMITS = { readBytes: 32 * 1024 * 1024, images: 8, draftBytes: 24 * 1024 * 1024 } as const;
+
+const PASTE_DROPPED =
+	"Paste discarded: the shown conversation changed, the paste was dropped, or the screen closed while the image was read.";
+
+/**
+ * Images pasted into the editor and not yet sent, all fitted for ONE target: the conversation shown, its model and
+ * that model's limits when the first was pasted. They leave only when an input carrying them is admitted, or the user
+ * drops them; a refused send leaves them where they are. One clipboard read at a time, and one send at a time,
+ * reserved synchronously, so a second key press cannot send the same images again. A switch of the shown
+ * conversation, /detach and close let go of a read in flight: what it returns is discarded. What it shows is each
+ * image's type and size, never its data.
+ */
+export class ImageDraft {
+	#images: PastedImage[] = [];
+	/** Moved by a switch of the shown conversation, /detach and close: a read begun before is let go. */
+	#epoch = 0;
+	#shown: ConversationId | undefined;
+	#closed = false;
+	/** The epoch a read in flight began in, let go or not: a second read waits for it to return. */
+	#reading: number | undefined;
+	#sending: readonly PastedImage[] | undefined;
+	/** Switches of the shown conversation asked for and not yet done. */
+	#switching = 0;
+	#listener: () => void = () => {};
+
+	onChange(listener: () => void): void {
+		this.#listener = listener;
+	}
+
+	/** What the waiting images were fitted for. */
+	get target(): PasteTarget | undefined {
+		return this.#images[0]?.target;
+	}
+
+	get images(): readonly PastedImage[] {
+		return [...this.#images];
+	}
+
+	/** A read that still counts is in flight. */
+	get reading(): boolean {
+		return this.#reading !== undefined && this.live(this.#reading);
+	}
+
+	get sending(): boolean {
+		return this.#sending !== undefined;
+	}
+
+	/** The conversation the screen shows. */
+	get shown(): ConversationId | undefined {
+		return this.#shown;
+	}
+
+	/**
+	 * A read that still counts, a send, or a switch of the shown conversation is in flight: a line that is no local
+	 * command waits for it, so a send never starts in one conversation and settles in another.
+	 */
+	get busy(): boolean {
+		return this.reading || this.sending || this.#switching > 0;
+	}
+
+	/**
+	 * Switch the shown conversation through `run`, unless a send is in flight: refused then, by the returned reason, so
+	 * a refused send's line always comes back to the conversation it was typed in.
+	 */
+	switchTo(run: () => Promise<void>): string | undefined {
+		if (this.#sending !== undefined) {
+			return "Not switched: the pasted images are being sent. Switch once that send is admitted or refused.";
+		}
+		this.#switching++;
+		this.#listener();
+		void run().finally(() => {
+			this.#switching--;
+			this.#listener();
+		});
+		return undefined;
+	}
+
+	/** Whether /detach means this draft (images wait, or a read that still counts is in flight) or is an ordinary line. */
+	get holdsAnything(): boolean {
+		return this.#images.length > 0 || this.reading;
+	}
+
+	/** Whether a read begun with `token` still counts. */
+	live(token: number): boolean {
+		return token === this.#epoch && !this.#closed;
+	}
+
+	/** The conversation now shown; another than before lets go of a read in flight. */
+	show(conversation: ConversationId): void {
+		if (conversation === this.#shown) return;
+		this.#shown = conversation;
+		this.#epoch++;
+		this.#listener();
+	}
+
+	close(): void {
+		this.#closed = true;
+		this.#epoch++;
+		this.#listener();
+	}
+
+	/** Begin a read for `target`: its token, or why not. */
+	begin(target: PasteTarget): { token: number } | { refusal: string } {
+		if (this.#closed) return { refusal: "Image not attached: the screen is closing." };
+		if (this.#reading !== undefined) {
+			return { refusal: "Image not attached: an earlier paste is still being read. Paste again once it is done." };
+		}
+		const refusal = this.#refusal(target, 0);
+		if (refusal !== undefined) return { refusal };
+		this.#reading = this.#epoch;
+		this.#listener();
+		return { token: this.#epoch };
+	}
+
+	/**
+	 * End the read `token` began, with the image it fitted, if any. Undefined when nothing is to be said: added, or
+	 * nothing to add; otherwise why it was not added. A read let go of is discarded.
+	 */
+	finish(token: number, pasted: PastedImage | undefined): string | undefined {
+		this.#reading = undefined;
+		let refusal: string | undefined;
+		if (pasted !== undefined) {
+			refusal = this.live(token) ? this.#refusal(pasted.target, pasted.image.data.length) : PASTE_DROPPED;
+			if (refusal === undefined) this.#images.push(pasted);
+		}
+		this.#listener();
+		return refusal;
+	}
+
+	/** Why an image for `target`, `bytes` of base64, cannot join the waiting ones. */
+	#refusal(target: PasteTarget, bytes: number): string | undefined {
+		const waiting = this.target;
+		if (waiting !== undefined && !sameTarget(waiting, target)) {
+			return waiting.conversation !== target.conversation
+				? `Image not attached: images pasted for conversation ${waiting.conversation} are waiting. Send them there, or drop them with /detach.`
+				: `Image not attached: the waiting images were fitted for ${waiting.model}, and the conversation now uses ${target.model}. Drop them with /detach first.`;
+		}
+		if (this.#images.length >= PASTE_LIMITS.images) {
+			return `Image not attached: ${PASTE_LIMITS.images} images are waiting, the most one message takes here.`;
+		}
+		const total = this.#images.reduce((sum, pasted) => sum + pasted.image.data.length, 0) + bytes;
+		if (total > PASTE_LIMITS.draftBytes) {
+			return `Image not attached: the waiting images would come to ${mebibytes(total)}; the most is ${mebibytes(PASTE_LIMITS.draftBytes)}. Send or drop (/detach) the ones waiting first.`;
+		}
+		return undefined;
+	}
+
+	/** Every waiting image, reserved for one send; undefined while another send is in flight or none waits. */
+	reserve(): readonly PastedImage[] | undefined {
+		if (this.#sending !== undefined || this.#images.length === 0) return undefined;
+		this.#sending = [...this.#images];
+		this.#listener();
+		return this.#sending;
+	}
+
+	/** The reserved send ended. Admitted, its images leave; otherwise they wait again. One pasted meanwhile stays. */
+	settle(admitted: boolean): void {
+		const sent = this.#sending ?? [];
+		this.#sending = undefined;
+		if (admitted) this.#images = this.#images.filter((pasted) => !sent.includes(pasted));
+		this.#listener();
+	}
+
+	/** /detach: drop the waiting images and let go of a read in flight; what it dropped, or undefined while a send carries them. */
+	clear(): { images: number; reading: boolean } | undefined {
+		if (this.#sending !== undefined) return undefined;
+		const dropped = { images: this.#images.length, reading: this.reading };
+		this.#images = [];
+		this.#epoch++;
+		this.#listener();
+		return dropped;
+	}
+
+	/** The line above the editor while images wait or a read counts, naming another conversation when they go there. */
+	describe(): string | undefined {
+		const parts: string[] = [];
+		const target = this.target;
+		if (target !== undefined) {
+			const each = this.#images.map(
+				(pasted) => `${pasted.image.mimeType} ${Math.ceil(decodedBytes(pasted.image.data) / 1024)} KiB`,
+			);
+			const where = target.conversation === this.#shown ? "" : ` for conversation ${target.conversation}`;
+			const count = this.#images.length === 1 ? "1 image" : `${this.#images.length} images`;
+			parts.push(
+				this.sending
+					? `${count} attached${where} (${each.join(", ")}): sending; Enter waits until it is admitted`
+					: `${count} attached${where} (${each.join(", ")}): sent with your next message; /detach drops them`,
+			);
+		}
+		if (this.reading) parts.push("reading a pasted image; Enter waits, /detach drops it");
+		return parts.length === 0 ? undefined : parts.join(" · ");
+	}
+}
+
+/**
+ * Whether the editor keeps `text` rather than sending it: a read or a send is in flight, and it is no line the screen
+ * handles itself. `/detach` is one of those then, as a busy draft always holds something to drop.
+ */
+export function heldLine(draft: ImageDraft, text: string): boolean {
+	const trimmed = text.trim();
+	const local =
+		trimmed === "/model" ||
+		trimmed === "/tasks" ||
+		trimmed === "/agents" ||
+		trimmed === "/detach" ||
+		trimmed === "/unsent" ||
+		trimmed === "/compact" ||
+		trimmed.startsWith("/compact ");
+	return draft.busy && !local;
+}
+
+/** How the screen pastes: the clipboard reader, the draft it fills, and a way to give back a line a send refused. */
+export interface DurablePaste {
+	readonly draft: ImageDraft;
+	readImage(): Promise<ClipboardImage | null>;
+	/**
+	 * Give back `text`, a line typed while `origin` was shown, that a send refused: into the editor when it is empty and
+	 * `origin` is still shown; otherwise into `origin`'s unsent slot, never merged with what was typed since, put in
+	 * another conversation's editor or in the editor's history, which every conversation shares. A slot holds one line
+	 * and is never overwritten: `occupied` keeps the earlier line and not this one. Nothing once the screen stopped.
+	 */
+	restoreText(text: string, origin: ConversationId | undefined): "editor" | "kept" | "occupied" | "stopped";
+	/** Whether `origin`'s unsent slot holds a line. */
+	hasUnsent(origin: ConversationId | undefined): boolean;
+	/** The shown conversation's unsent line, into the editor while it is empty; the slot is emptied only then. */
+	restoreUnsent(): "editor" | "none" | "editor-busy" | "stopped";
+}
+
 /**
  * The handlers of one durable session's editor. A line sent with Enter and a line sent with the follow-up key take
  * the SAME route: `/model`, `/tasks`, `/agents` and `/compact` are handled here and never reach the model, whichever
  * key sent them; anything else is submitted, trimmed, as a steer or a follow-up; an empty line does nothing.
+ *
+ * With `paste`, the paste key fixes its target (the shown conversation, its model and limits) when pressed, reads one
+ * image, bounds it, fits it for that target and adds it to the draft. While images wait, the next line that is no
+ * local command (an empty one included) is sent WITH them, as one input to their target, and they leave the draft only
+ * once that input is admitted; a refused send keeps them and gives the line back (`DurablePaste.restoreText`), and a
+ * line goes out with them only while its conversation has no unsent line waiting, which `/unsent` brings back. While a
+ * read or a send is in flight such a line is held, and given back. `/detach` drops the draft while it holds something;
+ * otherwise it is an ordinary line. Local commands never take the images.
  */
 export function durableHandlers(
-	controller: Pick<DurableController, "submit" | "toggleTasks" | "compact" | "abort" | "cycleThinking">,
+	controller: Pick<
+		DurableController,
+		| "submit"
+		| "toggleTasks"
+		| "compact"
+		| "abort"
+		| "cycleThinking"
+		| "pasteTarget"
+		| "prepareImage"
+		| "submitImages"
+		| "notify"
+	>,
 	local: DurableLocalActions,
+	paste?: DurablePaste,
 ): Handlers {
+	const draft = paste?.draft;
 	const route = (text: string, mode: "steer" | "followUp"): void => {
 		const trimmed = text.trim();
-		if (!trimmed) return;
+		if (paste !== undefined && draft !== undefined) {
+			if (trimmed === "/detach" && draft.holdsAnything) {
+				const dropped = draft.clear();
+				const what =
+					dropped === undefined
+						? undefined
+						: [
+								...(dropped.images === 0 ? [] : [`${dropped.images} pasted image(s)`]),
+								...(dropped.reading ? ["the image being read"] : []),
+							].join(" and ");
+				controller.notify(
+					"info",
+					what === undefined
+						? "Not dropped: the pasted images are being sent. If that send is refused, run /detach again."
+						: `Dropped ${what}.`,
+				);
+				return;
+			}
+			if (trimmed === "/agents" && draft.sending) {
+				controller.notify(
+					"info",
+					"Not switched: the pasted images are being sent. Switch once that send is admitted or refused.",
+				);
+				return;
+			}
+			if (trimmed === "/unsent") {
+				const restored = paste.restoreUnsent();
+				if (restored === "none") controller.notify("info", "Nothing unsent in this conversation.");
+				else if (restored === "editor-busy") {
+					controller.notify("info", "Not restored: empty the editor first. The unsent line stays kept.");
+				}
+				return;
+			}
+			if (heldLine(draft, trimmed)) {
+				if (trimmed) paste.restoreText(trimmed, draft.shown);
+				controller.notify(
+					"info",
+					"Held: a pasted image is being read or sent, or the conversation is being switched. Send it again once that is done.",
+				);
+				return;
+			}
+		}
+		const waiting = draft?.images.length ?? 0;
+		if (!trimmed && waiting === 0) return;
 		if (trimmed === "/model") local.selectModel();
 		else if (trimmed === "/tasks") void controller.toggleTasks();
 		else if (trimmed === "/agents") local.selectConversation();
 		else if (trimmed === "/compact" || trimmed.startsWith("/compact ")) {
 			void controller.compact(trimmed.slice("/compact".length).trim() || undefined);
+		} else if (paste !== undefined && draft !== undefined && waiting > 0) {
+			// Reserved here, synchronously: a second press finds the draft sending and is held.
+			// The conversation the line was typed in: a refused line comes back only there.
+			const origin = draft.shown;
+			const giveBack = (): void => {
+				if (!trimmed) return;
+				const where = paste.restoreText(trimmed, origin);
+				if (where === "kept") {
+					controller.notify(
+						"info",
+						"Your line is kept for the conversation it was typed in: /unsent there, in an empty editor, brings it back.",
+					);
+				} else if (where === "occupied") {
+					controller.notify(
+						"error",
+						"Your line was not kept: an earlier unsent line already waits for that conversation (/unsent there).",
+					);
+				}
+			};
+			// A slot is never overwritten, so a line goes out with images only while its conversation's slot is empty.
+			if (trimmed && paste.hasUnsent(origin)) {
+				paste.restoreText(trimmed, origin);
+				controller.notify(
+					"info",
+					"Not sent: an unsent line waits for this conversation. /unsent brings it back; send again after.",
+				);
+				return;
+			}
+			const images = draft.reserve();
+			if (images === undefined) {
+				// Not reached past `heldLine`; should it be, the line is given back rather than dropped.
+				giveBack();
+				return;
+			}
+			void controller
+				.submitImages(trimmed, images, mode)
+				.catch(() => false)
+				.then((admitted) => {
+					draft.settle(admitted);
+					if (!admitted) giveBack();
+				});
 		} else void controller.submit(trimmed, mode);
+	};
+	const pasteImage = async (paste: DurablePaste): Promise<void> => {
+		let target: PasteTarget;
+		try {
+			target = controller.pasteTarget();
+		} catch (error) {
+			controller.notify("error", `Image not attached: ${error instanceof Error ? error.message : String(error)}`);
+			return;
+		}
+		const begun = paste.draft.begin(target);
+		if ("refusal" in begun) {
+			controller.notify("error", begun.refusal);
+			return;
+		}
+		let pasted: PastedImage | undefined;
+		let said: { level: "info" | "error"; message: string } | undefined;
+		try {
+			const clipboard = await paste.readImage();
+			if (!paste.draft.live(begun.token)) said = { level: "info", message: PASTE_DROPPED };
+			else if (clipboard === null) said = { level: "info", message: "The clipboard holds no image." };
+			else if (clipboard.bytes.byteLength > PASTE_LIMITS.readBytes) {
+				said = {
+					level: "error",
+					message: `Image not attached: the clipboard image is ${mebibytes(clipboard.bytes.byteLength)}; the most a paste takes is ${mebibytes(PASTE_LIMITS.readBytes)}.`,
+				};
+			} else pasted = await controller.prepareImage(clipboard.bytes, clipboard.mimeType, target);
+		} catch (error) {
+			said = { level: "error", message: `Paste failed: ${error instanceof Error ? error.message : String(error)}` };
+		} finally {
+			const refusal = paste.draft.finish(begun.token, pasted);
+			if (refusal !== undefined) said = { level: refusal === PASTE_DROPPED ? "info" : "error", message: refusal };
+		}
+		if (said !== undefined) controller.notify(said.level, said.message);
 	};
 	return {
 		submit: (text) => route(text, "steer"),
@@ -231,6 +626,7 @@ export function durableHandlers(
 		exit: local.exit,
 		selectModel: local.selectModel,
 		cycleThinking: () => void controller.cycleThinking(),
+		...(paste === undefined ? {} : { pasteImage: () => void pasteImage(paste) }),
 	};
 }
 
@@ -352,6 +748,13 @@ export class DurableTui {
 	readonly #tasks = new Container();
 	readonly #queue = new Container();
 	readonly #notices = new Container();
+	/** The pasted images waiting for the next message: one line above the editor, empty without any. */
+	readonly #attachments = new Text("", 1, 0);
+	readonly #draft: ImageDraft | undefined;
+	/** Lines a refused send gave back that could not go to the editor, one per conversation (`restoreText`). */
+	readonly #unsent = new Map<ConversationId | undefined, string>();
+	/** Set by `stop()`: nothing settling later draws or edits. */
+	#stopped = false;
 	readonly #footer = new Container();
 	readonly #footerStats = new Text("", 1, 0);
 	readonly #footerHints = new Text("", 1, 0);
@@ -378,8 +781,9 @@ export class DurableTui {
 	/** The root citizen's program status (OSC 7501, #178), through the same terminal the screen is drawn on. */
 	readonly #rootStatus: RootStatusSink;
 
-	constructor(cwd: string, handlers: Handlers, terminal: Terminal = new ProcessTerminal()) {
+	constructor(cwd: string, handlers: Handlers, terminal: Terminal = new ProcessTerminal(), draft?: ImageDraft) {
 		this.#cwd = cwd;
+		this.#draft = draft;
 		this.#rootStatus = new RootStatusSink((status) => terminal.setProgramStatus(status));
 		this.#ui = new TuiAltScreen(terminal, false, getAgentDir());
 		const keybindings = KeybindingsManager.create();
@@ -389,6 +793,16 @@ export class DurableTui {
 			embedWorkingStatus: true,
 		});
 		this.#editor.onSubmit = handlers.submit;
+		if (handlers.pasteImage !== undefined) this.#editor.onPasteImage = handlers.pasteImage;
+		draft?.onChange(() => {
+			// A read, send or switch settling after the screen stopped draws nothing.
+			if (this.#stopped) return;
+			this.#syncAttachments();
+			this.#syncHold();
+			this.#ui.requestRender();
+		});
+		// Enter on a held line does nothing, the line staying where it is; see `heldLine`.
+		if (draft !== undefined) this.#editor.onChange = () => this.#syncHold();
 		this.#editor.onEscape = handlers.abort;
 		this.#editor.onCtrlD = handlers.exit;
 		this.#editor.onAction("app.clear", handlers.exit);
@@ -400,8 +814,10 @@ export class DurableTui {
 			this.#ui.requestRender();
 		});
 		this.#editor.onAction("app.message.followUp", () => {
-			const text = this.#editor.getText().trim();
-			if (!text) return;
+			// Expanded as Enter expands it: a large paste is a marker in the editor (upstream's follow-up does the same).
+			const text = this.#editor.getExpandedText().trim();
+			if (this.#held(text)) return;
+			if (!text && (this.#draft?.images.length ?? 0) === 0) return;
 			this.#editor.setText("");
 			handlers.followUp(text);
 		});
@@ -421,6 +837,7 @@ export class DurableTui {
 			this.#tasks,
 			this.#queue,
 			this.#notices,
+			this.#attachments,
 			this.#editorContainer,
 			this.#footer,
 		]) {
@@ -431,6 +848,7 @@ export class DurableTui {
 				{ component: this.#tasks, shrink: 1, minSize: 0 },
 				{ component: this.#queue, shrink: 1, minSize: 0 },
 				{ component: this.#notices, shrink: 1, minSize: 0 },
+				{ component: this.#attachments, shrink: 1, minSize: 0 },
 				{ component: this.#editorContainer, shrink: 1, minSize: 3 },
 				{ component: this.#footer, shrink: 1, minSize: 0 },
 			]),
@@ -447,6 +865,7 @@ export class DurableTui {
 	}
 
 	stop(): void {
+		this.#stopped = true;
 		this.#discardTools();
 		this.#indicator?.dispose();
 		this.#ui.stop();
@@ -469,6 +888,58 @@ export class DurableTui {
 
 	restoreEditor(): void {
 		this.mount(this.#editor);
+	}
+
+	/**
+	 * Give back a line a refused send took (see `DurablePaste.restoreText`). The editor is set only while it is empty, so
+	 * what was typed since, a large paste's marker included, stays as it is; the line itself is whole, never a marker.
+	 */
+	restoreText(text: string, origin: ConversationId | undefined): "editor" | "kept" | "occupied" | "stopped" {
+		if (this.#stopped) return "stopped";
+		if (origin === this.#draft?.shown && this.#editor.getText().trim() === "") {
+			this.#editor.setText(text);
+			this.#ui.requestRender();
+			return "editor";
+		}
+		if (this.#unsent.has(origin)) return "occupied";
+		this.#unsent.set(origin, text);
+		this.#syncAttachments();
+		this.#ui.requestRender();
+		return "kept";
+	}
+
+	hasUnsent(origin: ConversationId | undefined): boolean {
+		return this.#unsent.has(origin);
+	}
+
+	restoreUnsent(): "editor" | "none" | "editor-busy" | "stopped" {
+		if (this.#stopped) return "stopped";
+		const shown = this.#draft?.shown;
+		const text = this.#unsent.get(shown);
+		if (text === undefined) return "none";
+		if (this.#editor.getText().trim() !== "") return "editor-busy";
+		this.#unsent.delete(shown);
+		this.#editor.setText(text);
+		this.#syncAttachments();
+		this.#ui.requestRender();
+		return "editor";
+	}
+
+	#held(text: string): boolean {
+		return this.#draft !== undefined && heldLine(this.#draft, text);
+	}
+
+	#syncHold(): void {
+		this.#editor.disableSubmit = this.#held(this.#editor.getText());
+	}
+
+	#syncAttachments(): void {
+		const draft = this.#draft?.describe();
+		const parts = [
+			...(draft === undefined ? [] : [draft]),
+			...(this.#unsent.has(this.#draft?.shown) ? ["an unsent line waits: /unsent"] : []),
+		];
+		this.#attachments.setText(parts.length === 0 ? "" : theme.fg("accent", parts.join(" · ")));
 	}
 
 	apply(view: DurableView): void {
@@ -500,6 +971,8 @@ export class DurableTui {
 		this.#syncTasks(view.tasksPanel ? view.tasks : undefined);
 		this.#syncQueue((view.conversation.docs["pi.inbox"] ?? { items: [] }) as InboxState);
 		this.#syncNotices(view);
+		this.#draft?.show(view.conversation.conversation.id);
+		this.#syncAttachments();
 		this.#editor.borderColor = theme.getThinkingBorderColor(agentOf(view.conversation).thinkingLevel ?? "off");
 		// A failed session's live state is its last one; nothing is working any more.
 		this.#syncStatus(view.failure === undefined ? live : {});
@@ -750,12 +1223,17 @@ function localTime(epoch: number): string {
 	return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${pad(at.getHours())}:${pad(at.getMinutes())}:${pad(at.getSeconds())}`;
 }
 
-function userText(content: UserMessage["content"]): string {
+/** A user message as one line of text: its text, then `{N images}` for its images, never their data. */
+export function userText(content: UserMessage["content"]): string {
 	if (typeof content === "string") return content;
-	return content
+	const text = content
 		.filter((block) => block.type === "text")
 		.map((block) => block.text)
 		.join("");
+	const images = content.filter((block) => block.type === "image").length;
+	if (images === 0) return text;
+	const count = images === 1 ? "{1 image}" : `{${images} images}`;
+	return text === "" ? count : `${text} ${count}`;
 }
 
 function totalUsage(state: UsageState): Usage {
@@ -815,6 +1293,7 @@ export async function runDurableTui(
 		exit = resolve;
 	});
 	let view!: DurableTui;
+	const draft = new ImageDraft();
 
 	const selectModel = (): void => {
 		const snapshot = source.current();
@@ -853,7 +1332,8 @@ export async function runDurableTui(
 			items,
 			(value) => {
 				view.restoreEditor();
-				void controller.switchConversation(Number(value) as ConversationId);
+				const refusal = draft.switchTo(() => controller.switchConversation(Number(value) as ConversationId));
+				if (refusal !== undefined) controller.notify("info", refusal);
 			},
 			() => view.restoreEditor(),
 		);
@@ -862,7 +1342,19 @@ export async function runDurableTui(
 
 	view = new DurableTui(
 		source.current().session.cwd,
-		durableHandlers(controller, { selectModel, selectConversation, exit }),
+		durableHandlers(
+			controller,
+			{ selectModel, selectConversation, exit },
+			{
+				draft,
+				readImage: () => readClipboardImage(),
+				restoreText: (text, origin) => view.restoreText(text, origin),
+				hasUnsent: (origin) => view.hasUnsent(origin),
+				restoreUnsent: () => view.restoreUnsent(),
+			},
+		),
+		undefined,
+		draft,
 	);
 
 	// pi's theme handling: the theme setting (also light/dark pairs) resolved against the terminal's reported colors.
@@ -877,6 +1369,8 @@ export async function runDurableTui(
 	view.apply(source.current());
 	await exited;
 	unsubscribe();
+	// A read still in flight is let go: what it returns is discarded, not fitted.
+	draft.close();
 	themes.dispose();
 	view.stop();
 }

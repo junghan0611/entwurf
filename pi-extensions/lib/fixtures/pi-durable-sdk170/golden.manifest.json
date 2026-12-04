@@ -1,0 +1,738 @@
+{
+	"schemaVersion": 1,
+	"subject": "pi-durable SQLite storage (schema version 2) written by SDK 1.7.0 — mid-run (close, kill) and with a lone-surrogate request id (surrogate) — restored by pi-durable-sdk170-migration.test.ts and opened by the root SDK 1.8 (schema version 3)",
+	"generator": "generate.mjs (run it with --sdk170-root, --sdk180-root and --out; see its header)",
+	"sdk": {
+		"package": "@earendil-works/pi-durable",
+		"version": "1.7.0",
+		"siblings": {
+			"@earendil-works/chord": "1.7.0",
+			"@earendil-works/pi-ai": "1.7.0"
+		},
+		"distDigest": {
+			"files": 408,
+			"sha256": "7549fe763769a311727d1b5e0db868871ea6736321083e9140e9bcb028fc07de"
+		}
+	},
+	"forwardSdk": {
+		"package": "@earendil-works/pi-durable",
+		"version": "1.8.0",
+		"siblings": {
+			"@earendil-works/chord": "1.8.0",
+			"@earendil-works/pi-ai": "1.8.0"
+		},
+		"distDigest": {
+			"files": 444,
+			"sha256": "c0f2f81b6290e25e801fae68061a05dff6c1985fcbb999dbe162e6a3fc60b0b9"
+		}
+	},
+	"scenarios": {
+		"close": {
+			"file": "sdk170-close.sql",
+			"sha256": "5014eeda85989425069eb63b291929b5aa505200b1ec992a9ab4888384564406",
+			"stored": {
+				"schemaVersion": 2,
+				"documents": {
+					"pi.agent": [1],
+					"pi.inbox": [1],
+					"pi.live": [3],
+					"pi.provider": [1],
+					"pi.usage": [1]
+				},
+				"tasks": [
+					{
+						"kind": "pi.generation",
+						"version": 3,
+						"status": "terminal"
+					},
+					{
+						"kind": "pi.compaction",
+						"version": 1,
+						"status": "terminal"
+					},
+					{
+						"kind": "pi.generation",
+						"version": 3,
+						"status": "waiting"
+					},
+					{
+						"kind": "pi.tool",
+						"version": 4,
+						"status": "pending"
+					},
+					{
+						"kind": "pi.compaction",
+						"version": 1,
+						"status": "pending"
+					}
+				]
+			},
+			"indexed": {
+				"tasksKind": [
+					"\"pi.generation\"",
+					"\"pi.compaction\"",
+					"\"pi.generation\"",
+					"\"pi.tool\"",
+					"\"pi.compaction\""
+				],
+				"submissionsRequestId": ["\"sdk170:1\"", "\"sdk170:2\""],
+				"documentsKindKey": [
+					["\"pi.live\"", "\"\""],
+					["\"pi.inbox\"", "\"\""],
+					["\"pi.usage\"", "\"\""],
+					["\"pi.provider\"", "\"\""],
+					["\"pi.agent\"", "\"\""]
+				]
+			},
+			"live170": {
+				"compactionFailure": {
+					"taskId": 12,
+					"trigger": "manual",
+					"error": "Summarization failed: SDK170-COMPACTION-REFUSED"
+				},
+				"run": {
+					"taskId": 15,
+					"inputs": [14],
+					"turns": 1,
+					"first": 13
+				},
+				"tools": [
+					{
+						"callId": "sdk170-call",
+						"name": "sdk170_hold",
+						"taskId": 17,
+						"status": "running"
+					}
+				],
+				"compactions": [
+					{
+						"taskId": 18,
+						"trigger": "manual",
+						"blocking": false,
+						"attempt": 1
+					}
+				]
+			},
+			"tasks170": [
+				{
+					"kind": "pi.tool",
+					"version": 4,
+					"state": "pending",
+					"migrates": false
+				},
+				{
+					"kind": "pi.compaction",
+					"version": 1,
+					"state": "pending",
+					"migrates": false
+				},
+				{
+					"kind": "pi.generation",
+					"version": 3,
+					"state": "waiting"
+				}
+			],
+			"pristineReopenedBy170": {
+				"changedTables": []
+			},
+			"read180": {
+				"forward": {
+					"ok": true,
+					"changedTables": ["documents", "durable_schema", "submissions", "tasks"],
+					"storedAfter": {
+						"schemaVersion": 3,
+						"documents": {
+							"pi.agent": [1],
+							"pi.inbox": [1],
+							"pi.live": [3],
+							"pi.provider": [1],
+							"pi.usage": [1]
+						},
+						"tasks": [
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "waiting"
+							},
+							{
+								"kind": "pi.tool",
+								"version": 4,
+								"status": "pending"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "pending"
+							}
+						]
+					},
+					"indexedAfter": {
+						"tasksKind": ["pi.generation", "pi.compaction", "pi.generation", "pi.tool", "pi.compaction"],
+						"submissionsRequestId": ["sdk170:1", "sdk170:2"],
+						"documentsKindKey": [
+							["pi.live", ""],
+							["pi.inbox", ""],
+							["pi.usage", ""],
+							["pi.provider", ""],
+							["pi.agent", ""]
+						]
+					}
+				},
+				"reopenedBy170": {
+					"step": "open",
+					"error": "SQLite schema version 3 is newer than supported version 2",
+					"changedTables": []
+				}
+			},
+			"abort180": {
+				"forward": {
+					"ok": true,
+					"changedTables": [
+						"document_revisions",
+						"documents",
+						"durable_metadata",
+						"durable_schema",
+						"entries",
+						"record_ids",
+						"submissions",
+						"tasks"
+					],
+					"storedAfter": {
+						"schemaVersion": 3,
+						"documents": {
+							"pi.agent": [1],
+							"pi.inbox": [1],
+							"pi.live": [3],
+							"pi.provider": [1],
+							"pi.usage": [1]
+						},
+						"tasks": [
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.tool",
+								"version": 4,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "terminal"
+							}
+						]
+					},
+					"indexedAfter": {
+						"tasksKind": ["pi.generation", "pi.compaction", "pi.generation", "pi.tool", "pi.compaction"],
+						"submissionsRequestId": ["sdk170:1", "sdk170:2"],
+						"documentsKindKey": [
+							["pi.live", ""],
+							["pi.inbox", ""],
+							["pi.usage", ""],
+							["pi.provider", ""],
+							["pi.agent", ""]
+						]
+					},
+					"tasksAfter": []
+				},
+				"reopenedBy170": {
+					"step": "open",
+					"error": "SQLite schema version 3 is newer than supported version 2",
+					"changedTables": []
+				}
+			},
+			"resume180": {
+				"forward": {
+					"ok": true,
+					"changedTables": [
+						"document_revisions",
+						"documents",
+						"durable_metadata",
+						"durable_schema",
+						"entries",
+						"record_ids",
+						"submissions",
+						"tasks"
+					],
+					"storedAfter": {
+						"schemaVersion": 3,
+						"documents": {
+							"pi.agent": [1],
+							"pi.inbox": [1],
+							"pi.live": [3],
+							"pi.provider": [1],
+							"pi.usage": [1]
+						},
+						"tasks": [
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.tool",
+								"version": 4,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "pending"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "pending"
+							}
+						]
+					},
+					"indexedAfter": {
+						"tasksKind": [
+							"pi.generation",
+							"pi.compaction",
+							"pi.generation",
+							"pi.tool",
+							"pi.compaction",
+							"pi.generation"
+						],
+						"submissionsRequestId": ["sdk170:1", "sdk170:2"],
+						"documentsKindKey": [
+							["pi.live", ""],
+							["pi.inbox", ""],
+							["pi.usage", ""],
+							["pi.provider", ""],
+							["pi.agent", ""]
+						]
+					},
+					"tasksAfter": [
+						{
+							"kind": "pi.compaction",
+							"version": 1,
+							"state": "running"
+						},
+						{
+							"kind": "pi.generation",
+							"version": 3,
+							"state": "running"
+						}
+					]
+				},
+				"reopenedBy170": {
+					"step": "open",
+					"error": "SQLite schema version 3 is newer than supported version 2",
+					"changedTables": []
+				}
+			}
+		},
+		"kill": {
+			"file": "sdk170-kill.sql",
+			"sha256": "f40dc85959e82e741335b25eb9ffb8cae7a904b1fbd37bd82f3255d9968a3f42",
+			"stored": {
+				"schemaVersion": 2,
+				"documents": {
+					"pi.agent": [1],
+					"pi.inbox": [1],
+					"pi.live": [3],
+					"pi.provider": [1],
+					"pi.usage": [1]
+				},
+				"tasks": [
+					{
+						"kind": "pi.generation",
+						"version": 3,
+						"status": "terminal"
+					},
+					{
+						"kind": "pi.compaction",
+						"version": 1,
+						"status": "terminal"
+					},
+					{
+						"kind": "pi.generation",
+						"version": 3,
+						"status": "waiting"
+					},
+					{
+						"kind": "pi.tool",
+						"version": 4,
+						"status": "running"
+					},
+					{
+						"kind": "pi.compaction",
+						"version": 1,
+						"status": "running"
+					}
+				]
+			},
+			"indexed": {
+				"tasksKind": [
+					"\"pi.generation\"",
+					"\"pi.compaction\"",
+					"\"pi.generation\"",
+					"\"pi.tool\"",
+					"\"pi.compaction\""
+				],
+				"submissionsRequestId": ["\"sdk170:1\"", "\"sdk170:2\""],
+				"documentsKindKey": [
+					["\"pi.live\"", "\"\""],
+					["\"pi.inbox\"", "\"\""],
+					["\"pi.usage\"", "\"\""],
+					["\"pi.provider\"", "\"\""],
+					["\"pi.agent\"", "\"\""]
+				]
+			},
+			"live170": {
+				"compactionFailure": {
+					"taskId": 12,
+					"trigger": "manual",
+					"error": "Summarization failed: SDK170-COMPACTION-REFUSED"
+				},
+				"run": {
+					"taskId": 15,
+					"inputs": [14],
+					"turns": 1,
+					"first": 13
+				},
+				"tools": [
+					{
+						"callId": "sdk170-call",
+						"name": "sdk170_hold",
+						"taskId": 17,
+						"status": "running"
+					}
+				],
+				"compactions": [
+					{
+						"taskId": 18,
+						"trigger": "manual",
+						"blocking": false,
+						"attempt": 1
+					}
+				]
+			},
+			"tasks170": [
+				{
+					"kind": "pi.tool",
+					"version": 4,
+					"state": "pending",
+					"migrates": false
+				},
+				{
+					"kind": "pi.compaction",
+					"version": 1,
+					"state": "pending",
+					"migrates": false
+				},
+				{
+					"kind": "pi.generation",
+					"version": 3,
+					"state": "waiting"
+				}
+			],
+			"pristineReopenedBy170": {
+				"changedTables": ["durable_metadata", "tasks"]
+			},
+			"read180": {
+				"forward": {
+					"ok": true,
+					"changedTables": ["documents", "durable_metadata", "durable_schema", "submissions", "tasks"],
+					"storedAfter": {
+						"schemaVersion": 3,
+						"documents": {
+							"pi.agent": [1],
+							"pi.inbox": [1],
+							"pi.live": [3],
+							"pi.provider": [1],
+							"pi.usage": [1]
+						},
+						"tasks": [
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "waiting"
+							},
+							{
+								"kind": "pi.tool",
+								"version": 4,
+								"status": "pending"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "pending"
+							}
+						]
+					},
+					"indexedAfter": {
+						"tasksKind": ["pi.generation", "pi.compaction", "pi.generation", "pi.tool", "pi.compaction"],
+						"submissionsRequestId": ["sdk170:1", "sdk170:2"],
+						"documentsKindKey": [
+							["pi.live", ""],
+							["pi.inbox", ""],
+							["pi.usage", ""],
+							["pi.provider", ""],
+							["pi.agent", ""]
+						]
+					}
+				},
+				"reopenedBy170": {
+					"step": "open",
+					"error": "SQLite schema version 3 is newer than supported version 2",
+					"changedTables": []
+				}
+			},
+			"abort180": {
+				"forward": {
+					"ok": true,
+					"changedTables": [
+						"document_revisions",
+						"documents",
+						"durable_metadata",
+						"durable_schema",
+						"entries",
+						"record_ids",
+						"submissions",
+						"tasks"
+					],
+					"storedAfter": {
+						"schemaVersion": 3,
+						"documents": {
+							"pi.agent": [1],
+							"pi.inbox": [1],
+							"pi.live": [3],
+							"pi.provider": [1],
+							"pi.usage": [1]
+						},
+						"tasks": [
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.tool",
+								"version": 4,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "terminal"
+							}
+						]
+					},
+					"indexedAfter": {
+						"tasksKind": ["pi.generation", "pi.compaction", "pi.generation", "pi.tool", "pi.compaction"],
+						"submissionsRequestId": ["sdk170:1", "sdk170:2"],
+						"documentsKindKey": [
+							["pi.live", ""],
+							["pi.inbox", ""],
+							["pi.usage", ""],
+							["pi.provider", ""],
+							["pi.agent", ""]
+						]
+					},
+					"tasksAfter": []
+				},
+				"reopenedBy170": {
+					"step": "open",
+					"error": "SQLite schema version 3 is newer than supported version 2",
+					"changedTables": []
+				}
+			},
+			"resume180": {
+				"forward": {
+					"ok": true,
+					"changedTables": [
+						"document_revisions",
+						"documents",
+						"durable_metadata",
+						"durable_schema",
+						"entries",
+						"record_ids",
+						"submissions",
+						"tasks"
+					],
+					"storedAfter": {
+						"schemaVersion": 3,
+						"documents": {
+							"pi.agent": [1],
+							"pi.inbox": [1],
+							"pi.live": [3],
+							"pi.provider": [1],
+							"pi.usage": [1]
+						},
+						"tasks": [
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.tool",
+								"version": 4,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "pending"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "pending"
+							}
+						]
+					},
+					"indexedAfter": {
+						"tasksKind": [
+							"pi.generation",
+							"pi.compaction",
+							"pi.generation",
+							"pi.tool",
+							"pi.compaction",
+							"pi.generation"
+						],
+						"submissionsRequestId": ["sdk170:1", "sdk170:2"],
+						"documentsKindKey": [
+							["pi.live", ""],
+							["pi.inbox", ""],
+							["pi.usage", ""],
+							["pi.provider", ""],
+							["pi.agent", ""]
+						]
+					},
+					"tasksAfter": [
+						{
+							"kind": "pi.compaction",
+							"version": 1,
+							"state": "running"
+						},
+						{
+							"kind": "pi.generation",
+							"version": 3,
+							"state": "running"
+						}
+					]
+				},
+				"reopenedBy170": {
+					"step": "open",
+					"error": "SQLite schema version 3 is newer than supported version 2",
+					"changedTables": []
+				}
+			}
+		},
+		"surrogate": {
+			"file": "sdk170-surrogate.sql",
+			"sha256": "abf18d6a8f49f587da58cca00a576cae969259d424a8061ae6c5deadca3db716",
+			"stored": {
+				"schemaVersion": 2,
+				"documents": {
+					"pi.agent": [1],
+					"pi.inbox": [1],
+					"pi.live": [3],
+					"pi.provider": [1],
+					"pi.usage": [1]
+				},
+				"tasks": [
+					{
+						"kind": "pi.generation",
+						"version": 3,
+						"status": "terminal"
+					}
+				]
+			},
+			"indexed": {
+				"tasksKind": ["\"pi.generation\""],
+				"submissionsRequestId": ["\"sdk170:\\ud800\""],
+				"documentsKindKey": [
+					["\"pi.live\"", "\"\""],
+					["\"pi.inbox\"", "\"\""],
+					["\"pi.usage\"", "\"\""],
+					["\"pi.provider\"", "\"\""],
+					["\"pi.agent\"", "\"\""]
+				]
+			},
+			"live170": {},
+			"tasks170": [],
+			"pristineReopenedBy170": {
+				"changedTables": []
+			},
+			"read180": {
+				"forward": {
+					"ok": false,
+					"step": "open",
+					"error": "CHECK constraint failed: an indexed string holds a lone surrogate or NUL, which plain text cannot keep",
+					"changedTables": []
+				},
+				"reopenedBy170": {
+					"tasks": [],
+					"changedTables": []
+				}
+			}
+		}
+	}
+}

@@ -2310,7 +2310,8 @@ check_dep_versions() {
   # BASELINE DOCS block below, which finally makes this comment true.
   (cd "$REPO_DIR" && node --input-type=module <<'EOF'
 import { strict as assert } from 'node:assert';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 const geminiBundled = pkg.dependencies['@google/gemini-cli'] ?? pkg.optionalDependencies?.['@google/gemini-cli'];
@@ -2341,8 +2342,35 @@ assert.ok(/^\d+\.\d+\.\d+$/.test(piAi ?? ''), 'pi/pi-durable/overlay/upstream-pi
 const piCore = pkg.dependencies?.['@earendil-works/pi-agent-core'];
 assert.equal(piCore, piAi,
   `[QK:PI-CORE-PIN-TRACKS-FLOOR] @earendil-works/pi-agent-core (${piCore}) must match @earendil-works/pi-ai (${piAi}) — the queue oracle imports it directly to prove what the control-socket receipt claims about a receiver's queues, so a pin that drifts off the floor would answer honestly about a pi nobody here runs`);
+// `[측정 2026-12-04]` 1.8.0: pi-images is versioned on its own (0.1.1), declared exactly by pi-durable 1.8.0 and by no
+// other member. It is the one member off the generation, admitted BY NAME at exactly that version and only while the
+// installed declarer's own manifest carries that exact edge: no rule admits a member for being off the generation or
+// declared by one, so a second such member, another version of this one or a declarer that moves fails here.
+const OFF_GENERATION = { '@earendil-works/pi-images': { version: '0.1.1', declaredBy: '@earendil-works/pi-durable' } };
+const memberVersion = (name) => OFF_GENERATION[name]?.version ?? piAi;
+const OFF_GENERATION_NAMED = '[QK:PI-SDK-OFF-GENERATION-NAMED]';
+const OFF_GENERATION_EDGE = '[QK:PI-SDK-OFF-GENERATION-EDGE]';
 for (const [name, ver] of Object.entries(sdkMembers)) {
-  assert.equal(ver, piAi, `pi/pi-durable/overlay/upstream-pin.json: sdk member ${name}@${ver} is not the one SDK generation ${piAi}`);
+  assert.equal(ver, memberVersion(name), OFF_GENERATION[name] === undefined
+    ? `pi/pi-durable/overlay/upstream-pin.json: sdk member ${name}@${ver} is not the one SDK generation ${piAi}`
+    : `${OFF_GENERATION_NAMED} pi/pi-durable/overlay/upstream-pin.json: sdk member ${name}@${ver} is not its named off-generation version ${OFF_GENERATION[name].version}`);
+}
+for (const [name, { version, declaredBy }] of Object.entries(OFF_GENERATION)) {
+  assert.equal(sdkMembers[name], version, `${OFF_GENERATION_NAMED} ${name} is named off the generation at ${version} but the pin's sdk.members carries ${sdkMembers[name]}`);
+  const declarerDir = realpathSync(`node_modules/${declaredBy}`);
+  const declarer = JSON.parse(readFileSync(join(declarerDir, 'package.json'), 'utf8'));
+  // The copy the declarer itself resolves: Node's own walk up from its real directory (in pnpm's store, a sibling).
+  let resolved;
+  for (let dir = declarerDir; resolved === undefined; dir = dirname(dir)) {
+    const candidate = join(dir, 'node_modules', name, 'package.json');
+    if (existsSync(candidate)) resolved = candidate;
+    else assert.notEqual(dirname(dir), dir, `${OFF_GENERATION_EDGE} the installed ${declaredBy} resolves no ${name}`);
+  }
+  const installed = JSON.parse(readFileSync(resolved, 'utf8'));
+  assert.deepEqual(
+    { declarer: `${declarer.name}@${declarer.version}`, edge: declarer.dependencies?.[name], installed: `${installed.name}@${installed.version}` },
+    { declarer: `${declaredBy}@${piAi}`, edge: version, installed: `${name}@${version}` },
+    `${OFF_GENERATION_EDGE} ${name} is admitted off the generation only as the exact edge the installed ${declaredBy}@${piAi} declares and resolves`);
 }
 for (const [name, ver] of Object.entries({ ...sdkMembers, ...sdkDirect })) {
   assert.equal(pkg.dependencies?.[name], ver,
@@ -2525,6 +2553,8 @@ const PI_CONSTELLATION = [
   '@earendil-works/pi-durable',
   // `[측정 2026-11-03]` 1.5.0 (#155): pi-schema joins — declared by chord, pi-agent-core, pi-ai and pi-durable.
   '@earendil-works/pi-schema',
+  // `[측정 2026-12-04]` 1.8.0: pi-images joins at its own version (OFF_GENERATION above), declared by pi-durable alone.
+  '@earendil-works/pi-images',
 ];
 const sameSet = (got, want, where) => {
   const missing = want.filter((n) => !got.includes(n));
@@ -2536,7 +2566,7 @@ const sameSet = (got, want, where) => {
 const installed = [];
 for (const [, name, ver] of runSh.matchAll(/"(@earendil-works\/[a-z-]+)@(\d+\.\d+\.\d+)"/g)) {
   installed.push(name);
-  if (ver !== piAi) floorGaps.push(`run.sh install constellation: ${name}@${ver} is not the floor ${piAi}`);
+  if (ver !== memberVersion(name)) floorGaps.push(`run.sh install constellation: ${name}@${ver} is not ${OFF_GENERATION[name] === undefined ? `the floor ${piAi}` : `its named off-generation version ${memberVersion(name)}`}`);
 }
 sameSet(installed, PI_CONSTELLATION, 'run.sh install constellation');
 // pnpm-workspace.yaml minimumReleaseAgeExclude: the same constellation, each ADMITTING the
@@ -2545,8 +2575,8 @@ sameSet(installed, PI_CONSTELLATION, 'run.sh install constellation');
 const closure = [...readFileSync('pnpm-workspace.yaml', 'utf8').matchAll(/^\s*-\s*'(@earendil-works\/[a-z-]+)@([^']+)'/gm)];
 sameSet(closure.map(([, name]) => name), PI_CONSTELLATION, 'pnpm-workspace.yaml closure');
 for (const [, name, spec] of closure) {
-  if (!spec.split('||').map((t) => t.trim()).includes(piAi)) {
-    floorGaps.push(`pnpm-workspace.yaml closure: ${name}@${spec} does not admit the floor ${piAi} — a stranded row fails only at install time`);
+  if (!spec.split('||').map((t) => t.trim()).includes(memberVersion(name))) {
+    floorGaps.push(`pnpm-workspace.yaml closure: ${name}@${spec} does not admit ${memberVersion(name)} — a stranded row fails only at install time`);
   }
 }
 // The PIN-LEAK MATCHER's own version bound. `[측정 2026-09-22]` this one was missed by the
@@ -2555,11 +2585,20 @@ for (const [, name, spec] of closure) {
 // `@0\.86\.0`. It is a regex literal, not a quoted `@pkg@version` spec, so the scan above
 // walked straight past it — which is exactly the "surface nothing else reads" this claim is
 // about, found the hard way. It is bound by name now.
-const matcherPin = runSh.match(/grep -Ev '@(\d+\\?\.\d+\\?\.\d+)\(_\|\$\)'/);
+// Since 1.8.0 it is per name: one clause admits the generation members it lists at the floor, one admits each named
+// off-generation member at its own version; both are bound here, names and versions.
+const unescape = (v) => v.replace(/\\/g, '');
+const matcherPin = runSh.match(/grep -Ev '\^@earendil-works\\\+\(([a-z|-]+)\)@(\d+\\?\.\d+\\?\.\d+)\(_\|\$\)'/);
 if (!matcherPin) {
-  floorGaps.push("run.sh pack_install_leaked_pi: the version-bounded pin regex is gone — a matcher that stopped bounding the version would pass every leaked runtime");
-} else if (matcherPin[1].replace(/\\/g, '') !== piAi) {
-  floorGaps.push(`run.sh pack_install_leaked_pi: the pin-leak matcher bounds @${matcherPin[1].replace(/\\/g, '')}, but the floor is ${piAi} — the consumer install proof would refuse the very runtime this repo pins`);
+  floorGaps.push("run.sh pack_install_leaked_pi: the version-bounded per-name pin regex is gone — a matcher that stopped bounding the version would pass every leaked runtime");
+} else {
+  if (unescape(matcherPin[2]) !== piAi) floorGaps.push(`run.sh pack_install_leaked_pi: the pin-leak matcher bounds @${unescape(matcherPin[2])}, but the floor is ${piAi} — the consumer install proof would refuse the very runtime this repo pins`);
+  sameSet(matcherPin[1].split('|').map((short) => `@earendil-works/${short}`), PI_CONSTELLATION.filter((name) => OFF_GENERATION[name] === undefined), 'run.sh pack_install_leaked_pi generation clause');
+}
+for (const [name, { version }] of Object.entries(OFF_GENERATION)) {
+  const clause = runSh.match(new RegExp(`grep -Ev '\\^@earendil-works\\\\\\+${name.slice('@earendil-works/'.length)}@(\\d+\\\\?\\.\\d+\\\\?\\.\\d+)\\(_\\|\\$\\)'`));
+  if (!clause) floorGaps.push(`run.sh pack_install_leaked_pi: no clause admits the named off-generation ${name}`);
+  else if (unescape(clause[1]) !== version) floorGaps.push(`run.sh pack_install_leaked_pi: ${name} is admitted at ${unescape(clause[1])}, but its named off-generation version is ${version}`);
 }
 
 // The three CURRENT-contract doc sentences the range/exact scans above cannot see,
@@ -4265,8 +4304,15 @@ check_pack_win32_carrier() {
 #     `_@modelcontextprotocol+sdk@1.29.0_zod@4.3.6__ws@8.21.3_zod@4.3.6` on a 0.86.0 tree —
 #     which is exactly what property (1)'s `(_|$)` absorbs; all three shapes are fixtures
 #     below so a future suffix change cannot pass vacuously.)
+# (3) Since 1.8.0 the bound is PER NAME: pi-images is versioned on its own (0.1.1, declared by
+#     pi-durable 1.8.0), so a single version bound cannot hold the closure. The generation clause
+#     lists the ten generation members by name at the floor, the second admits pi-images at its own
+#     version, and anything else under the org leaks: an unknown member at the floor, a member at
+#     another member's version, or either at a prerelease. check-dep-versions binds both clauses.
 pack_install_leaked_pi() {
-  grep '^@earendil-works+' | grep -Ev '@1\.7\.0(_|$)' || true
+  grep '^@earendil-works+' \
+    | grep -Ev '^@earendil-works\+(chord|pi-agent-core|pi-ai|pi-codemode|pi-coding-agent|pi-durable|pi-mcp|pi-schema|pi-telemetry|pi-tui)@1\.8\.0(_|$)' \
+    | grep -Ev '^@earendil-works\+pi-images@0\.1\.1(_|$)' || true
 }
 
 # Matcher self-test on SYNTHETIC lookalikes: a healthy install tree cannot exercise either
@@ -4283,18 +4329,19 @@ check_pack_pin_matcher() {
   # Cell 1 — the version boundary. Every measured peer-hash shape is a fixture: the
   # 0.84.4-era `_@modelcontextprotocol+sdk@…`, the `_ws@8.21.3` observed on a real
   # 0.85.1 tree, and `[측정 2026-09-20]` the combined suffix a 0.86.0 install carries.
-  # None may leak; the two lookalikes must — a PREFIX-EXTENDED version (`1.7.0-beta.1`,
+  # None may leak; the two lookalikes must — a PREFIX-EXTENDED version (`1.8.0-beta.1`,
   # the prerelease shape that an unanchored match would bless) and an off-pin version.
   matcher_probe=$(printf '%s\n' \
-    '@earendil-works+pi-ai@1.7.0' \
-    '@earendil-works+pi-ai@1.7.0_@modelcontextprotocol+sdk@1.29.0_zod@4.3.6' \
-    '@earendil-works+pi-ai@1.7.0_ws@8.21.3' \
-    '@earendil-works+pi-ai@1.7.0_@modelcontextprotocol+sdk@1.29.0_zod@4.3.6__ws@8.21.3_zod@4.3.6' \
-    '@earendil-works+pi-ai@1.7.0-beta.1' \
+    '@earendil-works+pi-ai@1.8.0' \
+    '@earendil-works+pi-ai@1.8.0_@modelcontextprotocol+sdk@1.29.0_zod@4.3.6' \
+    '@earendil-works+pi-ai@1.8.0_ws@8.21.3' \
+    '@earendil-works+pi-ai@1.8.0_@modelcontextprotocol+sdk@1.29.0_zod@4.3.6__ws@8.21.3_zod@4.3.6' \
+    '@earendil-works+pi-ai@1.8.0_@modelcontextprotocol+sdk@1.29.0_zod@4.3.6__@smithy+signatu_f9449e5a00cd3680a036c6df25d7d89b' \
+    '@earendil-works+pi-ai@1.8.0-beta.1' \
     '@earendil-works+pi-agent-core@0.87.1' | pack_install_leaked_pi)
-  if [ "$matcher_probe" != '@earendil-works+pi-ai@1.7.0-beta.1
+  if [ "$matcher_probe" != '@earendil-works+pi-ai@1.8.0-beta.1
 @earendil-works+pi-agent-core@0.87.1' ]; then
-    fail "[QK:PACK-INSTALL-PIN-MATCHER-BOUNDED] the pin-leak matcher must flag the prefix-extended 1.7.0-beta.1 and the off-pin 0.87.1 lookalikes, and pass 1.7.0 bare or with any measured peer-hash — got: ${matcher_probe:-<nothing leaked>}"
+    fail "[QK:PACK-INSTALL-PIN-MATCHER-BOUNDED] the pin-leak matcher must flag the prefix-extended 1.8.0-beta.1 and the off-pin 0.87.1 lookalikes, and pass 1.8.0 bare or with any measured peer-hash — got: ${matcher_probe:-<nothing leaked>}"
     return 1
   fi
 
@@ -4302,15 +4349,44 @@ check_pack_pin_matcher() {
   # (0.85.0 onward, still true at 0.99.1). An off-pin chord MUST leak; the pinned one must not. A matcher narrowed
   # back to `^@earendil-works+pi-` sees nothing here and dies at this signature.
   matcher_probe=$(printf '%s\n' \
-    '@earendil-works+chord@1.7.0' \
+    '@earendil-works+chord@1.8.0' \
     '@earendil-works+chord@0.87.1' \
-    '@earendil-works+pi-ai@1.7.0' | pack_install_leaked_pi)
+    '@earendil-works+pi-ai@1.8.0' | pack_install_leaked_pi)
   if [ "$matcher_probe" != '@earendil-works+chord@0.87.1' ]; then
     fail "[QK:PACK-INSTALL-PIN-MATCHER-COVERS-CLOSURE] the pin-leak matcher must cover every @earendil-works closure member, not just the pi-* families — an off-pin @earendil-works/chord has to leak (it was a runtime dependency of pi-coding-agent, pi-agent-core, pi-client and pi-protocol — `[측정 2026-09-20]` at 0.86.0, re-measured `[측정 2026-09-22]` at 0.87.0, `[측정 2026-09-23]` at 0.87.1 and `[측정 2026-09-30]` at 0.99.1, where pi-coding-agent adds pi-codemode and pi-mcp beside them; `[측정 2026-10-13]` at 1.2.0 pi-durable alone declares it) — got: ${matcher_probe:-<nothing leaked>}"
     return 1
   fi
 
-  echo "[check-pack-pin-matcher] ok — the pin-leak matcher is version-bounded (lookalikes leak, pinned version passes bare and with either measured peer-hash) and covers the whole @earendil-works closure (chord included)"
+  # Cell 3 — per name. `[측정 2026-12-04]` the 1.8.0 tree lists `@earendil-works+pi-images@0.1.1`
+  # bare beside ten members at 1.8.0. Each generation member passes only at the floor: pi-images at
+  # the floor leaks, a generation member at pi-images' version leaks, and so does a member the
+  # matcher does not name.
+  matcher_probe=$(printf '%s\n' \
+    '@earendil-works+pi-ai@1.8.0' \
+    '@earendil-works+pi-images@1.8.0' \
+    '@earendil-works+pi-ai@0.1.1' \
+    '@earendil-works+pi-client@1.8.0' | pack_install_leaked_pi)
+  if [ "$matcher_probe" != '@earendil-works+pi-images@1.8.0
+@earendil-works+pi-ai@0.1.1
+@earendil-works+pi-client@1.8.0' ]; then
+    fail "[QK:PACK-INSTALL-PIN-MATCHER-PER-NAME] the pin-leak matcher must hold each generation member to 1.8.0 by name: pi-images at 1.8.0, a generation member at 0.1.1 and a member it does not name all leak — got: ${matcher_probe:-<nothing leaked>}"
+    return 1
+  fi
+
+  # Cell 4 — the named off-generation member. pi-images passes only at its own 0.1.1, bare or with
+  # a peer-hash; another patch or a prerelease of it leaks.
+  matcher_probe=$(printf '%s\n' \
+    '@earendil-works+pi-images@0.1.1' \
+    '@earendil-works+pi-images@0.1.1_ws@8.21.3' \
+    '@earendil-works+pi-images@0.1.2' \
+    '@earendil-works+pi-images@0.1.1-beta.1' | pack_install_leaked_pi)
+  if [ "$matcher_probe" != '@earendil-works+pi-images@0.1.2
+@earendil-works+pi-images@0.1.1-beta.1' ]; then
+    fail "[QK:PACK-INSTALL-PIN-MATCHER-OFF-GENERATION-EXACT] the pin-leak matcher must admit pi-images only at its named 0.1.1, bare or with a peer-hash; 0.1.2 and 0.1.1-beta.1 leak — got: ${matcher_probe:-<nothing leaked>}"
+    return 1
+  fi
+
+  echo "[check-pack-pin-matcher] ok — the pin-leak matcher is version-bounded (lookalikes leak, pinned version passes bare and with every measured peer-hash), covers the whole @earendil-works closure (chord included) and holds each name to its own version (pi-images 0.1.1, the rest 1.8.0, unknown names leak)"
 }
 
 # The dispatcher-verb leak refusal of check-pack-install's copilot and codex-app-server cells: the
@@ -5385,20 +5461,26 @@ _check_pack_install_impl() {
   # and pi-tui 1.4.0 adds one third-party dependency (marked-cjk-friendly 0.1.2) outside the closure.
   # `[측정 2026-11-03]` at 1.5.0 the set grows to ten: pi-schema 1.5.0 is new and declared by chord,
   # pi-agent-core, pi-ai and pi-durable; every member edge is exact 1.5.0 (registry manifests; #155).
-  echo "[check-pack-install] pnpm add into $tmp (with the aligned 1.7.x SDK + chord + codemode + mcp + durable + schema)"
+  # `[측정 2026-12-04]` at 1.8.0 the installed manifests give pi-durable {chord, pi-ai, pi-codemode,
+  # pi-images, pi-schema, pi-telemetry}, pi-coding-agent {pi-agent-core, pi-ai, pi-codemode, pi-mcp,
+  # pi-schema, pi-tui}, chord and pi-ai {pi-schema, pi-telemetry}, pi-agent-core {pi-ai, pi-schema},
+  # pi-mcp {pi-schema}: every generation edge exact 1.8.0, and pi-images 0.1.1 the one exact edge off
+  # it (P2 sandbox lock; the registry tarballs' SRIs are in the lock, not re-read here).
+  echo "[check-pack-install] pnpm add into $tmp (with the aligned 1.8.x SDK + chord + codemode + mcp + durable + schema + images 0.1.1)"
   local install_log
   install_log=$(cd "$tmp" && pnpm add \
     "$tgz_path" \
-    "@earendil-works/pi-ai@1.7.0" \
-    "@earendil-works/pi-coding-agent@1.7.0" \
-    "@earendil-works/pi-tui@1.7.0" \
-    "@earendil-works/pi-agent-core@1.7.0" \
-    "@earendil-works/pi-telemetry@1.7.0" \
-    "@earendil-works/chord@1.7.0" \
-    "@earendil-works/pi-codemode@1.7.0" \
-    "@earendil-works/pi-mcp@1.7.0" \
-    "@earendil-works/pi-durable@1.7.0" \
-    "@earendil-works/pi-schema@1.7.0" \
+    "@earendil-works/pi-ai@1.8.0" \
+    "@earendil-works/pi-coding-agent@1.8.0" \
+    "@earendil-works/pi-tui@1.8.0" \
+    "@earendil-works/pi-agent-core@1.8.0" \
+    "@earendil-works/pi-telemetry@1.8.0" \
+    "@earendil-works/chord@1.8.0" \
+    "@earendil-works/pi-codemode@1.8.0" \
+    "@earendil-works/pi-mcp@1.8.0" \
+    "@earendil-works/pi-durable@1.8.0" \
+    "@earendil-works/pi-schema@1.8.0" \
+    "@earendil-works/pi-images@0.1.1" \
     --ignore-workspace --ignore-scripts 2>&1) || {
     fail "[check-pack-install] pnpm add failed:"
     echo "$install_log" | tail -10 | sed 's/^/    /' >&2
@@ -5407,17 +5489,17 @@ _check_pack_install_impl() {
 
   # A pin is a wish until the resolved tree is read back. Assert it: EVERY
   # @earendil-works package present — direct or transitive, top level or nested,
-  # chord included — must be the pinned 1.7.0. Anything else means an unpinned caret
+  # chord included — must be the pinned 1.8.0, pi-images its own 0.1.1. Anything else means an unpinned caret
   # floated and the rest of this gate would be exercising a runtime nobody verified,
   # while still printing a pinned runtime. Fail loud instead of proving the wrong floor.
   local leaked_pi
   leaked_pi=$(ls "$tmp/node_modules/.pnpm" 2>/dev/null | pack_install_leaked_pi)
   if [ -n "$leaked_pi" ]; then
-    fail "[check-pack-install] UNVERIFIED pi runtime resolved into the install tree (expected only 1.7.0):"
+    fail "[check-pack-install] UNVERIFIED pi runtime resolved into the install tree (expected only 1.8.0, and pi-images 0.1.1):"
     printf '%s\n' "$leaked_pi" | sed 's/^/    /' >&2
     return 1
   fi
-  echo "[check-pack-install] pi runtime tree pin verified: every @earendil-works package is 1.7.0 (chord, pi-durable and pi-schema included)"
+  echo "[check-pack-install] pi runtime tree pin verified: every @earendil-works package is 1.8.0 (chord, pi-durable and pi-schema included) and pi-images is 0.1.1"
 
   # Resolve the installed package.json and confirm pi.extensions
   # arrived intact. If pi.extensions is empty or missing, the

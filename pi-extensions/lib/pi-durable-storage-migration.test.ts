@@ -3,8 +3,11 @@
  *
  * The carrier opens every durable session through `openNodeSqliteStorage` (pi/pi-durable/src/
  * experimental/durable/runtime.ts). SDK 1.4.0 migrates that storage from schema version 1 to 2 on open,
- * rebuilding the task table to admit the `sleeping` status. That a migrated file no longer opens under 1.3
- * is inherited from the 1.4.0 CHANGELOG and 1.3's own runner source, not certified here: CI never imports 1.3.
+ * rebuilding the task table to admit the `sleeping` status, and SDK 1.8.0 on to 3, which rebuilds no table and
+ * stores the four indexed strings (tasks.kind, submissions.request_id, documents.kind, documents.key_value) as the
+ * plain text their JSON string literals held (inherited: dist/storage/sqlite/migrations.js of 1.8.0, read
+ * 2026-12-04). That a migrated file no longer opens under 1.3 is inherited from the 1.4.0 CHANGELOG and 1.3's own
+ * runner source, not certified here: CI never imports 1.3.
  * This file is the migration-only half of that contract: it never opens a Harness, so no task runs and
  * no row is replayed. What a Harness then does with the migrated tasks is a separate claim.
  *
@@ -44,6 +47,41 @@ const TASK_INDEXES = [
 
 /** The lowest task id in both goldens (the waiting parent). */
 const FIRST_TASK = 7;
+/** The root SDK's schema version, and the first one it refuses as newer. */
+const ROOT_SCHEMA = 3;
+/** The indexed-string columns schema version 3 stores as plain text, per table. */
+const INDEXED: Record<string, string[]> = {
+	tasks: ["kind"],
+	submissions: ["request_id"],
+	documents: ["kind", "key_value"],
+};
+
+/** A stored JSON string literal's text, by Node's own parser rather than SQLite's `json_extract`. */
+function plain(stored: unknown, where: string): string {
+	const value: unknown = JSON.parse(String(stored));
+	if (typeof value !== "string") throw new Error(`${where}: ${String(stored)} is not a JSON string literal`);
+	return value;
+}
+
+/**
+ * Rows as schema version 3 keeps them, by hand: the version row at 3, each non-null indexed string the plain text its
+ * JSON string literal held, every other cell as it was.
+ */
+function asSchema3(tables: Record<string, unknown[]>): Record<string, unknown[]> {
+	return Object.fromEntries(
+		Object.entries(tables).map(([table, list]) => [
+			table,
+			(list as Record<string, unknown>[]).map((row) => {
+				if (table === "durable_schema") return { ...row, version: BigInt(ROOT_SCHEMA) };
+				const columns = (INDEXED[table] ?? []).filter((column) => row[column] !== null);
+				return {
+					...row,
+					...Object.fromEntries(columns.map((column) => [column, plain(row[column], `${table}.${column}`)])),
+				};
+			}),
+		]),
+	);
+}
 const sha256 = (data: string): string => createHash("sha256").update(data).digest("hex");
 
 let root: string;
@@ -127,7 +165,7 @@ describe("SDK 1.3 goldens", () => {
 });
 
 describe.each(SCENARIOS)("root SDK storage open on the SDK 1.3 %s golden", (name, scenario) => {
-	it("SDK conformance: moves the schema to version 2 and keeps every row and every other table", async () => {
+	it("SDK conformance: moves the schema to version 3, keeps every row, rebuilds only the task table and stores each indexed string as plain text", async () => {
 		const file = materialize(scenario, name);
 		const before = read(file, (db) => ({ rows: rows(db), schema: schemaOf(db), version: versionOf(db) }));
 		expect(before.version).toBe(1);
@@ -140,16 +178,28 @@ describe.each(SCENARIOS)("root SDK storage open on the SDK 1.3 %s golden", (name
 			version: versionOf(db),
 			integrity: db.prepare("PRAGMA integrity_check").all(),
 		}));
-		expect(after.version).toBe(2);
-		// Every table but the version row is unchanged row for row, the rebuilt task table included.
-		const { durable_schema: schemaRowsBefore, ...dataBefore } = before.rows;
-		const { durable_schema: schemaRowsAfter, ...dataAfter } = after.rows;
-		expect(dataAfter).toEqual(dataBefore);
-		expect(schemaRowsBefore).toEqual([{ singleton: 1n, version: 1n }]);
-		expect(schemaRowsAfter).toEqual([{ singleton: 1n, version: 2n }]);
+		expect(after.version).toBe(3);
+		// Every row is kept, the rebuilt task table's included; what differs is the version row and each indexed string.
+		expect(before.rows.durable_schema).toEqual([{ singleton: 1n, version: 1n }]);
+		expect(after.rows.durable_schema).toEqual([{ singleton: 1n, version: 3n }]);
+		expect(after.rows).toEqual(asSchema3(before.rows));
+		// The control, literally: SDK 1.3 stored each indexed string as a JSON string literal, so the move changes rows.
+		const kinds = (tables: Record<string, unknown[]>) => tables.tasks?.map((row) => (row as { kind: string }).kind);
+		const keys = (tables: Record<string, unknown[]>) =>
+			tables.documents?.map((row) => [(row as { kind: string }).kind, (row as { key_value: string }).key_value]);
+		expect(kinds(before.rows)).toEqual(['"fixture.parent"', '"fixture.unregistered"', '"fixture.leaf"']);
+		expect(kinds(after.rows)).toEqual(["fixture.parent", "fixture.unregistered", "fixture.leaf"]);
+		expect(keys(before.rows)).toEqual(
+			["pi.live", "pi.inbox", "pi.usage", "pi.provider", "pi.agent"].map((kind) => [`"${kind}"`, '""']),
+		);
+		expect(keys(after.rows)).toEqual(
+			["pi.live", "pi.inbox", "pi.usage", "pi.provider", "pi.agent"].map((kind) => [kind, ""]),
+		);
+		expect(before.rows.submissions).toEqual([]);
 		expect(after.integrity).toEqual([{ integrity_check: "ok" }]);
 
-		// Only the task table and its own indexes were rebuilt; no temporary table is left behind.
+		// Only the task table and its own indexes were rebuilt; no temporary table is left behind (version 2's task
+		// rebuild and version 3's refusal check alike).
 		const changed = after.schema.filter(
 			(entry) => !before.schema.some((old) => old.name === entry.name && old.sql === entry.sql),
 		);
@@ -221,7 +271,7 @@ describe.each(SCENARIOS)("root SDK storage open on the SDK 1.3 %s golden", (name
 		const file = materialize(scenario, name);
 		const db = new DatabaseSync(file);
 		try {
-			db.prepare("UPDATE durable_schema SET version = 3 WHERE singleton = 1").run();
+			db.prepare(`UPDATE durable_schema SET version = ${ROOT_SCHEMA + 1} WHERE singleton = 1`).run();
 		} finally {
 			db.close();
 		}
@@ -229,7 +279,7 @@ describe.each(SCENARIOS)("root SDK storage open on the SDK 1.3 %s golden", (name
 
 		await expect(openNodeSqliteStorage(file)).rejects.toThrow(
 			// The 1.4 refusal comes from chord's migration runner, which dropped 1.3's "Durable " prefix.
-			"SQLite schema version 3 is newer than supported version 2",
+			"SQLite schema version 4 is newer than supported version 3",
 		);
 
 		// Logical state only. chord's open sets `PRAGMA journal_mode = WAL` before it migrates, so even a refused

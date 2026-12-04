@@ -1,5 +1,5 @@
 /**
- * pi-durable-sdk14-migration (#155) — a session SDK 1.4.0 left mid-run, opened by the root SDK (1.6 since #172).
+ * pi-durable-sdk14-migration (#155) — a session SDK 1.4.0 left mid-run, opened by the root SDK (1.6 since #172, 1.8.0 now).
  *
  * SDK 1.5 keeps the SQLite schema at version 2 and versions documents and tasks instead: pi.live 1 → 3 (a
  * compaction's `reason` is now `trigger`; `run.turns` is new), pi.generation 1 → 2, pi.tool 2 → 3. It migrates an
@@ -18,7 +18,13 @@
  * the file a read-only 1.5 open left; it refused the file the first 1.5 write left, at its first pi.live read) are
  * generation-time measurements on the SDK pair the manifest names. This file certifies only that its own run leaves
  * each file's documents as those receipts were taken on, and its tasks as that state with the root SDK's own task
- * versions where it wrote a task again (#176: the root SDK is 1.6.1, the receipts are 1.5.0's).
+ * versions where it wrote a task again (#176: the root SDK was 1.6.1, the receipts are 1.5.0's).
+ *
+ * SDK 1.8.0 moves the schema to version 3 on any open, before any Harness reads (see ROOT_SCHEMA). The receipts were
+ * taken at schema 2, so this file compares its own run with them logically, never byte for byte: the move is written
+ * out by hand as a row and field delta, and only what differs beyond it counts as an open's own rewrite. A file at
+ * schema 3 is not the file those receipts reopened: SDK 1.7.0 refused one at open (fixtures/pi-durable-sdk170
+ * manifest); what SDK 1.4 does with one is not measured.
  *
  * Conformance of SDK-owned behavior against independent oracles, not a new Entwurf contract: there is no local
  * subject to mutate and no kill-power claim. What the carrier shows of a migrated session is the carrier test's.
@@ -72,16 +78,19 @@ const HELD = { close: "pending", kill: "running" } as const;
 const VERSION_15: Record<string, number> = { "pi.live": 3, "pi.generation": 2, "pi.tool": 3, "pi.compaction": 1 };
 /**
  * The root SDK's definition versions (#172). SDK 1.6.0 moved pi.generation to 3 and pi.tool to 4 (inherited:
- * dist/harness/{generation,tool}.js of 1.6.0) and 1.6.1 keeps both (read 2026-11-26, #176); a task the root SDK
- * stores again carries its writer's version.
+ * dist/harness/{generation,tool}.js of 1.6.0) and 1.6.1 keeps both (read 2026-11-26, #176), as does 1.8.0 with all
+ * four (dist/harness/{live,generation,tool,compaction}.js, read 2026-12-04); a task the root SDK stores again carries
+ * its writer's version.
  */
 const VERSION_ROOT: Record<string, number> = { ...VERSION_15, "pi.generation": 3, "pi.tool": 4 };
 /**
- * The stored state a root-SDK write leaves, from the receipt SDK 1.5.0 left at generation: the same state, with each
- * task that write stored again (its version differs from the pristine file's) at the root SDK's version.
+ * The stored state a root-SDK write leaves, from the receipt SDK 1.5.0 left at generation: the same state at the root
+ * SDK's schema version, with each task that write stored again (its version differs from the pristine file's) at the
+ * root SDK's version.
  */
 const asRootWrite = (after15: Stored, pristine: Stored): Stored => ({
 	...after15,
+	schemaVersion: ROOT_SCHEMA,
 	tasks: after15.tasks.map((task, i) =>
 		task.version === pristine.tasks[i]?.version ? task : { ...task, version: VERSION_ROOT[task.kind] },
 	),
@@ -134,6 +143,61 @@ function rows(file: string): Record<string, unknown[]> {
 		return out;
 	});
 }
+
+/**
+ * The root SDK's schema version (SDK 1.8.0; 1.7 and every earlier SDK here kept 2). Its move to 3 on any open rebuilds
+ * no table and stores the four indexed strings as the plain text their JSON string literals held (inherited:
+ * dist/storage/sqlite/migrations.js of 1.8.0, read 2026-12-04).
+ */
+const ROOT_SCHEMA = 3;
+const INDEXED: Record<string, string[]> = {
+	tasks: ["kind"],
+	submissions: ["request_id"],
+	documents: ["kind", "key_value"],
+};
+
+/** A stored JSON string literal's text, by Node's own parser rather than SQLite's `json_extract`. */
+function plain(stored: unknown, where: string): string {
+	const value: unknown = JSON.parse(String(stored));
+	if (typeof value !== "string") throw new Error(`${where}: ${String(stored)} is not a JSON string literal`);
+	return value;
+}
+
+/**
+ * Rows as the move to schema version 3 leaves them, by hand: the version row at 3, each non-null indexed string the
+ * plain text its JSON string literal held, every other cell as it was.
+ */
+function asSchema3(tables: Record<string, unknown[]>): Record<string, unknown[]> {
+	return Object.fromEntries(
+		Object.entries(tables).map(([table, list]) => [
+			table,
+			(list as Record<string, unknown>[]).map((row) => {
+				if (table === "durable_schema") return { ...row, version: BigInt(ROOT_SCHEMA) };
+				const columns = (INDEXED[table] ?? []).filter((column) => row[column] !== null);
+				return {
+					...row,
+					...Object.fromEntries(columns.map((column) => [column, plain(row[column], `${table}.${column}`)])),
+				};
+			}),
+		]),
+	);
+}
+
+/** Each indexed-string cell, table by table, as stored. */
+const indexedCells = (tables: Record<string, unknown[]>): Record<string, unknown[][]> =>
+	Object.fromEntries(
+		Object.entries(INDEXED).map(([table, columns]) => [
+			table,
+			(tables[table] ?? []).map((row) => columns.map((column) => (row as Record<string, unknown>)[column])),
+		]),
+	);
+
+const schemaOf = (file: string) =>
+	read(file, (db) =>
+		db
+			.prepare("SELECT type, name, tbl_name, sql FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name")
+			.all(),
+	);
 
 /** The same reading as the generator's: per document kind its revision versions, per task its stored version. */
 function stored(file: string): Stored {
@@ -269,13 +333,27 @@ describe("SDK 1.4 mid-run goldens", () => {
 });
 
 describe.each(SCENARIOS)("the root SDK on the SDK 1.4 %s golden", (name, scenario) => {
-	it("SDK conformance: a storage open keeps schema version 2 and every row", async () => {
+	it("SDK conformance: a storage open moves the schema to version 3, stores each indexed string as plain text and keeps every other cell and the schema", async () => {
 		const file = materialize(scenario, name);
 		const before = rows(file);
+		const schema = schemaOf(file);
 		const storage = await openNodeSqliteStorage(file);
 		await storage.close(BACKGROUND_CONTEXT);
-		expect(rows(file)).toEqual(before);
-		expect(stored(file).schemaVersion).toBe(2);
+		const after = rows(file);
+		expect(stored(file).schemaVersion).toBe(3);
+		expect(after.durable_schema).toEqual([{ singleton: 1n, version: 3n }]);
+		expect(after).toEqual(asSchema3(before));
+		expect(schemaOf(file)).toEqual(schema);
+		// The control, by a second reading: SDK 1.4 stored every indexed string as a quoted literal without an escape, and
+		// the move leaves exactly the text between the quotes.
+		const cells = indexedCells(before);
+		expect(cells.submissions).toEqual([['"sdk14:1"'], ['"sdk14:2"']]);
+		for (const table of Object.keys(INDEXED)) {
+			expect(cells[table]?.length, table).toBeGreaterThan(0);
+			expect(indexedCells(after)[table], table).toEqual(
+				cells[table]?.map((cell) => cell.map((value) => /^"([^"\\]*)"$/.exec(String(value))?.[1])),
+			);
+		}
 	});
 
 	it("SDK conformance: a Harness open reads pi.live as SDK 1.4 read it, in the 1.5 shape, and offers the held tasks for migration", async () => {
@@ -300,7 +378,7 @@ describe.each(SCENARIOS)("the root SDK on the SDK 1.4 %s golden", (name, scenari
 		expect(faux.state.callCount).toBe(0);
 	});
 
-	it("rollback boundary: a read-only Harness open stores no new version and rewrites only what SDK 1.4's own open rewrote", async () => {
+	it("rollback boundary: a read-only Harness open stores no new document or task version and, beyond the move to schema 3, rewrites only what SDK 1.4's own open rewrote", async () => {
 		const file = materialize(scenario, name);
 		const before = rows(file);
 		const versions = stored(file);
@@ -315,16 +393,20 @@ describe.each(SCENARIOS)("the root SDK on the SDK 1.4 %s golden", (name, scenari
 		const after = rows(file);
 		const text = (table: unknown[] | undefined) =>
 			JSON.stringify(table, (_key, value) => (typeof value === "bigint" ? `${value}n` : value));
-		const changed = Object.keys(after).filter((table) => text(after[table]) !== text(before[table]));
+		// The move to schema 3 is the explicit delta; a table that differs beyond it is the open's own rewrite.
+		const moved = asSchema3(before);
+		const changed = Object.keys(after).filter((table) => text(after[table]) !== text(moved[table]));
 		// The control is SDK 1.4 opening the same pristine file: a crash leaves recovery for any open to write.
 		expect(changed).toEqual(scenario.rollback.pristineReopenedBy14.changedTables);
 		expect(changed).not.toContain("documents");
 		expect(changed).not.toContain("document_revisions");
 		expect(stored(file)).toEqual({
 			...versions,
+			schemaVersion: ROOT_SCHEMA,
 			tasks: versions.tasks.map((task) => ({ ...task, status: expect.any(String) })),
 		});
-		// Generation receipt, on the same stored state: SDK 1.4 reopened such a file.
+		// Generation receipt, logical: SDK 1.5.0's read-only open rewrote the same tables at schema 2, and SDK 1.4
+		// reopened that file. This one is at schema 3 (see the header).
 		expect(scenario.rollback.readOnly15).toEqual({ changedTables: changed, reopenedBy14: true });
 	});
 
@@ -354,10 +436,10 @@ describe.each(SCENARIOS)("the root SDK on the SDK 1.4 %s golden", (name, scenari
 		const after15 = scenario.rollback.write15.storedAfter;
 		expect(after15.documents).toEqual(after.documents);
 		expect(after).toEqual(asRootWrite(after15, scenario.stored));
-		// Generation receipt, taken on the state SDK 1.5.0 wrote: SDK 1.4 opened the Harness and refused the first
-		// pi.live read with its newer-version message for exactly this document and these two versions. The root SDK
-		// leaves the same documents, so that read meets the same pi.live; the task versions it wrote higher (#172) lie
-		// behind the refusal and were not re-measured against SDK 1.4.
+		// Generation receipt, taken on the state SDK 1.5.0 wrote at schema 2: SDK 1.4 opened the Harness and refused the
+		// first pi.live read with its newer-version message for exactly this document and these two versions. The root
+		// SDK leaves the same documents, at schema 3, which SDK 1.4 meets before any read (see the header); the task
+		// versions it wrote higher (#172) lie behind both and were not re-measured against SDK 1.4.
 		const [version14] = scenario.stored.documents["pi.live"];
 		expect(scenario.rollback.write15.reopenedBy14).toEqual({
 			step: "snapshot",
