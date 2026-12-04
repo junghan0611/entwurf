@@ -4,6 +4,8 @@ All notable changes to this project will be documented here. Format follows [Kee
 
 ## Unreleased
 
+## 0.72.0 — 2026-12-05
+
 ### Added
 
 - **Local image paste in the pi-durable TUI (`0762d69f`).** Paste an image into the draft for an image-capable model and submit it with or without text. The default image worker uses `@earendil-works/pi-images` 0.1.1; the loopback test sees fitted `image_url` parts with optional text. Synthetic inputs only: a real terminal clipboard and a vendor turn were not measured by that test.
@@ -19,6 +21,24 @@ All notable changes to this project will be documented here. Format follows [Kee
 ### Fixed
 
 - **Old-host install fixture (`8529e21a`).** `check-pack-install` no longer asks npm for `pi-images@1.2.0`, which does not exist. The fixed 1.2.0 host fixture omits it alongside `pi-schema`; the pinned and aligned cells still install both.
+
+### Release evidence
+
+- Pre-version main `0380b4a9`: push CI run `47379821410`, four required jobs green. Prepare P4: `check:full` exit 0 in 1204s with a private `/tmp`. Herdr lock: `herdr-checkout`, no npm re-pin.
+- P5: `/tmp/entwurf-release-gate-0.72.0.KSpInL/release-gate.log`, preserved at `~/.local/share/entwurf-lab/sdk180-window/prepare072.2EdlNq/p5-pass.log`. One `--cut` run: MUST PASS=23 FAIL=0 SKIP=0; BEHAVIOR PASS=1 FAIL=0 SKIP=0. Only the static floor masked the host `/tmp/node_modules`; LIVE ran on the host. Three earlier blocked runs are not combined into this result. S6 receipt SHA-256 `3842dbf57f20cebac51c1cc2d2df4d132c09a6389a44c76088258cee3647ef85`; vendor compact/reset unmeasured. Real Cyborg clipboard-to-model remains unmeasured. Prepared-SHA CI and exact release artifact acceptance belong to make.
+- Kill-power re-measured at this shipped SHA: none (all 2307 committed claims not re-proved, #144).
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `924d51d8d617` surface `9aa3f67e9201` -- check-herdr-plugin-build 26/26 receipt `8206228237d3`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `924d51d8d617` surface `9aa3f67e9201` -- check-herdr-runtime-bootstrap 37/37 receipt `4669f6634e01`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `8fab66a800f2` surface `d803810fb9b9` -- check-herdr-activation 42/42 receipt `6636ee481b6b`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `8fab66a800f2` surface `d803810fb9b9` -- check-herdr-runtime-bootstrap 39/39 receipt `c3b1f62b272e`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `8fab66a800f2` surface `d803810fb9b9` -- check-tests-beside-behavior 102/102 receipt `39080262f52b`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `924d51d8d617` surface `1b9ce1f2b91c` -- check-entwurf-v2-visible-resume 271/271 receipt `461c92f3747a`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `924d51d8d617` surface `1b9ce1f2b91c` -- check-install-surface 44/44 receipt `87e416daeaa2`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `924d51d8d617` surface `1b9ce1f2b91c` -- check-peer-presentation 30/30 receipt `676b990e160a`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `f195d9d6fff3` surface `3e6ce5b1cd1b` -- check-dep-versions 14/14 receipt `20f3030ff93c`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `f195d9d6fff3` surface `3e6ce5b1cd1b` -- check-pack-pin-matcher 4/4 receipt `5de91947a67a`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `f195d9d6fff3` surface `3e6ce5b1cd1b` -- check-pi-durable-carrier 88/88 receipt `576f7ca78270`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `f195d9d6fff3` surface `992898a6d9a6` -- check-dep-versions 14/14 receipt `0025132fe47a`
 
 ## 0.71.0 — 2026-12-01
 
