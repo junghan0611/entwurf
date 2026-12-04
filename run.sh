@@ -4727,9 +4727,12 @@ ORACLE
   mkdir -p "$host_old"
   # The old-host fixture installs the members its own generation had. `[측정 2026-11-03]` pi-schema's
   # registry versions are 0.0.0-stage, 0.0.0 and 1.5.0 (#155: born with the 1.5 SDK), so it has no
-  # release at the fixed old version — the only member skipped here; the pinned/aligned cells keep all ten.
+  # release at the fixed old version. `[측정 2026-12-04]` pi-images is versioned on its own (0.1.1, born
+  # with the 1.8 SDK, declared by pi-durable alone) and has no release there either (CI run 47367366172:
+  # ETARGET pi-images@1.2.0). Those two are the members skipped here; the pinned/aligned cells keep them all.
   for spec in "${host_specs[@]}"; do
     [ "${spec%@*}" = '@earendil-works/pi-schema' ] && continue
+    [ "${spec%@*}" = '@earendil-works/pi-images' ] && continue
     host_old_specs+=("${spec%@*}@$host_old_ver")
   done
   out=$(pack_install_consumer_npm_install "$box" "$host_old" fresh "${host_old_specs[@]}" 2>&1) || {
