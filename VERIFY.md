@@ -548,6 +548,15 @@ and its continuation and the SDK's compaction policy under those settings (the S
 wire while the turn answers; blocking and overflow kept, #146), each placed summary, manual ones
 included, heading the screen's active transcript; the other renders the carrier prompt's skills section with no model, against a fixture
 of both settings scopes, an absolute entry, a same-name pair and a wrong-base decoy.
+
+The SDK 1.8.0 storage and image-paste tests are picked up by `check-tests-beside-behavior`, not by
+those three focused coordinates. `pi-durable-sdk170-migration.test.ts` opens fixtures written by
+1.7.0 and compares logical rows through the schema-2 → schema-3 migration, including the refusal
+that leaves a malformed fixture unchanged. The 1.7.0 refusal of schema 3 is in the fixture manifest,
+not a downgrade run in CI. `pi-durable-image-paste.test.ts` uses synthetic images with the real SDK
+and a loopback provider to observe the fitted image parts on the wire with and without text
+(S + H, not V). This does not exercise a host clipboard or certify a vendor turn.
+
 `check-pi-runtime-version` asks the
 same installed verifier (`check-pi-durable-beside`) whether this checkout resolves exactly the pinned SDK set (the native set; the PATH
 host is setup's subject), and `check-pi-import-surface` asserts the carrier fence. The separate
@@ -573,7 +582,8 @@ first, a reserved extension name refused before anything opens, one installed `-
 initializing only its top-level `*.extension.mjs` (#134) and a directory without a module refused
 before anything opens — and the HOST kept a separate subject — a real pi 1.2.0
 binary (below the supported range; a fixture version, not the pinned set's previous generation) beside the pinned native set is a named pi FAIL with zero Pi wiring while pi-durable still
-PASSes — not native admission. The carrier's rebuild
+PASSes — not native admission. The 1.2.0 host fixture omits `pi-schema` and `pi-images`, which had no
+1.2.0 release; the pinned and aligned cells retain both, including the separate `pi-images` 0.1.1 pin. The carrier's rebuild
 equality is the owned source's emission (#141): the carrier claim `PI-DURABLE-CARRIER-EMIT-SOURCE-EQUAL`
 on every floor, `emit-pi-durable-carrier --check` as its CLI. The emitter's exact Node is red in the CI
 `check` job (`ENTWURF_REQUIRE_EMITTER_NODE=1`) and a named SKIP on a host running another Node, not

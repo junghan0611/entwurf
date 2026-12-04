@@ -1,22 +1,24 @@
-# NEXT — 0.70.0 출하 완료 / #156 pi-durable 입력 UX
+# NEXT — 0.71.0 출하 완료 / 0.72.0 문서 수선
 
 # RAIL — 현재 좌표
 
-- [x] **1. #178 Core/App 첫 지원·OMP 지원 제거·0.70.0 출하.** `5918219e`, U2/U3 통과. 대칭 미완 항목은 #179에 넘겼다.
-- [x] **1b. #180 `entwurf resume` 같은 터미널 열기 + Herdr fixed/reader 체크포인트 main 통합.** `eb545c0f`(#180) + `8fab66a8`/`f9f9cda1`(Herdr) → merge; 실제 SDK TUI child·설치 패키지·LIVE 미측정(이슈 종결 댓글에 경계 명시). #181(hc fresh)은 검토만, 구현 승인 없음.
-- [ ] **2. #156 첫 수선 범위.** ← CURRENT: 합성 입력으로 첫 결함을 분리 검증할 범위·writer를 GLG와 확정.
-- [ ] **별도 레일: #170 같은 garden ID 복귀 벤치마크.** #156과 순서·인수·완료 조건을 묶지 않는다.
+- [x] **1. 0.71.0 (Pi SDK 1.7.0) 출하.** 2026-12-01 tag·GitHub release·npm 게시.
+- [x] **2. Pi SDK 1.8.0을 main에 통합.** `0762d69f` + old-host fixture 수정 `8529e21a`; 미출하.
+- [ ] **3. 0.72.0 문서 sweep.** ← CURRENT: README·가이드·플러그인 문구의 출하/개발 경계를 맞추고 코디 리뷰.
+- [ ] **4. 0.72.0 prepare → make.** 문서 후보 검증 뒤 별도 승인·게이트로 진행.
+- [ ] **5. npm publish.** GLG 몫.
 
 # NOW
 
-- **Current:** 0.70.0 출하는 끝났다. [#156](https://github.com/junghan0611/entwurf/issues/156)과 [#170](https://github.com/junghan0611/entwurf/issues/170)은 SDK 기준선만 공유하고 각각 수용한다.
-- **다른 레일:** [#179 후속 댓글](https://github.com/junghan0611/entwurf/issues/179#issuecomment-7253795398)은 첫 Core/App 지원에서 미검증인 칸의 인계다. [작업대 대칭 표](docs/workbench-rails.md)를 따른다. Herdr lock은 출하 뒤 GLG 요청으로 npm 0.70.0에 다시 고정했다(아래 RECENT).
-- **Next / #156:** Entwurf SHA/패키지·SDK 버전 세트·carrier·OS를 고정하고, 입력 동작을 `SDK 제공 → 셸 연결 → 실제 키 조작 성공`으로 나눠 대조한다. 1.6.1부터 보되 1.7.0은 별도 후보. 로컬 이미지는 #178을 기다리지 않는다.
+- **Current:** [0.71.0](https://github.com/junghan0611/entwurf/releases/tag/v0.71.0)은 2026-12-01 tag·GitHub release(`924d51d8`); npm도 같은 날 게시(`13:17:02Z`, 2026-12-05 레지스트리 판독 `latest=0.71.0`, `repair=0.12.8-repair.1`). SDK 1.8.0은 main에만 있고 0.72.0은 미출하. Oracle에서 pi 1.8.0 전환과 durable 다섯 세션 재개는 운영 한 호스트의 기록이지 출하 수용이 아니다(`~/.local/share/entwurf-lab/sdk180-window/{host-pi-20261204T234314.log,reopen-proof-20261204T235028.txt}`).
+- **Next:** 문서 diff 리뷰 → 코디의 sandbox FULL → 0.72.0 prepare / make. [`8529e21a` exact-SHA CI](https://github.com/junghan0611/entwurf/actions/runs/47370311248)에서 old-host fixture 재측정 결과를 확인한다. 이 런이 녹색이어도 문서와 버전이 들어간 출하 SHA의 CI를 대신하지 않는다. npm publish는 GLG 몫.
+- **다른 레일:** [#179 후속 댓글](https://github.com/junghan0611/entwurf/issues/179#issuecomment-7253795398)은 첫 Core/App 지원에서 미검증인 칸의 인계다. [작업대 대칭 표](docs/workbench-rails.md)를 따른다. 현재 Herdr lock은 `herdr-checkout` 검증용이며 마지막 npm pin은 0.70.0(아래 RECENT); #181(hc fresh)은 검토만, 구현 승인 없음.
+- **별도 레일 / [#156](https://github.com/junghan0611/entwurf/issues/156)·[#170](https://github.com/junghan0611/entwurf/issues/170):** SDK 기준선만 공유한다. #156의 입력별 검증은 Entwurf SHA/패키지·SDK 버전 세트·carrier·OS를 고정하고 `SDK 제공 → 셸 연결 → 실제 키 조작 성공`을 구분한다. #170의 복귀 벤치마크와 순서·인수·완료 조건을 묶지 않는다.
 - **#156 휴대폰 텍스트:** GLG 보고: 휴대폰에서 여러 줄을 Oracle 세션에 붙이면 Claude Code는 한 덩어리로 받지만 일반 Pi는 줄별로 제출한다. agent-config의 `pi-extensions/raw-paste.ts`가 일반 Pi에서 명시적으로 켜는 우회이고 durable에는 없다. 그 구현에는 마커 없는 여러 줄의 버퍼링과 tmux 개행 재인코딩 처리가 있다(소스, 현 증상 재현 아님). 같은 경로에서 합성 본문으로 `Claude Code / 일반 Pi 기본·rawpaste / durable`을 비교한다. 성공은 여러 줄이 초안 하나, 명시 Enter 전 제출 0, Enter 후 정확히 한 번. 표준 paste나 확인된 셸 결함은 Entwurf; 마커 없는 기기별 입력 추정·개인 토글은 agent-config 우선. 추정기를 기본으로 켜거나 기존 prototype patch를 복제하지 않는다. 현재 seam으로 durable에 이식할 수 있는지는 별도 확인.
 - **#156 원문 회수:** 저장된 제출 원문을 사용자가 읽고 복사하는 동작도 별도로 검토. 초안 유지, 읽기만, 재제출·모델 턴 없음. SDK 소유의 정식 조회를 우선하고 외부 라이브 SQLite·새 transcript 권위는 금지. 저장 본문의 여러 줄·코드펜스 정확성, active/이전 페이지 범위, 출처 불명 항목을 구분한다. 이슈의 완료점은 세 동작 대조와 첫 leaf·완료 기준·검증/설치 게이트에 대한 GLG 합의다. `/inputs`는 후보일 뿐 확정 아님. [이월된 U4/U16](https://github.com/junghan0611/entwurf/issues/156#issuecomment-7069232824)은 일반 Pi의 ACP 별도 실측이며 durable ACP 통합은 PAUSED.
 - **#170:** 짧은/긴 히스토리에서 재시작 없는 대조 후 idle 수신자만 같은 garden ID로 복귀. 준비 완료 → nonce가 실제 수신 턴에 나타남 → 같은 nonce 답신 수신을 별도 기록. 같은 저장소를 쓰며 DB open·claim adoption·enqueue는 준비 또는 실제 수신으로 세지 않는다. 조건별 턴 수·반복 수·rail·원시 시각과 누락·중복·오배달·timeout을 따로 기록하고 재송신하지 않는다. 첫 판에서 fork·멀티호스트·강제종료·복구 중 발송·`/renew` 금지.
-- **실무코디 인수 / #156 텍스트 worker:** 1.6.1 소스에서 durable `pi/pi-durable/src/experimental/durable/tui.ts:336–340`의 Alt+Enter가 `getText()`, 일반 Pi는 `getExpandedText()` 우선임을 확인했다. 이것은 휴대폰의 마커 없는 paste와 별도 결함 후보. 긴 bracketed paste의 표시용 `[paste #…]`가 제출될 가능성을 격리 재현한다: 같은 입력을 Enter/Alt+Enter로 각각 보내 stub controller에서 저장할 원문 정확히 한 번, 표식 0회, 기존 trim 유지. 휴대폰 증상의 원인은 별개로, 클라이언트·붙여넣기 방식(키/메뉴)·mux 유무를 받아 합성 텍스트가 어디서 끊기는지 확인한다. 운영 stdin·클립보드·대화 DB 수집 없음.
-- **#156 로컬 이미지:** 노트북에서 스크린샷을 로컬 클립보드에 담아 같은 노트북의 pi-durable에 직접 넣는 일이다. 휴대폰 이미지→Oracle은 범위 밖. 일반 Pi의 로컬 이미지 붙여넣기는 임시 파일 경로를 초안에 넣으며 durable에는 콜백 연결이 없다(Astra 소스 판독). 같은 더미 스크린샷으로 일반 Pi/durable 붙여넣기와 최종 이미지 전달 지점을 확인한다. 경로 삽입만으로 모델에 이미지가 전달됐다고 세지 않는다. 로컬 클립보드→초안→제출의 기본 연결은 Entwurf; 개인별 Emacs/Org 내보내기·키 편의는 agent-config. SQLite나 모델 도구로 우회하지 않는다.
+- **실무코디 인수 / #156 텍스트 worker:** 1.6.1 durable의 Alt+Enter에서 확인했던 `getText()`는 현 소스에서 `getExpandedText().trim()`으로 바뀌었다(`pi/pi-durable/src/experimental/durable/tui.ts`, `app.message.followUp`). 휴대폰의 마커 없는 paste는 별개다. 클라이언트·붙여넣기 방식(키/메뉴)·mux 유무를 받아 합성 텍스트가 어디서 끊기는지 확인한다. 운영 stdin·클립보드·대화 DB 수집 없음.
+- **#156 로컬 이미지:** 1.8.0 후보에 로컬 이미지 붙여넣기 연결이 들어갔다(`0762d69f`); 합성 PNG는 loopback에서 `image_url`로 확인했다(`pi-durable-image-paste.test.ts`). 노트북의 실제 클립보드·키 조작은 별도 확인이며 휴대폰 이미지→Oracle은 범위 밖이다. 경로 삽입만으로 모델에 이미지가 전달됐다고 세지 않는다. 개인별 Emacs/Org 내보내기·키 편의는 agent-config. SQLite나 모델 도구로 우회하지 않는다.
 - **#170 worker 인수:** 별도 실험 카드. 고정 스크립트 모델·발신자·수신자와 short/long 턴 수를 정해 무재시작 대조 → idle 수신자 재개 → nonce 한 번 왕복을 측정한다. release gate 승격·#156 완료 조건 편입 금지. #156과 공유하는 것은 버전·격리 기준뿐이다. GLG 배치 후 실무코디가 각 경로와 단독 writer 창을 확정한다.
 - **Do not touch:** 운영 세션·profile, SDK pin·설치, 출하 바이트, commit/push는 이 계획 정리로 승인된 것이 아니다.
 

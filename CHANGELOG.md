@@ -6,11 +6,19 @@ All notable changes to this project will be documented here. Format follows [Kee
 
 ### Added
 
+- **Local image paste in the pi-durable TUI (`0762d69f`).** Paste an image into the draft for an image-capable model and submit it with or without text. The default image worker uses `@earendil-works/pi-images` 0.1.1; the loopback test sees fitted `image_url` parts with optional text. Synthetic inputs only: a real terminal clipboard and a vendor turn were not measured by that test.
+
 - **`entwurf resume` opens a pi-durable target in the calling terminal (#180).** The operator command runs the selected pi-durable session as a foreground child with the calling terminal's stdio (`pi-extensions/lib/resume-in-place.ts`: TTY check, grammar, per-gid lock, one addressable record read, runtime on PATH, reserve, spawn, bounded adoption observation ending on child exit, lock released before the child is waited for, claim re-read when it ends, child exit status mirrored). A pi or Claude Code target is refused by name (`resume-same-terminal-unsupported-backend`) before anything is reserved and never falls through to a placement rail; `entwurf_resume_call` keeps the placement leaf. The picker's Enter line follows the cursor row's backend. Proof: beside tests (11 leaf + 13 CLI QKs), `check-resume-in-place-pty` (real processes on a private PTY, stub child: 11 cells, 51 passed assertions), lanes `resume-in-place` 11 and `resume-cli` 64; PARTIAL on the pre-commit candidate (diff `9679d3a4…`): visible-resume 271/271, peer-presentation 30/30, install-surface 44/44. Not measured: the real SDK TUI child, the installed package path, LIVE.
 
 ### Changed
 
+- **Pi SDK set 1.8.0 (`0762d69f`).** Ten generation members pin exactly 1.8.0, including pi-durable; host Pi is `>=1.8.0 <1.9`. `pi-images` is the one separately versioned member (0.1.1). The durable carrier was re-emitted from source. **Back up before opening:** even a read open on SDK 1.8.0 migrates durable SQLite schema 2 to 3. SDK 1.7.0 refuses schema 3, so recovery on the old SDK requires the pre-upgrade session backup (including any WAL/SHM), not a package downgrade. The SDK 1.7.0 fixtures cover the forward migration and record the old reader's refusal separately.
+
 - **Herdr runtime acquisition (checkpoints `8fab66a8`, `f9f9cda1`).** Runtime installation binds to the admitted artifact: the fixed request resolves once and conflicting interrupted acquisitions are refused before staging; the journal change check is kept separate from a concurrency guarantee. Prepared and wiring rebind journals are recognized read-only, and deactivation / operator-link withdrawal are fenced before they change the host. No latest-writer is added.
+
+### Fixed
+
+- **Old-host install fixture (`8529e21a`).** `check-pack-install` no longer asks npm for `pi-images@1.2.0`, which does not exist. The fixed 1.2.0 host fixture omits it alongside `pi-schema`; the pinned and aligned cells still install both.
 
 ## 0.71.0 — 2026-12-01
 

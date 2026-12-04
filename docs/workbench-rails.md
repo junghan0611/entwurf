@@ -1,6 +1,6 @@
 # Workbench rails — one sibling, any workbench
 
-Status: direction for #178, first shipment target 0.70.0. This page is the canonical symmetry table. It states claims and the proof each one has today, not a release acceptance. Chronology and raw receipts belong to issue #178 and its lab notes. The mechanism of each rail is in [hc-launch-rail.md](./hc-launch-rail.md), [herdr-launch-rail.md](./herdr-launch-rail.md) and [mux-launch-rail.md](./mux-launch-rail.md).
+Status: direction for #178; its first supported Herdr Core rail cut shipped in 0.70.0, not completed workbench symmetry. This page is the canonical symmetry table. It states claims and the proof each one has today, not a release acceptance. Chronology and raw receipts belong to issue #178 and its lab notes. The mechanism of each rail is in [hc-launch-rail.md](./hc-launch-rail.md), [herdr-launch-rail.md](./herdr-launch-rail.md) and [mux-launch-rail.md](./mux-launch-rail.md).
 
 ## Why this page steers Entwurf
 
@@ -177,4 +177,4 @@ This is the first supported cut; the continuation is tracked in [#179](https://g
 - [README.md](../README.md) and [ROADMAP.md](../ROADMAP.md) link here.
 - [hc-launch-rail.md](./hc-launch-rail.md) owns the Herdr Core mechanism.
 - Issue #178 and the lab receipts hold chronology and raw measurements.
-- 0.70.0 is the first shipment target. A 0.70.x patch is a further attempt, not an exemption from acceptance. An unfinished cell stays visible and conditional. The direction is not complete until every in-scope cell has its agreed proof. A release candidate is proposed only with its blockers, measured limits and permitted deferrals spoken plainly.
+- 0.70.0 shipped the first supported Herdr Core rail cut, not completed workbench symmetry. Each later release owes its own acceptance. An unfinished cell stays visible and conditional. The direction is not complete until every in-scope cell has its agreed proof. A release candidate is proposed only with its blockers, measured limits and permitted deferrals spoken plainly.

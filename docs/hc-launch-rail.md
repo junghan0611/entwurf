@@ -1,6 +1,6 @@
 # Herdr Core (hc) rail — same-id resume and the placement view
 
-Status: #178, toward the 0.70.0 target. Measured on one host (`oracle`) with Herdr Core 0.1.20, n=1 per row; not a release acceptance. Herdr Core source was read at tag `v0.1.20` only.
+Status: #178's first supported Herdr Core rail cut shipped in 0.70.0; workbench symmetry remains incomplete. Measured on one host (`oracle`) with Herdr Core 0.1.20, n=1 per row; not a release acceptance. Herdr Core source was read at tag `v0.1.20` only.
 
 This file owns the Herdr Core mechanism only. The direction, and the table of what is proven for each backend on each workbench, live in [workbench-rails.md](./workbench-rails.md); a claim that differs from that page is repaired there.
 

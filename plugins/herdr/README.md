@@ -182,7 +182,7 @@ host follows the same-source rebind conditions
 The following nine steps were recorded for the published 0.53.1 / Pi 1.5.2 pairing; the 0.55.1,
 0.60.0 and 0.61.0 pins used the same host Pi range and SDK set. The 0.62.0 and 0.63.0 pins moved
 step 1 to the Pi 1.6 host line from 1.6.0 (SDK 1.6.0), and the 0.64.0, 0.64.1, 0.64.2 and 0.70.0 pins move it to <!-- entwurf:published @junghanacs/entwurf@0.70.0 pi 1.6.1 -->`>=1.6.1 <1.7`<!-- /entwurf:published -->
-(SDK 1.6.1); the released 0.71.0 moved it to the Pi 1.7 host line from 1.7.0 (SDK 1.7.0), and this development candidate's
+(SDK 1.6.1); the published Entwurf 0.71.0 release requires the Pi 1.7 host line from 1.7.0 (SDK 1.7.0), but was not a Herdr npm pin, and this development candidate's
 `herdr-checkout` carrier moves it to `>=1.8.0 <1.9` (SDK 1.8.0); the
 steps were not re-recorded on any pairing. The unversioned
 plugin command follows the resolved ref's lock; inspect it rather than assuming a version.
@@ -220,8 +220,8 @@ herdr plugin install junghan0611/entwurf/plugins/herdr --yes
 ```
 <!-- /entwurf:published -->
 
-The pi range in step 1 is not a number this file chooses. It is the host range derived from the exact
-`dependencies` pin of the selected runtime, SDK 1.6.1 for 0.70.0. The activation door enforces it too: `run.sh install-user-scope`
+The pi range in step 1 is not a number this file chooses. In this historical 0.70.0 npm example it is the host range derived from that runtime's exact
+`dependencies` pin, SDK 1.6.1; a checkout carrier instead follows its own selected commit. The activation door enforces it too: `run.sh install-user-scope`
 refuses an out-of-range pi by name and writes nothing — the same verdict `entwurf setup` gives — so
 an unpinned `npm install -g` here would only move the failure to step 5.
 
@@ -556,7 +556,7 @@ read. Every field the provider attached is shown, in sorted key order.
   `v2026.10.22-herdr.0.41.0`, pins `@junghanacs/entwurf@0.41.0` on the Pi 1.3 SDK and keeps the
   Pi 1.3.x requirement its own README states.
 
-  Prepare host Pi <!-- entwurf:published @junghanacs/entwurf@0.70.0 pi 1.6.1 -->`>=1.6.1 <1.7`<!-- /entwurf:published --> before installing the current pin. A declared range is not an installed-consumer or operating-host acceptance.
+  For the last npm pin, prepare host Pi <!-- entwurf:published @junghanacs/entwurf@0.70.0 pi 1.6.1 -->`>=1.6.1 <1.7`<!-- /entwurf:published --> before installing that pairing. For the current checkout carrier, use the range of the selected commit instead. A declared range is not an installed-consumer or operating-host acceptance.
 - **For the install-time build:** `git`, `node` >= 24, `npm`, and, for an npm lock, network access
   for the locked registry artifact, in an Entwurf-owned XDG npm cache reclaimed by
   `herdr-plugin-deactivate`. You do **not** clone Entwurf or run `npm install`; the build acquires

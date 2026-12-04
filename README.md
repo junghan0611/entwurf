@@ -115,7 +115,11 @@ never launches one, and its native push is paused (#152).
 
 Capabilities here describe this source and ref; an installed release can differ — see its
 [release notes](https://github.com/junghan0611/entwurf/releases) and
-[package-specific setup](./docs/setup-clean-host.md#requirements).
+[package-specific setup](./docs/setup-clean-host.md#requirements). The published 0.71.0 package
+uses the Pi 1.7.0 SDK set and supports the Pi 1.7 host line from 1.7.0; see
+[the 0.71.0 Pi adapter setup](https://github.com/junghan0611/entwurf/blob/v0.71.0/docs/setup-clean-host.md#2-optional-pi-adapter--acp-plugin).
+This checkout carries the unreleased 1.8.0 set (host Pi `>=1.8.0 <1.9`);
+installing from npm does not yet give you that set.
 
 ## Install
 
@@ -163,9 +167,17 @@ On a CLI reopen, name the original `--native-module <absolute file>` or
 `--native-module-dir <absolute directory>` again if needed. Public garden-id
 `entwurf_resume_call` is bridge-only: it restores neither those modules nor the old seat. To retain
 them, use the explicit CLI in the terminal you choose, after confirming the old owner has exited.
-For an SDK upgrade, normally close the owner and back up the complete SQLite session file set,
-including WAL/SHM, before the first write; verify the exact version and artifact, then reopen the
-same identity. [Setup §2b](./docs/setup-clean-host.md#2b-optional-native-durable-pi-durable) owns
+
+**In the unreleased 1.8.0 set:** the pi-durable TUI's image-paste action attaches a local clipboard
+image to the draft for an image-capable model. It uses `@earendil-works/pi-images` 0.1.1, not a
+text path substituted for the image. The carrier test observes `image_url` parts alongside any
+text at a loopback provider; that is not a real clipboard or vendor-turn measurement.
+
+**Before moving a durable session to 1.8.0:** close the owner and back up the complete SQLite
+session file set, including any WAL/SHM, before the first open. Even an open just to read migrates
+schema 2 to 3. SDK 1.7.0 refuses schema 3, so reinstalling the older package is not a rollback:
+restore the pre-upgrade backup. Verify the exact version and artifact before reopening the same
+identity. [Setup §2b](./docs/setup-clean-host.md#2b-optional-native-durable-pi-durable) owns
 selectors and refusals; the [SDK upgrade boundary](./docs/setup-clean-host.md#default-radius-for-a-requested-pi-sdk-upgrade)
 owns the operating and publication gates.
 
@@ -365,7 +377,7 @@ waits until ACP holds up in everyday Pi use.
 - [Custom skills](./docs/setup-clean-host.md#custom-skills)
 - [Context carriers](./docs/setup-clean-host.md#context-carriers)
 - [Reuse and compaction](./docs/setup-clean-host.md#session-reuse-and-compaction) — native harness-owned; no transcript hydration
-- [OpenClaw native plugin (optional)](./docs/setup-clean-host.md#2d-optional-openclaw-native-plugin-160) — an OpenClaw Gateway conversation the operator declared exactly and pinned, under the vendor's own auth, becomes a citizen only through a manual `entwurf openclaw-birth`; it then sends as that citizen and reads its garden id with `/entwurf` (read-only; no automatic linking). Not in the published 0.70.0 artifact
+- [OpenClaw native plugin (optional)](./docs/setup-clean-host.md#2d-optional-openclaw-native-plugin-160) — an OpenClaw Gateway conversation the operator declared exactly and pinned, under the vendor's own auth, becomes a citizen only through a manual `entwurf openclaw-birth`; it then sends as that citizen and reads its garden id with `/entwurf` (read-only; no automatic linking). Included in the 0.71.0 npm package; not in 0.70.0.
 
 ## What this repo owns, and does not
 

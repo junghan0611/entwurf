@@ -35,7 +35,7 @@ The older package, `0.50.0`, ships the Pi 1.4.0 SDK set and requires a Pi 1.4.x 
 | npm/pnpm | npm is bundled with Node; pnpm is required for source setup | package or source installation |
 | Python 3 | required by `setup`/`install` (project-path normalization + settings writers); `--help`/`check-bridge` stay Python-free | pi/Claude/agy/Copilot/Codex wiring writers |
 | entwurf | global/project-local `@junghanacs/entwurf`, or a source checkout | operator command and garden capability |
-| pi | optional-by-presence — this package: `>=1.8.0 <1.9`; previous 0.70.0: <!-- entwurf:published @junghanacs/entwurf@0.70.0 pi 1.6.1 -->`>=1.6.1 <1.7`<!-- /entwurf:published -->. Absent is an explicit setup SKIP, below-floor is a named FAIL | ACP provider, control sockets |
+| pi | optional-by-presence — this package: `>=1.8.0 <1.9`; published 0.71.0 uses the Pi 1.7 host line from 1.7.0; earlier 0.70.0: <!-- entwurf:published @junghanacs/entwurf@0.70.0 pi 1.6.1 -->`>=1.6.1 <1.7`<!-- /entwurf:published -->. Absent is an explicit setup SKIP, below-floor is a named FAIL | ACP provider, control sockets |
 | Native durable (`pi-durable`) | supplied by the Entwurf package (#130): Entwurf's owned app carrier plus its exact pi SDK set (1.8.0 in this package, pi-images 0.1.1 beside it; 1.7.0 in released 0.71.0; 1.6.1 in published 0.64.0 through 0.70.0; 1.6.0 in published 0.62.0 and 0.63.0; 1.5.2 in published 0.52.0 through 0.61.0; 1.5.0 in historical 0.51.0) as production dependencies — setup PASS when they verify, a named FAIL otherwise (never SKIP) | the `entwurf pi-durable` contact; native birth/LIVE on this supply surface is a separate release proof (§2b) |
 | Claude Code | optional, **`>=2.1.306`** — the exec-form hook floor | Claude ACP auth/runtime and mailbox-backed native citizen |
 | GitHub Copilot CLI | optional-by-presence, operator-installed and authenticated — absent is an explicit setup SKIP; detected composes all four units (birth/MCP/receiver/footer) | self-fetch citizen and visible fresh |
@@ -457,7 +457,7 @@ tree (for example an override that binds pi-durable's `pi-ai` to an older publis
   manifest field; it is a known constraint of supplying both from one package, accepted for 0.32,
   not a claim that every load path is harmless.
 
-The ordinary Pi CLI on PATH is a separate subject (§2; previous 0.70.0 range <!-- entwurf:published @junghanacs/entwurf@0.70.0 pi 1.6.1 -->`>=1.6.1 <1.7`<!-- /entwurf:published -->, this package's range `>=1.8.0 <1.9`): a host Pi is
+The ordinary Pi CLI on PATH is a separate subject (§2; published 0.71.0 uses the Pi 1.7 host line from 1.7.0; earlier 0.70.0 range <!-- entwurf:published @junghanacs/entwurf@0.70.0 pi 1.6.1 -->`>=1.6.1 <1.7`<!-- /entwurf:published -->, this package's range `>=1.8.0 <1.9`): a host Pi is
 not needed to run pi-durable, and a host inside the range need not be the same copy as the
 carrier's. The native harnesses own credentials, model settings and their respective session stores — ordinary Pi JSONL and pi-durable SQLite; keep them
 in place rather than copying credentials or migrating ordinary Pi transcripts. Native
@@ -611,7 +611,7 @@ On an already installed OpenClaw Gateway host, locate the directory of your
 exact installed `@junghanacs/entwurf` version. Verify that it contains both
 `plugins/openclaw/openclaw.plugin.json` and
 `mcp/entwurf-bridge/dist/scripts/openclaw-send.js`.
-Published `0.70.0` does not contain the OpenClaw plugin.
+Published `0.70.0` does not contain the OpenClaw plugin; the registry's `0.71.0` tarball contains both files named above. Still inspect the exact installation you will use.
 If either file is missing, stop: this package cannot supply the two halves.
 
 For a fresh install, use a real interactive terminal on the Gateway host.

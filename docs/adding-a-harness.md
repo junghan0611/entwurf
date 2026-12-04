@@ -20,7 +20,7 @@ been accepted.
 ## The current source map — seven citizen backends, one gauge
 
 Steps 1–9 below are one fixed gauge, and seven citizen backends ride it in the current source candidate.
-Six are fresh-openable; Antigravity retains its declared native-push legacy exception.
+Five are fresh-openable; Antigravity's native push is paused and OpenClaw has no fresh-call backend.
 Every new harness feels like a special case while you are inside it; read this table first so the
 VARIETY is expected rather than alarming. Cells summarize facts whose receipts live in
 `DELIVERY.md`'s matrix and in this document's worked examples — do not re-derive them, reopen

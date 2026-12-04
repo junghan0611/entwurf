@@ -55,8 +55,12 @@
 			"claim": "VERSION-MENTIONS-CURRENT-LITERAL",
 			"title": "the original stale current-package wording returns to the Pi row of the clean-host guide",
 			"subject": "docs/setup-clean-host.md",
-			"find": ["| pi | optional-by-presence — this package: `>=1.8.0 <1.9`; previous 0.70.0:"],
-			"replace": ["| pi | optional-by-presence — current 0.60.0: `>=1.8.0 <1.9`; previous 0.70.0:"],
+			"find": [
+				"| pi | optional-by-presence — this package: `>=1.8.0 <1.9`; published 0.71.0 uses the Pi 1.7 host line from 1.7.0; earlier 0.70.0:"
+			],
+			"replace": [
+				"| pi | optional-by-presence — current 0.60.0: `>=1.8.0 <1.9`; published 0.71.0 uses the Pi 1.7 host line from 1.7.0; earlier 0.70.0:"
+			],
 			"gate": ["bash", "run.sh", "check-dep-versions"],
 			"timeoutSeconds": 300,
 			"signature": "[QK:VERSION-MENTIONS-CURRENT-LITERAL]",
@@ -115,10 +119,10 @@
 			"title": "a published-scope region in an operator doc names a package the frozen published manifest does not record, so the 1.6.0 instructions inside it would be held to a pairing no artifact ships — the doc can no longer prove which published package its install steps belong to",
 			"subject": "docs/setup-clean-host.md",
 			"find": [
-				"| pi | optional-by-presence — this package: `>=1.8.0 <1.9`; previous 0.70.0: <!-- entwurf:published @junghanacs/entwurf@0.70.0 pi 1.6.1 -->"
+				"| pi | optional-by-presence — this package: `>=1.8.0 <1.9`; published 0.71.0 uses the Pi 1.7 host line from 1.7.0; earlier 0.70.0: <!-- entwurf:published @junghanacs/entwurf@0.70.0 pi 1.6.1 -->"
 			],
 			"replace": [
-				"| pi | optional-by-presence — this package: `>=1.8.0 <1.9`; previous 0.70.0: <!-- entwurf:published @junghanacs/entwurf@0.64.2 pi 1.6.1 -->"
+				"| pi | optional-by-presence — this package: `>=1.8.0 <1.9`; published 0.71.0 uses the Pi 1.7 host line from 1.7.0; earlier 0.70.0: <!-- entwurf:published @junghanacs/entwurf@0.64.2 pi 1.6.1 -->"
 			],
 			"gate": ["bash", "run.sh", "check-dep-versions"],
 			"timeoutSeconds": 300,
