@@ -1623,7 +1623,7 @@ check_openclaw_beside() {
   # in one of them, so one mutant re-runs these files rather than every beside test.
   # Qualification snapshots link the dependency root. This lane must not write Vite's
   # bundled config or Vitest's result cache into that shared tree.
-  run_vitest --configLoader runner --no-cache pi-extensions/lib/openclaw-citizens.test.ts pi-extensions/lib/native-push/openclaw-gateway.test.ts pi-extensions/lib/openclaw-birth.test.ts pi-extensions/lib/openclaw-home-permit.test.ts pi-extensions/lib/openclaw-send.test.ts pi-extensions/lib/openclaw-send-roundtrip.test.ts pi-extensions/lib/openclaw-home-receipt.test.ts pi-extensions/lib/openclaw-address.test.ts plugins/openclaw/core.test.mjs plugins/openclaw/address.test.mjs
+  run_vitest --configLoader runner --no-cache pi-extensions/lib/openclaw-citizens.test.ts pi-extensions/lib/native-push/openclaw-gateway.test.ts pi-extensions/lib/openclaw-birth.test.ts pi-extensions/lib/openclaw-home-permit.test.ts pi-extensions/lib/openclaw-send.test.ts pi-extensions/lib/openclaw-send-roundtrip.test.ts pi-extensions/lib/openclaw-inbound.test.ts pi-extensions/lib/openclaw-home-receipt.test.ts pi-extensions/lib/openclaw-address.test.ts plugins/openclaw/core.test.mjs plugins/openclaw/address.test.mjs
 }
 
 check_openclaw_home_receipt() {

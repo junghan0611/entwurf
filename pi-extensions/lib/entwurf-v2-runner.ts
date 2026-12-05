@@ -29,13 +29,14 @@
  */
 
 import type { AcceptanceBoundary, AcceptanceDiagnostic } from "./control-send-receipt.ts";
-import type {
-	DispatchDecision,
-	DispatchInput,
-	ExecutionPlan,
-	RejectDiagnostic,
-	RejectReceipt,
-	SuccessReceipt,
+import {
+	type DispatchDecision,
+	type DispatchInput,
+	type ExecutionPlan,
+	NotDispatchedError,
+	type RejectDiagnostic,
+	type RejectReceipt,
+	type SuccessReceipt,
 } from "./entwurf-v2-decider.ts";
 import type { LockClaim } from "./entwurf-v2-lock.ts";
 import type { NativePushPlan, NativePushSendResult } from "./entwurf-v2-native-push.ts";
@@ -84,8 +85,15 @@ export type ExecutedOutcome =
 			diagnostic?: AcceptanceDiagnostic;
 	  }
 	| { transport: "meta-mailbox"; success: true; messagePath?: string }
-	// native-push carries `retried` so the surface can note the 1-shot re-probe retry fired.
-	| { transport: "native-push"; success: true; retried: boolean };
+	// native-push carries `retried` so the surface can note the 1-shot re-probe retry fired, and —
+	// only when the target Home admitted the send — how that claim settled afterwards.
+	| {
+			transport: "native-push";
+			success: true;
+			retried: boolean;
+			targetPermit?: "released" | "settlement-failed";
+			targetPermitDetail?: string;
+	  };
 
 /** The single outcome-rich result the 5d surface renders. `rejected` = the decider
  * refused (no execution). `executed` = a hand ran to a terminal result. `execution-failed`
@@ -113,8 +121,15 @@ export type EntwurfV2RunResult =
 			 * but `releaseLock` then threw (lock dirty). A re-send would double-deliver. */
 			finalizedOutcome?: Exclude<SendFinalOutcome, "failed">;
 			releaseFailed?: true;
+			/** Native-push only: the hand failed before any adapter call (`NotDispatchedError`),
+			 * so no vendor process ran. Every other throw leaves it absent. */
+			notDispatched?: true;
 			retrySafe: false;
-	  };
+	  }
+	/** The decider threw a `NotDispatchedError`: under a target Home claim, its re-read or probe failed
+	 * after the admission. The decider sends nothing, so no hand ran and nothing was sent; `unsettled`
+	 * names a claim it could not release. Every other decider throw propagates as before. */
+	| { kind: "not-dispatched"; transport: "native-push"; error: string; unsettled?: string };
 
 function errorMessage(err: unknown): string {
 	return err instanceof Error ? err.message : String(err);
@@ -214,10 +229,23 @@ export async function executeDispatch(
 					kind: "executed",
 					receipt,
 					transport,
-					outcome: { transport: "native-push", success: true, retried: r.retried },
+					outcome: {
+						transport: "native-push",
+						success: true,
+						retried: r.retried,
+						...(r.targetPermit === undefined ? {} : { targetPermit: r.targetPermit }),
+						...(r.targetPermitDetail === undefined ? {} : { targetPermitDetail: r.targetPermitDetail }),
+					},
 				};
 			} catch (err) {
-				return { kind: "execution-failed", receipt, transport, error: errorMessage(err), retrySafe: false };
+				return {
+					kind: "execution-failed",
+					receipt,
+					transport,
+					error: errorMessage(err),
+					...(err instanceof NotDispatchedError ? { notDispatched: true as const } : {}),
+					retrySafe: false,
+				};
 			}
 		}
 	}
@@ -247,6 +275,18 @@ export interface EntwurfV2RunDeps {
  * `executeDispatch`, whose `EntwurfV2RunResult` is returned verbatim.
  */
 export async function runEntwurfV2(input: DispatchInput, deps: EntwurfV2RunDeps): Promise<EntwurfV2RunResult> {
-	const decision = await deps.decide(input);
+	let decision: DispatchDecision;
+	try {
+		decision = await deps.decide(input);
+	} catch (err) {
+		// Only a throw the decider typed as not dispatched becomes a result; every other one propagates.
+		if (!(err instanceof NotDispatchedError)) throw err;
+		return {
+			kind: "not-dispatched",
+			transport: "native-push",
+			error: err.detail,
+			...(err.unsettled === undefined ? {} : { unsettled: err.unsettled }),
+		};
+	}
 	return executeDispatch(decision, deps.executor);
 }

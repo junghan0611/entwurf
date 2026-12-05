@@ -113,6 +113,9 @@ export function actionableRejectHint(reason: string): string | undefined {
 		case "renew-in-progress":
 			// #151 R-2: the record marks a /renew transition — a record fact, not a liveness verdict.
 			return ENTWURF_REJECT_HINTS["renew-in-progress"];
+		case "openclaw-target-home-not-admitted":
+			// The target's OpenClaw Home refused admission before the probe — nothing was probed or sent.
+			return ENTWURF_REJECT_HINTS["openclaw-target-home-not-admitted"];
 		case "record-less-socket": {
 			// #50 C4: name the true cause AND the fix — a bare socket is a diagnostic
 			// state, not an addressable citizen (the record is the address). The text on either
@@ -149,6 +152,16 @@ export function renderEntwurfV2Result(result: EntwurfV2RunResult): EntwurfV2Surf
 			// switched to another garden — the predicate knew that and the surface threw it away.
 			if (result.diagnostic?.kind === "mailbox-undeliverable") {
 				text += `\n  mailbox-undeliverable: ${result.diagnostic.reason}`;
+			}
+			// The target Home's own words: why it refused, and whether this dispatch's claim on it was
+			// left unsettled. Nothing was sent either way; an unsettled claim still says do not resend.
+			if (result.diagnostic?.kind === "target-admission") {
+				if (result.diagnostic.refusal !== undefined) text += `\n  target Home: ${result.diagnostic.refusal}`;
+				if (result.diagnostic.unsettled !== undefined) {
+					text +=
+						`\n  target Home claim could not be released (${result.diagnostic.unsettled}): ` +
+						"its claim state is unsettled — do not resend this message";
+				}
 			}
 			return { text, isError: true };
 		}
@@ -199,8 +212,15 @@ export function renderEntwurfV2Result(result: EntwurfV2RunResult): EntwurfV2Surf
 			}
 			if (o.transport === "native-push") {
 				// direct-inject succeeded; note if the 1-shot re-probe retry fired.
+				// A target Home claim that could not be released after an accepted send keeps the
+				// delivered line and its exit; it only adds that the claim is unsettled.
+				const unsettled =
+					o.targetPermit === "settlement-failed"
+						? `\n  target Home permit settlement failed (${o.targetPermitDetail ?? "no detail"}); ` +
+							"this send's claim state is unsettled — do not resend this message"
+						: "";
 				return {
-					text: `entwurf_v2 native-push → delivered${o.retried ? " (after a 1-shot re-probe retry)" : ""}`,
+					text: `entwurf_v2 native-push → delivered${o.retried ? " (after a 1-shot re-probe retry)" : ""}${unsettled}`,
 					isError: false,
 				};
 			}
@@ -214,6 +234,18 @@ export function renderEntwurfV2Result(result: EntwurfV2RunResult): EntwurfV2Surf
 			return {
 				text: `entwurf_v2 meta-mailbox → enqueued${o.messagePath ? ` (${basename(o.messagePath)})` : ""}`,
 				isError: false,
+			};
+		}
+		case "not-dispatched": {
+			// The decider's own failure after a target Home admission: named, an error, and nothing sent.
+			const unsettled =
+				result.unsettled === undefined
+					? ""
+					: `\n  target Home claim could not be released (${result.unsettled}): ` +
+						"its claim state is unsettled — do not resend this message";
+			return {
+				text: `entwurf_v2 ${result.transport} failed before any send: ${result.error}${unsettled}`,
+				isError: true,
 			};
 		}
 		case "execution-failed": {

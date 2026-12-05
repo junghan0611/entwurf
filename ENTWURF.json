@@ -6,8 +6,14 @@
 		"editing": "Preserve decoded strings exactly unless an explicit semantic amendment is intended. Review related consumers and independent oracles atomically. Accepted payload changes advance revision; history-only edits, routine releases and unrelated code changes do not. schemaVersion tracks reader/structural compatibility. A slotted hint holds only the text around its slot: the slot value (for record-less-socket, the fresh-cut command in both invocation forms) is supplied by its code owner and never copied here. Metadata is not delivered to models."
 	},
 	"schemaVersion": 6,
-	"revision": 27,
+	"revision": 28,
 	"history": [
+		{
+			"revision": 28,
+			"source": "2edddcc8d505119e9a769c080c5d366f9513eb1e",
+			"issue": "none: OpenClaw inbound Home admission, routed by the operating coordinator after the outbound slice (2edddcc8)",
+			"change": "One added hint, no amended leaf: rejectHints adds openclaw-target-home-not-admitted, the entwurf_v2 refusal for an openclaw target whose provisioned Home refused the send's admission, whose native id names no Home, or whose record changed under it, before the adapter probe (pre-probe, nothing sent)."
+		},
 		{
 			"revision": 27,
 			"source": "a12ac8916efe912d736d2fc826ca5429ccb4202b",
@@ -265,7 +271,8 @@
 		"native-push-probe-indeterminate": "the adapter could not establish a live route to this conversation/thread, so its liveness is UNKNOWN — not a measured death. Inspect the probe reason and verify the target in its own native harness; the host itself may or may not be running.",
 		"native-push-paused": "native-push for this backend is paused (#152): its language server refused entwurf's measured external calls for a missing CSRF token, so this dispatch probed nothing and sent nothing. The citizen and its record are kept; reach it from inside its own harness instead.",
 		"renew-in-progress": "this citizen's record marks an in-progress /renew to a new native chapter under the same garden id, so this dispatch probed nothing and sent nothing. Delivery cannot address either chapter until the transition commits or is recovered by the human operator; send again after that. This is not a dormant or dead verdict.",
-		"backend-retired": "this citizen's record names a backend whose support was removed from Entwurf (OMP), so this dispatch probed nothing and sent nothing. The record is kept and still listed by entwurf_peers, but no Entwurf rail reaches it any more; this is not a dormant or dead verdict, and retrying will not change it."
+		"backend-retired": "this citizen's record names a backend whose support was removed from Entwurf (OMP), so this dispatch probed nothing and sent nothing. The record is kept and still listed by entwurf_peers, but no Entwurf rail reaches it any more; this is not a dormant or dead verdict, and retrying will not change it.",
+		"openclaw-target-home-not-admitted": "this citizen is an OpenClaw session whose Home refused this send's admission before any probe (the Home is closing or closed, its permit state could not be read or changed under the claim, the record's native session id names no Home, or the target's record changed since this dispatch first read it), so nothing was probed and nothing was sent. The record is kept; this is not a dead or dormant verdict. Ask the human operator about that Home; the detail line below names which refusal it was."
 	},
 	"resumeRejectHints": {
 		"target-invalid": "the target is not a valid garden id; use entwurf_peers to discover valid targets",

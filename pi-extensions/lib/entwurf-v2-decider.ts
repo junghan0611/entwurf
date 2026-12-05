@@ -121,7 +121,50 @@ export type ExecutionPlan =
 			route: NativePushRoute;
 			wantsReply: boolean;
 			message: string;
+			/** Present only when the target's Home admitted this send (an `openclaw` target on a
+			 * provisioned Home): the executor's hand settles it once from what the send did. Absent
+			 * everywhere else, so an unprovisioned plan is the plan it was. */
+			targetPermit?: NativePushTargetPermit;
 	  };
+
+/**
+ * One send's claim on its target's Home, taken before the probe (`admitNativePushTarget`). The decider
+ * settles it `released` on every path that sends nothing; on an execute it rides the plan and the hand
+ * settles it from the send. `settle` runs once and throws when the claim could not be settled.
+ */
+export interface NativePushTargetPermit {
+	settle(outcome: "released" | "unknown"): void;
+}
+
+/**
+ * A native-push send that provably reached no transport while it held a target Home claim: the decider
+ * (its re-read or probe threw after the admission; the decider itself sends nothing) or the hand (it
+ * failed before any adapter call) withdrew the claim and threw this. A send with no claim keeps its
+ * plain throw. `detail` is the cause's own message; `unsettled` names a claim that could not be
+ * released, and the message then says not to resend.
+ */
+export class NotDispatchedError extends Error {
+	readonly detail: string;
+	readonly unsettled?: string;
+	constructor(cause: unknown, unsettled?: string) {
+		const detail = cause instanceof Error ? cause.message : String(cause);
+		super(
+			unsettled === undefined
+				? detail
+				: `${detail}; nothing was sent, but the target Home claim could not be released (${unsettled}): its claim state is unsettled — do not resend this message`,
+			{ cause },
+		);
+		this.name = "NotDispatchedError";
+		this.detail = detail;
+		if (unsettled !== undefined) this.unsettled = unsettled;
+	}
+}
+
+/** What a target Home answered: no Home to admit into, a claim held, or a refusal (named detail). */
+export type NativePushTargetAdmission =
+	| { kind: "not-provisioned" }
+	| { kind: "admitted"; permit: NativePushTargetPermit }
+	| { kind: "refused"; detail: string };
 
 // ── DispatchDecision (the decider's only output) ────────────────────────────
 // reject ⇒ NO plan AND NO retained lock (any acquired lock was released before
@@ -145,9 +188,13 @@ export type ExecutionPlan =
 //                         fixes, and the bare `mailbox-undeliverable` reason told a caller
 //                         none of them (#101 갭 C). The predicate already computes the
 //                         sentence; this carries it instead of discarding it.
+//   target-admission      the target Home's own words: why it refused admission (`refusal`),
+//                         and/or that the claim this dispatch took could not be released
+//                         (`unsettled`) — a reject that sent nothing but left a claim behind.
 export type RejectDiagnostic =
 	| { kind: "target-locked"; conflict: LockConflict }
-	| { kind: "mailbox-undeliverable"; reason: string };
+	| { kind: "mailbox-undeliverable"; reason: string }
+	| { kind: "target-admission"; refusal?: string; unsettled?: string };
 
 export type DispatchDecision =
 	| { kind: "reject"; receipt: RejectReceipt; diagnostic?: RejectDiagnostic }
@@ -223,6 +270,12 @@ export interface DispatchDeciderDeps {
 	 * silently fall through to the pi-socket / mailbox path.
 	 */
 	nativePushProbe: (identity: MetaIdentity) => NativePushProbeResult | Promise<NativePushProbeResult>;
+	/**
+	 * The target Home's admission, asked on the native-push branch BEFORE the probe. Absent, or
+	 * `not-provisioned`, leaves the branch as it was. Production answers only for an `openclaw` target
+	 * (`admitOpenclawSend` on its Home); a throw that is not a refusal propagates.
+	 */
+	admitNativePushTarget?: (identity: MetaIdentity) => NativePushTargetAdmission | Promise<NativePushTargetAdmission>;
 	mailboxDir?: string;
 	sessionsDir?: string;
 }
@@ -332,15 +385,86 @@ export async function decideDispatch(input: DispatchInput, deps: DispatchDecider
 		if (nativePushPaused(identity.backend)) {
 			return reject(makeRejectReceipt("native-push-paused", null));
 		}
-		const probe = await deps.nativePushProbe(identity);
+		// The target Home's admission comes BEFORE the probe, so a close that publishes `closing` and
+		// then scans the Home's sends sees this claim, or this admission sees `closing` (Dekker). A
+		// refusal is a typed reject: nothing was probed and nothing was sent.
+		const admission: NativePushTargetAdmission = deps.admitNativePushTarget
+			? await deps.admitNativePushTarget(identity)
+			: { kind: "not-provisioned" };
+		if (admission.kind === "refused") {
+			return reject(makeRejectReceipt("openclaw-target-home-not-admitted", null), {
+				kind: "target-admission",
+				refusal: admission.detail,
+			});
+		}
+		const permit = admission.kind === "admitted" ? admission.permit : null;
+		/** Release this dispatch's claim on a path that sends nothing; the failure text, if any. */
+		const withdraw = (): string | undefined => {
+			if (permit === null) return undefined;
+			try {
+				permit.settle("released");
+				return undefined;
+			} catch (err) {
+				return err instanceof Error ? err.message : String(err);
+			}
+		};
+		/** A throw after the admission. Nothing was sent (this branch sends nothing), so under a claim it
+		 * is typed not dispatched, after the claim is withdrawn; with no claim it propagates as before. */
+		const withdrawAndRethrow = (err: unknown): never => {
+			if (permit === null) throw err;
+			throw new NotDispatchedError(err, withdraw());
+		};
+		const rejectAfterAdmission = (receipt: RejectReceipt, refusal?: string): DispatchDecision => {
+			const unsettled = withdraw();
+			return refusal === undefined && unsettled === undefined
+				? reject(receipt)
+				: reject(receipt, {
+						kind: "target-admission",
+						...(refusal === undefined ? {} : { refusal }),
+						...(unsettled === undefined ? {} : { unsettled }),
+					});
+		};
+		if (permit !== null) {
+			// The record this dispatch resolved was read before the claim. A Home closed, withdrawn and
+			// reborn in between names a NEW garden for the same key, so the old resolution must not reach
+			// that session: read the record again under the claim and require the same native session.
+			let again: TargetResolution;
+			try {
+				again = await deps.resolveTarget(gardenId);
+			} catch (err) {
+				return withdrawAndRethrow(err);
+			}
+			const now = again.identity;
+			if (
+				now === null ||
+				again.preProbeAddressConflict ||
+				now.renewing !== undefined ||
+				now.backend !== identity.backend ||
+				now.nativeSessionId !== identity.nativeSessionId
+			) {
+				return rejectAfterAdmission(
+					makeRejectReceipt("openclaw-target-home-not-admitted", null),
+					`the target record changed between this dispatch's first read and its Home admission ` +
+						`(${identity.backend} ${identity.nativeSessionId} → ${now === null ? "no record" : `${now.backend} ${now.nativeSessionId}`}); nothing was probed or sent`,
+				);
+			}
+		}
+		let probe: NativePushProbeResult;
+		try {
+			probe = await deps.nativePushProbe(identity);
+		} catch (err) {
+			return withdrawAndRethrow(err);
+		}
 		const receipt = resolveNativePushDispatch(input.intent, probe.status);
-		if (!receipt.ok) return reject(receipt);
+		if (!receipt.ok) return rejectAfterAdmission(receipt);
 		// The ONLY allow cell is fire-and-forget × alive, so an ok receipt ⟹ the probe is
 		// alive and carries a route. The narrow is defensive: a contract-breaking probe/table
 		// mismatch fails loud rather than planting a routeless send plan.
 		if (probe.status !== "alive") {
-			throw new Error(
-				"entwurf_v2 decider: native-push send verdict without an alive probe route (contract invariant broken).",
+			return withdrawAndRethrow(
+				new Error(
+					"entwurf_v2 decider: native-push send verdict without an alive probe route (contract invariant broken).",
+				),
 			);
 		}
 		const plan: ExecutionPlan = {
@@ -352,6 +476,7 @@ export async function decideDispatch(input: DispatchInput, deps: DispatchDecider
 			route: probe.route,
 			wantsReply,
 			message: input.message,
+			...(permit === null ? {} : { targetPermit: permit }),
 		};
 		return { kind: "execute", receipt, plan, lock: null };
 	}

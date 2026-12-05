@@ -273,6 +273,36 @@ describe("provisioned sender Home: the real entry admits, holds and settles its 
 		throw new Error(`test: ${n} held describe(s) never entered`);
 	}
 	const receiptOf = (r: { stdout: string }) => JSON.parse(r.stdout);
+	// The peer's Home, provisioned only by the inbound cells: the v2 decider admits a send TO the peer
+	// there, beside the sender's own outbound claim in the sender's Home.
+	const peerPermit = () => openclawHomePermitPath(store, "lab", "peer");
+	const peerState = (): OpenclawHomePermitState =>
+		JSON.parse(fs.readFileSync(path.join(peerPermit(), "state.json"), "utf8"));
+	const scanPeer = () => scanOpenclawHomeSends(store, "lab", "peer");
+	function provisionPeer() {
+		fs.mkdirSync(path.join(peerPermit(), "sends"), { recursive: true });
+		fs.writeFileSync(
+			path.join(peerPermit(), "state.json"),
+			JSON.stringify({ v: 1, generation: "00000000-0000-4000-8000-000000000002", phase: "open", claim: null }),
+		);
+	}
+	function stagePeer(kind: "begin-close" | "finish-close") {
+		const next = stageOpenclawHomePhase(peerState(), kind === "finish-close" ? { kind, sends: scanPeer() } : { kind });
+		const pending = path.join(peerPermit(), "fixture-publish");
+		fs.writeFileSync(pending, JSON.stringify(next), { flag: "wx" });
+		fs.renameSync(pending, path.join(peerPermit(), "state.json"));
+	}
+	async function sending(n: number) {
+		for (let i = 0; i < 1000; i++) {
+			if (fs.readdirSync(root).filter((f) => f.startsWith("sending-")).length >= n) return;
+			await sleep(10);
+		}
+		throw new Error(`test: ${n} held chat.send call(s) never entered`);
+	}
+	/** The claim a send from the PEER's own Home carries (its sender record is `peer`). */
+	const peerClaim = (over: Record<string, unknown>) =>
+		claim({ agentId: "peer", sessionKey: PEER_KEY, target: sender, ...over });
+	const vendorCallsFor = (key: string) => calls().filter((c) => c.includes(JSON.stringify(key).slice(1, -1)));
 
 	beforeEach(() => {
 		store = path.join(agent, "meta-sessions");
@@ -297,8 +327,9 @@ describe("provisioned sender Home: the real entry admits, holds and settles its 
 				],
 			}),
 		);
-		// The stand-in: logs every call; holds the SENDER's describe while `hold` exists; records each
-		// chat.send in an accept ledger and drops its ACK while `drop-ack` exists.
+		// The stand-in: logs every call; holds the SENDER's describe while `hold` exists; holds every
+		// chat.send before it is accepted while `hold-send` exists; records each chat.send in an accept
+		// ledger and drops its ACK while `drop-ack` exists.
 		const code = path.join(root, "stand-in.mjs");
 		fs.writeFileSync(
 			code,
@@ -315,6 +346,10 @@ if(a[2]==='sessions.describe'){
 	}
 	console.log(JSON.stringify({session:{key:p.key}}));
 }else if(a[2]==='chat.send'){
+	if(fs.existsSync(at('hold-send'))){
+		fs.writeFileSync(at('sending-'+process.pid),'');
+		for(let i=0;!fs.existsSync(at('release-send'));i++){ if(i>1000) process.exit(7); await sleep(10); }
+	}
 	fs.appendFileSync(at('accepted.jsonl'), JSON.stringify({key:p.sessionKey,message:p.message})+'\\n');
 	if(fs.existsSync(at('drop-ack'))){ process.stderr.write('stand-in: ACK dropped after accept\\n'); process.exit(1); }
 	console.log(JSON.stringify({status:'started'}));
@@ -421,5 +456,108 @@ if(a[2]==='sessions.describe'){
 		expect(scan()).toEqual({ active: 1, unknown: 0 });
 		stage("begin-close");
 		expect(() => stage("finish-close")).toThrow("openclaw-home-permit-busy");
+	}, 60_000);
+
+	it("[QK:OPENCLAW-ROUNDTRIP-INBOUND-HELD] a send to a provisioned peer holds a claim in the PEER's Home across its chat.send: the peer's close reads busy, the message lands once, then the close completes", async () => {
+		provisionPeer();
+		fs.writeFileSync(flag("hold-send"), "");
+		const running = startEntry(claim({ target: peer, message: "inbound-held" }));
+		try {
+			await sending(1);
+			expect(scanPeer()).toEqual({ active: 1, unknown: 0 });
+			expect(scan()).toEqual({ active: 1, unknown: 0 });
+			expect(accepted()).toEqual([]);
+			stagePeer("begin-close");
+			expect(() => stagePeer("finish-close")).toThrow("openclaw-home-permit-busy");
+		} finally {
+			fs.writeFileSync(flag("release-send"), "");
+		}
+		const r = await running;
+		expect(r.code, `${r.stdout}\n${r.stderr}`).toBe(0);
+		expect(receiptOf(r)).toMatchObject({ handoff: "accepted", homePermit: "released" });
+		expect(accepted().map((l) => JSON.parse(l).key)).toEqual([PEER_KEY]);
+		expect(scanPeer()).toEqual({ active: 0, unknown: 0 });
+		expect(scan()).toEqual({ active: 0, unknown: 0 });
+		stagePeer("finish-close");
+		expect(peerState().phase).toBe("closed");
+	}, 60_000);
+
+	it("[QK:OPENCLAW-ROUNDTRIP-INBOUND-CLOSING-REFUSED] a send to a closing peer Home is refused by name before the peer is probed or sent to; the sender's own probe still ran and its claim is released", async () => {
+		provisionPeer();
+		stagePeer("begin-close");
+		const r = runEntry(claim({ target: peer, message: "to-closing" }));
+		expect(r.code, `${r.stdout}\n${r.stderr}`).toBe(4);
+		expect(classifyEntryResult(r)).toMatchObject({
+			outcome: "dispatch-reported-error",
+			text: expect.stringMatching(/openclaw-target-home-not-admitted[\s\S]*target Home: openclaw-home-permit-closing/),
+		});
+		expect(receiptOf(r)).toMatchObject({ handoff: "rejected", homePermit: "released" });
+		expect(vendorCallsFor(PEER_KEY)).toEqual([]);
+		expect(vendorCallsFor(KEY).filter((c) => c.startsWith("gateway call sessions.describe"))).toHaveLength(1);
+		expect(accepted()).toEqual([]);
+		expect(scanPeer()).toEqual({ active: 0, unknown: 0 });
+		expect(scan()).toEqual({ active: 0, unknown: 0 });
+		stage("begin-close");
+		stage("finish-close");
+		expect(readState().phase).toBe("closed");
+	}, 60_000);
+
+	it("[QK:OPENCLAW-ROUNDTRIP-INBOUND-ACK-LOST] a lost ACK to a provisioned peer stays unknown on BOTH Homes and is not replayed; the peer's close reads unknown", async () => {
+		provisionPeer();
+		fs.writeFileSync(flag("drop-ack"), "");
+		const lost = runEntry(claim({ target: peer, message: "inbound-ack-lost" }));
+		expect(lost.code, `${lost.stdout}\n${lost.stderr}`).toBe(4);
+		expect(classifyEntryResult(lost)).toMatchObject({ text: expect.stringContaining("do not resend") });
+		expect(receiptOf(lost)).toMatchObject({ handoff: "unknown", homePermit: "unknown" });
+		expect(accepted()).toHaveLength(1);
+		expect(vendorCallsFor(PEER_KEY).filter((c) => c.startsWith("gateway call chat.send"))).toHaveLength(1);
+		expect(scanPeer()).toEqual({ active: 0, unknown: 1 });
+		expect(scan()).toEqual({ active: 0, unknown: 1 });
+		stagePeer("begin-close");
+		expect(() => stagePeer("finish-close")).toThrow("openclaw-home-permit-unknown");
+	}, 60_000);
+
+	it("[QK:OPENCLAW-ROUNDTRIP-SELF-SEND] a send to its own Home holds two separate claims there, one outbound and one inbound, and the message runs once", async () => {
+		fs.writeFileSync(flag("hold-send"), "");
+		const running = startEntry(claim({ target: sender, message: "to-myself" }));
+		try {
+			await sending(1);
+			expect(scan()).toEqual({ active: 2, unknown: 0 });
+		} finally {
+			fs.writeFileSync(flag("release-send"), "");
+		}
+		const r = await running;
+		expect(r.code, `${r.stdout}\n${r.stderr}`).toBe(0);
+		expect(receiptOf(r)).toMatchObject({ handoff: "accepted", homePermit: "released" });
+		expect(accepted().map((l) => JSON.parse(l).key)).toEqual([KEY]);
+		expect(vendorCallsFor(KEY).filter((c) => c.startsWith("gateway call chat.send"))).toHaveLength(1);
+		expect(scan()).toEqual({ active: 0, unknown: 0 });
+	}, 60_000);
+
+	it("[QK:OPENCLAW-ROUNDTRIP-BIDIRECTIONAL] A→peer and peer→A run together: each Home holds its outbound and inbound claim at once, each message lands once, and all four claims settle", async () => {
+		provisionPeer();
+		fs.writeFileSync(flag("hold-send"), "");
+		const both = [
+			startEntry(claim({ target: peer, message: "a-to-peer" })),
+			startEntry(peerClaim({ message: "peer-to-a" })),
+		];
+		try {
+			await sending(2);
+			expect(scan()).toEqual({ active: 2, unknown: 0 });
+			expect(scanPeer()).toEqual({ active: 2, unknown: 0 });
+		} finally {
+			fs.writeFileSync(flag("release-send"), "");
+		}
+		for (const r of await Promise.all(both)) {
+			expect(r.code, `${r.stdout}\n${r.stderr}`).toBe(0);
+			expect(receiptOf(r)).toMatchObject({ handoff: "accepted", homePermit: "released" });
+		}
+		expect(
+			accepted()
+				.map((l) => JSON.parse(l).key)
+				.sort(),
+		).toEqual([PEER_KEY, KEY].sort());
+		expect(scan()).toEqual({ active: 0, unknown: 0 });
+		expect(scanPeer()).toEqual({ active: 0, unknown: 0 });
 	}, 60_000);
 });

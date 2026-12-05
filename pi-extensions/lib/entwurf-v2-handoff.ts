@@ -6,7 +6,10 @@
  *
  *  - `handoff` — the message.
  *      `rejected`  no receiver took it: a decider reject before any send, a receiver's in-band
- *                  refusal, or a dead-socket re-resolve that found no route.
+ *                  refusal, a dead-socket re-resolve that found no route, or a native-push send
+ *                  typed not dispatched under a target Home claim (a hand that failed before any
+ *                  adapter call, `notDispatched`; a decider that threw after the admission,
+ *                  `not-dispatched`).
  *      `accepted`  a receiver took it at a named boundary, a mailbox `.msg` was written, or the
  *                  native-push vendor acknowledged it.
  *      `unknown`   it may or may not have been taken: a `steer-unknown` boundary, or any hand that
@@ -105,9 +108,15 @@ export function classifyEntwurfV2Handoff(result: EntwurfV2RunResult): EntwurfV2H
 				}
 			}
 		}
+		case "not-dispatched":
+			// The decider threw before any hand, typed: nothing was sent and no lock is held.
+			return { handoff: "rejected", lock: "not-held", transport: result.transport };
 		case "execution-failed": {
 			const transport = result.transport;
-			if (transport !== "control-socket") return { handoff: "unknown", lock: "not-held", transport };
+			if (transport !== "control-socket") {
+				// A native-push hand that failed before any adapter call sent nothing: no receiver took it.
+				return { handoff: result.notDispatched === true ? "rejected" : "unknown", lock: "not-held", transport };
+			}
 			if (result.releaseFailed === true && result.finalizedOutcome !== undefined) {
 				return {
 					handoff: controlHandoff(result.finalizedOutcome, result.finalizedBoundary),

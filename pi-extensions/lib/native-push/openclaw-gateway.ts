@@ -235,8 +235,10 @@ export function createOpenclawGatewayAdapter(deps: OpenclawGatewayAdapterDeps): 
 			}
 			// A BROKEN declaration throws by name here (Rule 15, remote-pair precedent) — it is an
 			// operator defect, not an unestablished probe. The decider's throw propagates (no receipt:
-			// `runEntwurfV2` wraps none), and the fresh-cut quiesce gate records a probe that could not
-			// run as a violation (`meta-bridge-fresh-cut.ts` catch → fail-closed).
+			// `runEntwurfV2` wraps none), except under a target Home claim, where the decider withdraws
+			// the claim and types it not dispatched (an error result naming this throw, never a
+			// liveness), and the fresh-cut quiesce gate records a probe that could not run as a
+			// violation (`meta-bridge-fresh-cut.ts` catch → fail-closed).
 			const decl = deps.readDeclaration();
 			if (decl === null) {
 				return {

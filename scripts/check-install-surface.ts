@@ -745,7 +745,7 @@ const operatorCmds = [...targets].filter(([cmd, ts]) => !isDevGate(cmd) && ts.le
 			after: "  entwurf check-remote-pair-beside    # ",
 			line: "  entwurf check-openclaw-beside       # #160 mutant execution coordinate (VERIFY rule 3): run_vitest over the OpenClaw beside tests (scope declaration, receive adapter, birth, send claim, send entry round trip, home receipt judge, and the address entry and plugin send/lookup) — the gate argv of the openclaw claims. Same files check-tests-beside-behavior already runs.",
 			receipt:
-				"run.sh check_openclaw_beside -> run_vitest over openclaw-citizens, native-push/openclaw-gateway, openclaw-birth, openclaw-send, openclaw-send-roundtrip, openclaw-home-receipt, openclaw-address and plugins/openclaw core/address tests (#160 S5.4, S6.5)",
+				"run.sh check_openclaw_beside -> run_vitest over openclaw-citizens, native-push/openclaw-gateway, openclaw-birth, openclaw-send, openclaw-send-roundtrip, openclaw-inbound, openclaw-home-receipt, openclaw-address and plugins/openclaw core/address tests (#160 S5.4, S6.5)",
 		},
 		// #163 S7: the ACP steer mutant execution coordinate; it sits right before the runner one.
 		{

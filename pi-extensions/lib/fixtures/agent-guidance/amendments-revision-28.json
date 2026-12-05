@@ -1,0 +1,14 @@
+{
+	"previousRevision": 27,
+	"revision": 28,
+	"amendments": [],
+	"additions": [
+		{
+			"key": [
+				"rejectHints",
+				"openclaw-target-home-not-admitted"
+			],
+			"new": "this citizen is an OpenClaw session whose Home refused this send's admission before any probe (the Home is closing or closed, its permit state could not be read or changed under the claim, the record's native session id names no Home, or the target's record changed since this dispatch first read it), so nothing was probed and nothing was sent. The record is kept; this is not a dead or dormant verdict. Ask the human operator about that Home; the detail line below names which refusal it was."
+		}
+	]
+}

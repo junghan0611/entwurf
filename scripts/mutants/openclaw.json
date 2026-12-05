@@ -763,6 +763,322 @@
 			"timeoutSeconds": 600,
 			"signature": "[QK:OPENCLAW-HOME-SEND-SCAN-HOME-VALIDATED]",
 			"signatureSource": "pi-extensions/lib/openclaw-home-permit.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-INBOUND-ADMIT-BEFORE-PROBE",
+			"title": "the decider skips the target Home admission and probes an openclaw target with no claim",
+			"subject": "pi-extensions/lib/entwurf-v2-decider.ts",
+			"find": [
+				"\t\tconst admission: NativePushTargetAdmission = deps.admitNativePushTarget",
+				"\t\t\t? await deps.admitNativePushTarget(identity)"
+			],
+			"replace": [
+				"\t\tconst admission: NativePushTargetAdmission = deps.admitNativePushTarget",
+				"\t\t\t? { kind: \"not-provisioned\" }"
+			],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-INBOUND-ADMIT-BEFORE-PROBE]",
+			"signatureSource": "pi-extensions/lib/openclaw-inbound.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-INBOUND-NOT-ADMITTED",
+			"title": "a refused target Home admission is ignored and the decider probes and plans the send anyway",
+			"subject": "pi-extensions/lib/entwurf-v2-decider.ts",
+			"find": ["\t\tif (admission.kind === \"refused\") {"],
+			"replace": ["\t\tif (admission.kind === \"refused\" && false) {"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-INBOUND-NOT-ADMITTED]",
+			"signatureSource": "pi-extensions/lib/openclaw-inbound.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-INBOUND-REJOIN",
+			"title": "the decider does not re-read the target record under the claim, so a reborn Home's key is probed for the old garden",
+			"subject": "pi-extensions/lib/entwurf-v2-decider.ts",
+			"find": ["\t\tif (permit !== null) {"],
+			"replace": ["\t\tif (permit !== null && false) {"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-INBOUND-REJOIN]",
+			"signatureSource": "pi-extensions/lib/openclaw-inbound.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-INBOUND-PROBE-REJECT-WITHDRAWS",
+			"title": "a probe refusal after the admission returns without withdrawing the claim",
+			"subject": "pi-extensions/lib/entwurf-v2-decider.ts",
+			"find": ["\t\tif (!receipt.ok) return rejectAfterAdmission(receipt);"],
+			"replace": ["\t\tif (!receipt.ok) return reject(receipt);"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-INBOUND-PROBE-REJECT-WITHDRAWS]",
+			"signatureSource": "pi-extensions/lib/openclaw-inbound.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-INBOUND-REJECT-UNSETTLED-SEPARATE",
+			"title": "a refusal whose withdraw failed drops the unsettled-claim note",
+			"subject": "pi-extensions/lib/entwurf-v2-decider.ts",
+			"find": [
+				"\t\tconst rejectAfterAdmission = (receipt: RejectReceipt, refusal?: string): DispatchDecision => {",
+				"\t\t\tconst unsettled = withdraw();"
+			],
+			"replace": [
+				"\t\tconst rejectAfterAdmission = (receipt: RejectReceipt, refusal?: string): DispatchDecision => {",
+				"\t\t\twithdraw();",
+				"\t\t\tconst unsettled = undefined as string | undefined;"
+			],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-INBOUND-REJECT-UNSETTLED-SEPARATE]",
+			"signatureSource": "pi-extensions/lib/openclaw-inbound.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-INBOUND-UNPROVISIONED",
+			"title": "an unprovisioned target Home is read as a refusal instead of left as it was",
+			"subject": "pi-extensions/lib/openclaw-home-permit.ts",
+			"find": ["\t\treturn permit === null ? { kind: \"not-provisioned\" } : { kind: \"admitted\", permit };"],
+			"replace": [
+				"\t\treturn permit === null ? { kind: \"refused\", detail: \"mutant\" } : { kind: \"admitted\", permit };"
+			],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-INBOUND-UNPROVISIONED]",
+			"signatureSource": "pi-extensions/lib/openclaw-inbound.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-INBOUND-OTHER-BACKEND-UNASKED",
+			"title": "production asks the openclaw Home admission for every native-push backend",
+			"subject": "pi-extensions/lib/entwurf-v2-production.ts",
+			"find": ["\t\t\tidentity.backend === \"openclaw\""],
+			"replace": ["\t\t\tidentity.backend !== \"pi\""],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-INBOUND-OTHER-BACKEND-UNASKED]",
+			"signatureSource": "pi-extensions/lib/openclaw-inbound.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-INBOUND-HAND-SETTLES",
+			"title": "the hand reports an accepted send as released without releasing its claim",
+			"subject": "pi-extensions/lib/entwurf-v2-native-push.ts",
+			"find": [
+				"\t\ttry {",
+				"\t\t\tpermit.settle(\"released\");",
+				"\t\t\treturn { ...result, targetPermit: \"released\" };"
+			],
+			"replace": ["\t\ttry {", "\t\t\treturn { ...result, targetPermit: \"released\" };"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-INBOUND-HAND-SETTLES]",
+			"signatureSource": "pi-extensions/lib/openclaw-inbound.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-INBOUND-HAND-THROW-UNKNOWN",
+			"title": "a send that threw releases its claim instead of keeping it as unknown",
+			"subject": "pi-extensions/lib/entwurf-v2-native-push.ts",
+			"find": ["\t\t\t\tpermit.settle(\"unknown\");"],
+			"replace": ["\t\t\t\tpermit.settle(\"released\");"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-INBOUND-HAND-THROW-UNKNOWN]",
+			"signatureSource": "pi-extensions/lib/openclaw-inbound.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-INBOUND-SEND-THROW-NOT-NARROWED",
+			"title": "an adapter throw on a plan with no claim is reported as not dispatched",
+			"subject": "pi-extensions/lib/entwurf-v2-native-push.ts",
+			"find": [
+				"\t\t\t// The adapter was called, so the vendor may have taken it: the claim stays as unknown.",
+				"\t\t\tif (permit === undefined) throw err;"
+			],
+			"replace": [
+				"\t\t\t// The adapter was called, so the vendor may have taken it: the claim stays as unknown.",
+				"\t\t\tif (permit === undefined) throw new NotDispatchedError(err);"
+			],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-INBOUND-SEND-THROW-NOT-NARROWED]",
+			"signatureSource": "pi-extensions/lib/openclaw-inbound.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-INBOUND-PRE-ADAPTER-NOT-DISPATCHED",
+			"title": "the runner drops the not-dispatched mark, so a failure before any adapter call reads unknown",
+			"subject": "pi-extensions/lib/entwurf-v2-runner.ts",
+			"find": ["\t\t\t\t\t...(err instanceof NotDispatchedError ? { notDispatched: true as const } : {}),"],
+			"replace": [""],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-INBOUND-PRE-ADAPTER-NOT-DISPATCHED]",
+			"signatureSource": "pi-extensions/lib/openclaw-inbound.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-INBOUND-SETTLE-FAILED-KEEPS-ACCEPTED",
+			"title": "a failed release after an accepted send turns the accepted send into a thrown failure",
+			"subject": "pi-extensions/lib/entwurf-v2-native-push.ts",
+			"find": ["\t\t} catch (settleErr) {", "\t\t\treturn {", "\t\t\t\t...result,"],
+			"replace": ["\t\t} catch (settleErr) {", "\t\t\tthrow settleErr;", "\t\t\treturn {", "\t\t\t\t...result,"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-INBOUND-SETTLE-FAILED-KEEPS-ACCEPTED]",
+			"signatureSource": "pi-extensions/lib/openclaw-inbound.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-INBOUND-MALFORMED-ID-REFUSED",
+			"title": "a target native id that names no Home is read as unprovisioned",
+			"subject": "pi-extensions/lib/openclaw-home-permit.ts",
+			"find": [
+				"\t} catch (err) {",
+				"\t\treturn {",
+				"\t\t\tkind: \"refused\",",
+				"\t\t\tdetail: `openclaw-target-native-id-unparsable: ${err instanceof Error ? err.message : String(err)}`,"
+			],
+			"replace": [
+				"\t} catch (err) {",
+				"\t\treturn { kind: \"not-provisioned\" };",
+				"\t\treturn {",
+				"\t\t\tkind: \"refused\",",
+				"\t\t\tdetail: `openclaw-target-native-id-unparsable: ${err instanceof Error ? err.message : String(err)}`,"
+			],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-INBOUND-MALFORMED-ID-REFUSED]",
+			"signatureSource": "pi-extensions/lib/openclaw-inbound.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-INBOUND-DECIDE-THROW-NOT-DISPATCHED",
+			"title": "the runner lets a decider throw typed not dispatched propagate as an unreceipted throw",
+			"subject": "pi-extensions/lib/entwurf-v2-runner.ts",
+			"find": ["\t\tif (!(err instanceof NotDispatchedError)) throw err;"],
+			"replace": ["\t\tthrow err;"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-INBOUND-DECIDE-THROW-NOT-DISPATCHED]",
+			"signatureSource": "pi-extensions/lib/openclaw-inbound.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-INBOUND-DECIDE-THROW-UNSETTLED",
+			"title": "a claim the decider could not withdraw after a throw goes unnamed",
+			"subject": "pi-extensions/lib/entwurf-v2-decider.ts",
+			"find": ["\t\t\tthrow new NotDispatchedError(err, withdraw());"],
+			"replace": ["\t\t\tthrow new NotDispatchedError(err, (withdraw(), undefined));"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-INBOUND-DECIDE-THROW-UNSETTLED]",
+			"signatureSource": "pi-extensions/lib/openclaw-inbound.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-INBOUND-DECIDE-THROW-UNCLAIMED",
+			"title": "a decider throw with no target claim is typed not dispatched too",
+			"subject": "pi-extensions/lib/entwurf-v2-decider.ts",
+			"find": ["\t\t\tif (permit === null) throw err;"],
+			"replace": ["\t\t\tif (permit === null) throw new NotDispatchedError(err);"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-INBOUND-DECIDE-THROW-UNCLAIMED]",
+			"signatureSource": "pi-extensions/lib/openclaw-inbound.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-INBOUND-BOTH-HOMES",
+			"title": "a decider failure typed not dispatched is classified unknown, so the sender Home keeps it",
+			"subject": "pi-extensions/lib/entwurf-v2-handoff.ts",
+			"find": ["\t\t\treturn { handoff: \"rejected\", lock: \"not-held\", transport: result.transport };"],
+			"replace": ["\t\t\treturn { handoff: \"unknown\", lock: \"not-held\", transport: result.transport };"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-INBOUND-BOTH-HOMES]",
+			"signatureSource": "pi-extensions/lib/openclaw-inbound.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-INBOUND-ADMISSION-RAW-ERROR-REFUSED",
+			"title": "a raw error looking up the target Home propagates instead of refusing with its cause",
+			"subject": "pi-extensions/lib/openclaw-home-permit.ts",
+			"find": ["\t\t// It may have come after a claim file was written, so the claim state is not asserted."],
+			"replace": [
+				"\t\t// It may have come after a claim file was written, so the claim state is not asserted.",
+				"\t\tthrow err;"
+			],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-INBOUND-ADMISSION-RAW-ERROR-REFUSED]",
+			"signatureSource": "pi-extensions/lib/openclaw-inbound.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-INBOUND-UNCLAIMED-PRE-ADAPTER-UNCHANGED",
+			"title": "a pre-adapter failure with no target claim is typed not dispatched",
+			"subject": "pi-extensions/lib/entwurf-v2-native-push.ts",
+			"find": [
+				"\t\t\t// Only a send holding a target Home claim is typed not dispatched; any other keeps its throw.",
+				"\t\t\tif (permit === undefined) throw err;"
+			],
+			"replace": [
+				"\t\t\t// Only a send holding a target Home claim is typed not dispatched; any other keeps its throw.",
+				"\t\t\tif (permit === undefined) throw new NotDispatchedError(err);"
+			],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-INBOUND-UNCLAIMED-PRE-ADAPTER-UNCHANGED]",
+			"signatureSource": "pi-extensions/lib/openclaw-inbound.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-ROUNDTRIP-INBOUND-HELD",
+			"title": "the decider releases the target claim before the send instead of handing it to the hand",
+			"subject": "pi-extensions/lib/entwurf-v2-decider.ts",
+			"find": ["\t\t\t...(permit === null ? {} : { targetPermit: permit }),"],
+			"replace": ["\t\t\t...(permit === null ? {} : (permit.settle(\"released\"), {})),"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-ROUNDTRIP-INBOUND-HELD]",
+			"signatureSource": "pi-extensions/lib/openclaw-send-roundtrip.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-ROUNDTRIP-INBOUND-CLOSING-REFUSED",
+			"title": "a closing target Home's refusal is read as unprovisioned and the peer is probed and sent to",
+			"subject": "pi-extensions/lib/openclaw-home-permit.ts",
+			"find": ["\t\tif (err instanceof OpenclawHomePermitError) return { kind: \"refused\", detail: err.message };"],
+			"replace": ["\t\tif (err instanceof OpenclawHomePermitError) return { kind: \"not-provisioned\" };"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-ROUNDTRIP-INBOUND-CLOSING-REFUSED]",
+			"signatureSource": "pi-extensions/lib/openclaw-send-roundtrip.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-ROUNDTRIP-INBOUND-ACK-LOST",
+			"title": "a native-push send that threw after its adapter call is classified rejected, so the sender releases an unknown send",
+			"subject": "pi-extensions/lib/entwurf-v2-handoff.ts",
+			"find": [
+				"\t\t\t\treturn { handoff: result.notDispatched === true ? \"rejected\" : \"unknown\", lock: \"not-held\", transport };"
+			],
+			"replace": [
+				"\t\t\t\treturn { handoff: result.notDispatched === true ? \"rejected\" : \"rejected\", lock: \"not-held\", transport };"
+			],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-ROUNDTRIP-INBOUND-ACK-LOST]",
+			"signatureSource": "pi-extensions/lib/openclaw-send-roundtrip.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-ROUNDTRIP-SELF-SEND",
+			"title": "the hand delivers the same message twice",
+			"subject": "pi-extensions/lib/entwurf-v2-native-push.ts",
+			"find": ["\t\t\tresult = await deliverViaNativePush(adapter, plan.route, plan.nativeSessionId, content);"],
+			"replace": [
+				"\t\t\tawait deliverViaNativePush(adapter, plan.route, plan.nativeSessionId, content);",
+				"\t\t\tresult = await deliverViaNativePush(adapter, plan.route, plan.nativeSessionId, content);"
+			],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-ROUNDTRIP-SELF-SEND]",
+			"signatureSource": "pi-extensions/lib/openclaw-send-roundtrip.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-ROUNDTRIP-BIDIRECTIONAL",
+			"title": "the inbound claim is taken in the wrong Home",
+			"subject": "pi-extensions/lib/openclaw-home-permit.ts",
+			"find": ["\t\tconst permit = admitOpenclawSend(store, id.scope, id.agentId, seam);"],
+			"replace": ["\t\tconst permit = admitOpenclawSend(store, id.scope, \"main\", seam);"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-ROUNDTRIP-BIDIRECTIONAL]",
+			"signatureSource": "pi-extensions/lib/openclaw-send-roundtrip.test.ts"
 		}
 	]
 }

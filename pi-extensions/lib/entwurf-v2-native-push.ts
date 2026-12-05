@@ -15,7 +15,7 @@
  * folds a throw into {success:false}; the runner maps a thrown error to execution-failed.
  */
 
-import type { ExecutionPlan } from "./entwurf-v2-decider.ts";
+import { type ExecutionPlan, NotDispatchedError } from "./entwurf-v2-decider.ts";
 import type { LockClaim } from "./entwurf-v2-lock.ts";
 import { formatMetaMailboxBody, type MailboxSenderEnvelope } from "./meta-mailbox-body.ts";
 import { type NativePushAdapter, type NativePushRoute, resolveNativePushAdapter } from "./native-push/adapter.ts";
@@ -27,6 +27,11 @@ export interface NativePushSendResult {
 	success: true;
 	/** Whether the adapter's one permitted re-probe→re-send fired. */
 	retried: boolean;
+	/** Only on a plan that carried a target Home claim: how that claim settled after the send. A
+	 * failed settlement never changes the send's own outcome. */
+	targetPermit?: "released" | "settlement-failed";
+	/** The settlement failure, when `targetPermit` is `settlement-failed`. */
+	targetPermitDetail?: string;
 }
 
 /**
@@ -93,11 +98,56 @@ export function makeNativePushSend(
 	const senderProvider = deps.senderProvider;
 	// `_lock` is named for the hand contract but NEVER read — native-push owns/releases no lock.
 	return async (plan: NativePushPlan, _lock: LockClaim | null): Promise<NativePushSendResult> => {
-		// Resolve the sender BEFORE the adapter is resolved or touched: a provider throw must
-		// reject this send with nothing injected, not leave a half-delivered conversation.
-		const sender = senderProvider?.();
-		const content = sender ? formatMetaMailboxBody(sender, plan.message, plan.wantsReply) : plan.message;
-		const adapter = resolveAdapter(plan.backend);
-		return deliverViaNativePush(adapter, plan.route, plan.nativeSessionId, content);
+		// The target Home claim the decider took, if any. It is settled exactly once below: released
+		// when nothing reached the adapter or the send was accepted, unknown when the send threw.
+		const permit = plan.targetPermit;
+		let content: string;
+		let adapter: NativePushAdapter;
+		try {
+			// Resolve the sender BEFORE the adapter is resolved or touched: a provider throw must
+			// reject this send with nothing injected, not leave a half-delivered conversation.
+			const sender = senderProvider?.();
+			content = sender ? formatMetaMailboxBody(sender, plan.message, plan.wantsReply) : plan.message;
+			adapter = resolveAdapter(plan.backend);
+		} catch (err) {
+			// Only a send holding a target Home claim is typed not dispatched; any other keeps its throw.
+			if (permit === undefined) throw err;
+			let unsettled: string | undefined;
+			try {
+				permit.settle("released");
+			} catch (settleErr) {
+				unsettled = settleErr instanceof Error ? settleErr.message : String(settleErr);
+			}
+			throw new NotDispatchedError(err, unsettled);
+		}
+		let result: NativePushSendResult;
+		try {
+			result = await deliverViaNativePush(adapter, plan.route, plan.nativeSessionId, content);
+		} catch (err) {
+			// The adapter was called, so the vendor may have taken it: the claim stays as unknown.
+			if (permit === undefined) throw err;
+			try {
+				permit.settle("unknown");
+			} catch (settleErr) {
+				const detail = settleErr instanceof Error ? settleErr.message : String(settleErr);
+				throw new AggregateError(
+					[err, settleErr],
+					`${err instanceof Error ? err.message : String(err)}; the target Home claim could not be kept as unknown ` +
+						`(${detail}): its claim state is unsettled — do not resend this message`,
+				);
+			}
+			throw err;
+		}
+		if (permit === undefined) return result;
+		try {
+			permit.settle("released");
+			return { ...result, targetPermit: "released" };
+		} catch (settleErr) {
+			return {
+				...result,
+				targetPermit: "settlement-failed",
+				targetPermitDetail: settleErr instanceof Error ? settleErr.message : String(settleErr),
+			};
+		}
 	};
 }

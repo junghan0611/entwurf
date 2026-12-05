@@ -16,7 +16,9 @@ import { createHash, randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import type { NativePushTargetAdmission } from "./entwurf-v2-decider.ts";
 import { isPlausibleOwnerPid, processStartKey, readStoreRecordFile } from "./meta-session.ts";
+import { parseOpenclawNativeSessionId } from "./openclaw-citizens.ts";
 
 interface Owner {
 	readonly pid: number;
@@ -355,9 +357,10 @@ function sendsAt(dir: string): string {
 }
 
 /**
- * Admit one outbound send from this Home. `null` only for an unprovisioned Home (no permit
- * directory), with no write. From a present Home directory on, every missing or unreadable piece
- * throws: it is never read as unprovisioned.
+ * Admit one send through this Home: outbound from it (the `openclaw-send` entry) or inbound to it (the
+ * v2 decider, through {@link admitOpenclawTarget}). Both take the same per-UUID claim. `null` only for
+ * an unprovisioned Home (no permit directory), with no write. From a present Home directory on, every
+ * missing or unreadable piece throws: it is never read as unprovisioned.
  */
 export function admitOpenclawSend(
 	store: string,
@@ -454,4 +457,42 @@ export function scanOpenclawHomeSends(store: string, scope: string, agentId: str
 		throw new OpenclawHomePermitError("openclaw-home-permit-sends-unreadable", { cause: error });
 	}
 	return { active, unknown };
+}
+
+/**
+ * The v2 decider's admission for an `openclaw` TARGET: its Home, named by the record's native id. A
+ * refusal (`OpenclawHomePermitError`) becomes `refused` with its own text. Any other throw (an EACCES or
+ * EIO looking the Home up) is still before this target's probe and send, so it is `refused` too, keeping
+ * its cause; it does not say whether a claim file was left, and nothing here cleans one up.
+ * A native id that does not parse names no Home, so nothing can say whether one is provisioned: it is
+ * `refused` by name, never `not-provisioned`. Only a Home that is really absent is `not-provisioned`.
+ */
+export function admitOpenclawTarget(
+	store: string,
+	nativeSessionId: string,
+	seam: OpenclawSendAdmissionSeam = {},
+): NativePushTargetAdmission {
+	let id: { scope: string; agentId: string };
+	try {
+		id = parseOpenclawNativeSessionId(nativeSessionId);
+	} catch (err) {
+		return {
+			kind: "refused",
+			detail: `openclaw-target-native-id-unparsable: ${err instanceof Error ? err.message : String(err)}`,
+		};
+	}
+	try {
+		const permit = admitOpenclawSend(store, id.scope, id.agentId, seam);
+		return permit === null ? { kind: "not-provisioned" } : { kind: "admitted", permit };
+	} catch (err) {
+		if (err instanceof OpenclawHomePermitError) return { kind: "refused", detail: err.message };
+		// Any other throw is still before this target's probe and send: a refusal that keeps its cause.
+		// It may have come after a claim file was written, so the claim state is not asserted.
+		return {
+			kind: "refused",
+			detail:
+				`openclaw-target-home-admission-failed: ${err instanceof Error ? err.message : String(err)} ` +
+				"(whether this admission left a claim on that Home is not established; do not resend this message)",
+		};
+	}
 }

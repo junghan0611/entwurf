@@ -285,10 +285,10 @@
 			"title": "renew-in-progress leaves the pre-probe set — its null observedLiveness is no longer well-formed, so a receipt either lies about liveness or fails its own contract",
 			"subject": "pi-extensions/lib/entwurf-v2-contract.ts",
 			"find": [
-				"\t\"native-push-paused\",\n\t\"backend-retired\",\n\t\"renew-in-progress\",\n] as const satisfies readonly EntwurfV2RejectReason[];"
+				"\t\"backend-retired\",\n\t\"openclaw-target-home-not-admitted\",\n\t\"renew-in-progress\",\n] as const satisfies readonly EntwurfV2RejectReason[];"
 			],
 			"replace": [
-				"\t\"native-push-paused\",\n\t\"backend-retired\",\n] as const satisfies readonly EntwurfV2RejectReason[];"
+				"\t\"backend-retired\",\n\t\"openclaw-target-home-not-admitted\",\n] as const satisfies readonly EntwurfV2RejectReason[];"
 			],
 			"gate": ["bash", "run.sh", "check-renew-beside"],
 			"timeoutSeconds": 600,
