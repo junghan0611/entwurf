@@ -26,6 +26,7 @@ import {
 import { renderAcceptanceDiagnostic } from "./control-send-receipt.ts";
 import type { SenderEnvelope } from "./entwurf-control-rpc.ts";
 import type { DispatchInput, EntwurfV2Mode } from "./entwurf-v2-decider.ts";
+import { classifyEntwurfV2Handoff, type EntwurfV2HandoffVerdict } from "./entwurf-v2-handoff.ts";
 import { makeProductionEntwurfV2Deps, type ProductionEntwurfV2Opts } from "./entwurf-v2-production.ts";
 import { type EntwurfV2RunResult, runEntwurfV2 } from "./entwurf-v2-runner.ts";
 import { FRESH_CUT_PRESCRIPTION } from "./meta-session.ts";
@@ -248,6 +249,27 @@ export function renderEntwurfV2Result(result: EntwurfV2RunResult): EntwurfV2Surf
 	}
 }
 
+/** One result read two ways: the typed handoff verdict a caller acts on, and the line it shows.
+ * The verdict is classified from the result itself, never parsed back out of the rendered text. */
+export interface EntwurfV2SurfaceRead {
+	verdict: EntwurfV2HandoffVerdict;
+	rendered: EntwurfV2SurfaceRendered;
+}
+
+export function readEntwurfV2Result(result: EntwurfV2RunResult): EntwurfV2SurfaceRead {
+	return { verdict: classifyEntwurfV2Handoff(result), rendered: renderEntwurfV2Result(result) };
+}
+
+/** Assemble production deps, run the v2 dispatch once, and read its result both ways. */
+export async function runEntwurfV2HandoffFromSurface(
+	params: SurfaceEntwurfV2Params,
+	opts: EntwurfV2SurfaceRunOptions,
+): Promise<EntwurfV2SurfaceRead> {
+	const prodOpts: ProductionEntwurfV2Opts = { senderProvider: opts.senderProvider };
+	const result = await runEntwurfV2(toDispatchInput(params), makeProductionEntwurfV2Deps(prodOpts));
+	return readEntwurfV2Result(result);
+}
+
 /**
  * Assemble production deps, run the v2 dispatch, and render the result. The root surface only
  * ever sees `{ text, isError }` — it never names the `EntwurfV2RunResult` union — so the v2
@@ -257,7 +279,5 @@ export async function runAndRenderEntwurfV2FromSurface(
 	params: SurfaceEntwurfV2Params,
 	opts: EntwurfV2SurfaceRunOptions,
 ): Promise<EntwurfV2SurfaceRendered> {
-	const prodOpts: ProductionEntwurfV2Opts = { senderProvider: opts.senderProvider };
-	const result = await runEntwurfV2(toDispatchInput(params), makeProductionEntwurfV2Deps(prodOpts));
-	return renderEntwurfV2Result(result);
+	return (await runEntwurfV2HandoffFromSurface(params, opts)).rendered;
 }

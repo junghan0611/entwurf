@@ -186,6 +186,11 @@
 		// imports that pull the excluded send/decider/spawn into the program, same fence.
 		// Typechecked by scripts/tsconfig.json via its gate (pi-extensions/lib/entwurf-v2-runner.test.ts).
 		"pi-extensions/lib/entwurf-v2-runner.ts",
+		// entwurf-v2-handoff.ts reads a runner result as a typed handoff verdict — explicit
+		// `.ts`-extension type imports of the excluded runner/send/receipt, same fence. Received by
+		// scripts/tsconfig.json and mcp/tsconfig.json through their ../pi-extensions/lib/**/*.ts
+		// includes; its beside test takes the existing test fence.
+		"pi-extensions/lib/entwurf-v2-handoff.ts",
 		// entwurf-v2-production.ts is the 5d-2b PRODUCTION runEntwurfV2 deps assembly — a
 		// lib→lib VALUE importer (decideDispatch / the 3 transport hands / lock / mailbox /
 		// socket / preflight) with explicit `.ts`-extension imports that pull the excluded

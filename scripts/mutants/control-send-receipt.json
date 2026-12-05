@@ -544,6 +544,139 @@
 				"argv": ["bash", "scripts/build-bridge.sh"],
 				"output": "mcp/entwurf-bridge/dist"
 			}
+		},
+		{
+			"claim": "V2-HANDOFF-DECIDER-REJECT",
+			"title": "a decider reject reads as unknown, so a caller holding a Home claim would poison it for a message no hand ever touched",
+			"subject": "pi-extensions/lib/entwurf-v2-handoff.ts",
+			"find": ["\t\t\treturn { handoff: \"rejected\", lock: \"not-held\", transport: null };"],
+			"replace": ["\t\t\treturn { handoff: \"unknown\", lock: \"not-held\", transport: null };"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-runner"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:V2-HANDOFF-DECIDER-REJECT]",
+			"signatureSource": "pi-extensions/lib/entwurf-v2-handoff.test.ts"
+		},
+		{
+			"claim": "V2-HANDOFF-STEER-UNKNOWN",
+			"title": "a steer-unknown boundary is counted with the acceptances, the one success line whose acceptance nobody observed",
+			"subject": "pi-extensions/lib/entwurf-v2-handoff.ts",
+			"find": ["\t\tcase \"accepted-unknown-boundary\":"],
+			"replace": ["\t\tcase \"accepted-unknown-boundary\":\n\t\tcase \"steer-unknown\":"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-runner"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:V2-HANDOFF-STEER-UNKNOWN]",
+			"signatureSource": "pi-extensions/lib/entwurf-v2-handoff.test.ts"
+		},
+		{
+			"claim": "V2-HANDOFF-BOUNDARY-EXHAUSTIVE",
+			"title": "an acceptance boundary loses its named case and falls through the exhaustive switch, so its verdict is no longer one of the three",
+			"subject": "pi-extensions/lib/entwurf-v2-handoff.ts",
+			"find": ["\t\tcase \"steer-in-turn\":"],
+			"replace": [""],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-runner"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:V2-HANDOFF-BOUNDARY-EXHAUSTIVE]",
+			"signatureSource": "pi-extensions/lib/entwurf-v2-handoff.test.ts"
+		},
+		{
+			"claim": "V2-HANDOFF-UNDEFINED-BOUNDARY-PAIRS",
+			"title": "a sent outcome without a boundary — a shape production never makes — reads as accepted instead of nothing determined",
+			"subject": "pi-extensions/lib/entwurf-v2-handoff.ts",
+			"find": ["\t\t\treturn boundary === undefined ? \"unknown\" : boundaryHandoff(boundary);"],
+			"replace": ["\t\t\treturn boundary === undefined ? \"accepted\" : boundaryHandoff(boundary);"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-runner"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:V2-HANDOFF-UNDEFINED-BOUNDARY-PAIRS]",
+			"signatureSource": "pi-extensions/lib/entwurf-v2-handoff.test.ts"
+		},
+		{
+			"claim": "V2-HANDOFF-REFUSAL-KNOWN",
+			"title": "an in-band refusal reads as unknown, so a receiver that answered and refused is treated as if the message may have landed",
+			"subject": "pi-extensions/lib/entwurf-v2-handoff.ts",
+			"find": ["\t\t\treturn \"rejected\";"],
+			"replace": ["\t\t\treturn \"unknown\";"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-runner"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:V2-HANDOFF-REFUSAL-KNOWN]",
+			"signatureSource": "pi-extensions/lib/entwurf-v2-handoff.test.ts"
+		},
+		{
+			"claim": "V2-HANDOFF-DIRTY-LOCK-AXES",
+			"title": "a lock release failure flattens the handoff to unknown, losing what the hand had already determined about the message",
+			"subject": "pi-extensions/lib/entwurf-v2-handoff.ts",
+			"find": ["\t\t\t\t\thandoff: controlHandoff(result.finalizedOutcome, result.finalizedBoundary),"],
+			"replace": ["\t\t\t\t\thandoff: \"unknown\","],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-runner"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:V2-HANDOFF-DIRTY-LOCK-AXES]",
+			"signatureSource": "pi-extensions/lib/entwurf-v2-handoff.test.ts"
+		},
+		{
+			"claim": "V2-HANDOFF-FAILED-SEND-UNREPORTED",
+			"title": "a failed control send claims its lock was released, although the hand masks a release failure behind the send error",
+			"subject": "pi-extensions/lib/entwurf-v2-handoff.ts",
+			"find": ["\t\t\treturn { handoff: \"unknown\", lock: \"unreported\", transport };"],
+			"replace": ["\t\t\treturn { handoff: \"unknown\", lock: \"released\", transport };"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-runner"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:V2-HANDOFF-FAILED-SEND-UNREPORTED]",
+			"signatureSource": "pi-extensions/lib/entwurf-v2-handoff.test.ts"
+		},
+		{
+			"claim": "V2-HANDOFF-LOCK-FREE-FAILURE-UNKNOWN",
+			"title": "a mailbox enqueue that threw partway or a lost chat.send acknowledgement reads as accepted",
+			"subject": "pi-extensions/lib/entwurf-v2-handoff.ts",
+			"find": [
+				"\t\t\tif (transport !== \"control-socket\") return { handoff: \"unknown\", lock: \"not-held\", transport };"
+			],
+			"replace": [
+				"\t\t\tif (transport !== \"control-socket\") return { handoff: \"accepted\", lock: \"not-held\", transport };"
+			],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-runner"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:V2-HANDOFF-LOCK-FREE-FAILURE-UNKNOWN]",
+			"signatureSource": "pi-extensions/lib/entwurf-v2-handoff.test.ts"
+		},
+		{
+			"claim": "V2-HANDOFF-TYPED-NOT-TEXT",
+			"title": "the verdict consults a free-text field, so a receiver's refusal text can turn a refusal into an acceptance",
+			"subject": "pi-extensions/lib/entwurf-v2-handoff.ts",
+			"find": [
+				"\t\t\t\t\treturn { handoff: controlHandoff(o.outcome, o.boundary), lock: \"released\", transport: o.transport };"
+			],
+			"replace": [
+				"\t\t\t\t\treturn { handoff: o.rejectReason?.includes(\"delivered\") ? \"accepted\" : controlHandoff(o.outcome, o.boundary), lock: \"released\", transport: o.transport };"
+			],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-runner"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:V2-HANDOFF-TYPED-NOT-TEXT]",
+			"signatureSource": "pi-extensions/lib/entwurf-v2-handoff.test.ts"
+		},
+		{
+			"claim": "V2-HANDOFF-NO-RETRY-AUTHORITY",
+			"title": "a verdict grows a retry field, handing a caller resend authority the dispatch never had",
+			"subject": "pi-extensions/lib/entwurf-v2-handoff.ts",
+			"find": ["\t\t\t\t\treturn { handoff: \"accepted\", lock: \"not-held\", transport: o.transport };"],
+			"replace": [
+				"\t\t\t\t\treturn { handoff: \"accepted\", lock: \"not-held\", transport: o.transport, retrySafe: true };"
+			],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-runner"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:V2-HANDOFF-NO-RETRY-AUTHORITY]",
+			"signatureSource": "pi-extensions/lib/entwurf-v2-handoff.test.ts"
+		},
+		{
+			"claim": "V2-HANDOFF-SURFACE-READ",
+			"title": "the surface pairs the rendered line with a verdict that was not read from the same result",
+			"subject": "pi-extensions/lib/entwurf-v2-surface.ts",
+			"find": ["\treturn { verdict: classifyEntwurfV2Handoff(result), rendered: renderEntwurfV2Result(result) };"],
+			"replace": [
+				"\treturn { verdict: { handoff: \"accepted\", lock: \"not-held\", transport: null }, rendered: renderEntwurfV2Result(result) };"
+			],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-runner"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:V2-HANDOFF-SURFACE-READ]",
+			"signatureSource": "pi-extensions/lib/entwurf-v2-handoff.test.ts"
 		}
 	]
 }

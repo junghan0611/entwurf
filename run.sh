@@ -1124,7 +1124,7 @@ check_entwurf_v2_runner() {
   # It stays inside check:contracts even though the discovery door also runs this file — see
   # check-release-gate-outcomes: a gate a mutant names must be reachable outside qualification.
   section "v2 dispatch runner (mutant execution coordinate)"
-  run_vitest pi-extensions/lib/entwurf-v2-runner.test.ts
+  run_vitest pi-extensions/lib/entwurf-v2-runner.test.ts pi-extensions/lib/entwurf-v2-handoff.test.ts
 }
 
 check_control_send_receipt() {
