@@ -4,6 +4,13 @@
  * old and new participants; never remove a provisioned directory to recover a claim.
  * Local filesystem and cooperating writers only. The directory guard is never reclaimed:
  * a dead/unknown owner is not evidence that its commit did not happen.
+ *
+ * Outbound sends (option B): a provisioned Home is `state.json` plus a real `sends/` directory.
+ * Each send owns one `sends/<uuid>.json` claim and never takes the transition guard, so sends from
+ * one Home stay parallel. A send creates its claim and THEN reads the phase again; a close publishes
+ * `closing` and THEN scans `sends/`. With cooperating local writers on one filesystem, at least one
+ * of the two sees the other. A send settles only its own file; nothing here deletes a claim it
+ * does not own, and an `unknown` claim blocks a close, not a later send.
  */
 import { createHash, randomUUID } from "node:crypto";
 import * as fs from "node:fs";
@@ -91,10 +98,19 @@ function parseState(text: string): OpenclawHomePermitState {
 	};
 }
 
+/** What a close read from `sends/` after it published `closing` ({@link scanOpenclawHomeSends}). */
+export interface OpenclawHomeSendScan {
+	readonly active: number;
+	readonly unknown: number;
+}
+
 /** Pure stage model for beside proofs. Not a close API: no declaration/record is touched. */
 export function stageOpenclawHomePhase(
 	state: OpenclawHomePermitState,
-	command: { kind: "begin-close" | "finish-close" } | { kind: "reopen"; generation: string },
+	command:
+		| { kind: "begin-close" }
+		| { kind: "finish-close"; sends: OpenclawHomeSendScan }
+		| { kind: "reopen"; generation: string },
 ): OpenclawHomePermitState {
 	switch (command.kind) {
 		case "begin-close":
@@ -102,7 +118,8 @@ export function stageOpenclawHomePhase(
 			return { ...state, phase: "closing" };
 		case "finish-close":
 			if (state.phase !== "closing") return fail("not-closing");
-			if (state.claim) return fail(state.claim.kind === "unknown" ? "unknown" : "busy");
+			if (state.claim?.kind === "unknown" || command.sends.unknown > 0) return fail("unknown");
+			if (state.claim || command.sends.active > 0) return fail("busy");
 			return { ...state, phase: "closed" };
 		case "reopen":
 			if (state.phase !== "closed" || state.claim) return fail("not-closed");
@@ -277,4 +294,164 @@ export function admitOpenclawBirth(store: string, scope: string, agentId: string
 			});
 		},
 	};
+}
+
+interface SendClaim {
+	readonly v: 1;
+	readonly kind: "active" | "unknown";
+	readonly token: string;
+	readonly generation: string;
+	readonly owner: Owner;
+}
+
+export interface OpenclawSendPermit {
+	/**
+	 * Settle THIS send's own claim, once: `released` (a known handoff, or nothing was dispatched)
+	 * removes it; `unknown` replaces it atomically. A failure leaves its state unsettled (the file
+	 * may or may not remain) and is never retried.
+	 */
+	settle(outcome: "released" | "unknown"): void;
+}
+
+/** Beside-proof seam only: runs after this send's claim exists and before the phase is read again. */
+export interface OpenclawSendAdmissionSeam {
+	readonly afterClaim?: () => void;
+}
+
+const SEND_FILE = /^([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.json$/;
+
+function parseSendClaim(text: string, token: string): SendClaim {
+	const value: unknown = JSON.parse(text);
+	if (
+		!shape(value, ["v", "kind", "token", "generation", "owner"]) ||
+		value.v !== 1 ||
+		(value.kind !== "active" && value.kind !== "unknown") ||
+		value.token !== token ||
+		!uuid(value.generation) ||
+		!shape(value.owner, ["pid", "startKey", "host"]) ||
+		!isPlausibleOwnerPid(value.owner.pid) ||
+		typeof value.owner.startKey !== "string" ||
+		!value.owner.startKey ||
+		typeof value.owner.host !== "string" ||
+		!value.owner.host
+	)
+		return fail("send-claim-invalid");
+	const { pid, startKey, host } = value.owner;
+	return { v: 1, kind: value.kind, token, generation: value.generation, owner: { pid, startKey, host } };
+}
+
+/** The provisioned `sends/` directory. Absent, a symlink or not a directory fails closed. */
+function sendsAt(dir: string): string {
+	const sends = path.join(dir, "sends");
+	let stat: fs.Stats;
+	try {
+		stat = fs.lstatSync(sends);
+	} catch (err) {
+		if (enoent(err)) return fail("sends-unprovisioned");
+		throw new OpenclawHomePermitError("openclaw-home-permit-sends-unreadable", { cause: err });
+	}
+	if (!stat.isDirectory()) return fail("sends-directory-invalid");
+	return sends;
+}
+
+/**
+ * Admit one outbound send from this Home. `null` only for an unprovisioned Home (no permit
+ * directory), with no write. From a present Home directory on, every missing or unreadable piece
+ * throws: it is never read as unprovisioned.
+ */
+export function admitOpenclawSend(
+	store: string,
+	scope: string,
+	agentId: string,
+	seam: OpenclawSendAdmissionSeam = {},
+): OpenclawSendPermit | null {
+	const home = openclawHomePermitPath(store, scope, agentId);
+	if (!directoryPresent(path.dirname(home)) || !directoryPresent(home)) return null;
+	const file = path.join(home, "state.json");
+	const before = stateAt(file);
+	if (before.phase !== "open") return fail(before.phase);
+	const sends = sendsAt(home);
+	const owner = { pid: process.pid, startKey: processStartKey(process.pid), host: os.hostname() };
+	if (!isPlausibleOwnerPid(owner.pid) || !owner.startKey || !owner.host) return fail("owner-unreadable");
+	const claim: SendClaim = { v: 1, kind: "active", token: randomUUID(), generation: before.generation, owner };
+	const claimFile = path.join(sends, `${claim.token}.json`);
+	try {
+		fs.writeFileSync(claimFile, `${JSON.stringify(claim)}\n`, { flag: "wx", mode: 0o600 });
+	} catch (error) {
+		throw new OpenclawHomePermitError(
+			`openclaw-home-permit-send-claim-unknown: claim ${claim.token} may remain; nothing was dispatched; do not retry`,
+			{ cause: error },
+		);
+	}
+	const withdraw = (refusal: unknown): never => {
+		try {
+			fs.unlinkSync(claimFile);
+		} catch (error) {
+			throw new OpenclawHomePermitError(
+				`openclaw-home-permit-send-withdraw-unknown: claim ${claim.token} may remain; nothing was dispatched; do not retry`,
+				{ cause: new AggregateError([refusal, error]) },
+			);
+		}
+		throw refusal;
+	};
+	seam.afterClaim?.();
+	let after: OpenclawHomePermitState;
+	try {
+		after = stateAt(file);
+	} catch (error) {
+		return withdraw(error);
+	}
+	if (after.generation !== before.generation)
+		withdraw(new OpenclawHomePermitError("openclaw-home-permit-generation-changed"));
+	if (after.phase !== "open") withdraw(new OpenclawHomePermitError(`openclaw-home-permit-${after.phase}`));
+	let settled = false;
+	return {
+		settle(outcome) {
+			if (settled) return fail("send-already-settled");
+			settled = true;
+			try {
+				const current = parseSendClaim(readStoreRecordFile(claimFile), claim.token);
+				if (current.kind !== "active" || current.generation !== claim.generation) return fail("send-claim-changed");
+				if (outcome === "released") {
+					fs.unlinkSync(claimFile);
+					return;
+				}
+				const temp = `${claimFile}.${randomUUID()}.tmp`;
+				fs.writeFileSync(temp, `${JSON.stringify({ ...claim, kind: "unknown" })}\n`, { flag: "wx", mode: 0o600 });
+				fs.renameSync(temp, claimFile);
+			} catch (error) {
+				throw new OpenclawHomePermitError(
+					`openclaw-home-permit-send-settlement-failed: claim ${claim.token} state unsettled; do not resend`,
+					{ cause: error },
+				);
+			}
+		},
+	};
+}
+
+/**
+ * The close half's read of `sends/`, for beside proofs: run it only after `closing` is published.
+ * Anything but clean claim files (a symlink, a foreign or temporary entry, a partial write, a read
+ * error) throws; it is never read as empty. It deletes nothing.
+ */
+export function scanOpenclawHomeSends(store: string, scope: string, agentId: string): OpenclawHomeSendScan {
+	const home = openclawHomePermitPath(store, scope, agentId);
+	// The same real-directory checks admission makes: a symlinked permit root or Home is not read.
+	if (!directoryPresent(path.dirname(home)) || !directoryPresent(home)) return fail("home-unprovisioned");
+	const sends = sendsAt(home);
+	let active = 0;
+	let unknown = 0;
+	try {
+		for (const entry of fs.readdirSync(sends, { withFileTypes: true })) {
+			const name = SEND_FILE.exec(entry.name);
+			if (!name || !entry.isFile()) return fail("sends-entry-invalid");
+			const claim = parseSendClaim(readStoreRecordFile(path.join(sends, entry.name)), name[1]);
+			if (claim.kind === "active") active++;
+			else unknown++;
+		}
+	} catch (error) {
+		if (error instanceof OpenclawHomePermitError) throw error;
+		throw new OpenclawHomePermitError("openclaw-home-permit-sends-unreadable", { cause: error });
+	}
+	return { active, unknown };
 }

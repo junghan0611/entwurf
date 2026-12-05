@@ -469,8 +469,8 @@
 			"claim": "OPENCLAW-HOME-PERMIT-BIRTH-HELD",
 			"title": "the staged close model can finish while a birth owns the Home",
 			"subject": "pi-extensions/lib/openclaw-home-permit.ts",
-			"find": ["if (state.claim) return fail(state.claim.kind === \"unknown\" ? \"unknown\" : \"busy\");"],
-			"replace": ["if (state.claim?.kind === \"unknown\") return fail(\"unknown\");"],
+			"find": ["if (state.claim || command.sends.active > 0) return fail(\"busy\");"],
+			"replace": ["if (command.sends.active > 0) return fail(\"busy\");"],
 			"gate": ["bash", "run.sh", "check-openclaw-beside"],
 			"timeoutSeconds": 600,
 			"signature": "[QK:OPENCLAW-HOME-PERMIT-BIRTH-HELD]",
@@ -542,6 +542,226 @@
 			"gate": ["bash", "run.sh", "check-openclaw-beside"],
 			"timeoutSeconds": 600,
 			"signature": "[QK:OPENCLAW-HOME-PERMIT-PUBLISH-RESIDUE]",
+			"signatureSource": "pi-extensions/lib/openclaw-home-permit.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-SEND-LEGACY-BYTES",
+			"title": "an unprovisioned Home's receipt gains a field, so its old bytes change",
+			"subject": "pi-extensions/lib/openclaw-send.ts",
+			"find": ["\t\treturn { kind: \"dispatched\", isError: rendered.isError, text: rendered.text };"],
+			"replace": [
+				"\t\treturn { kind: \"dispatched\", isError: rendered.isError, text: rendered.text, homePermit: \"released\" };"
+			],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-SEND-LEGACY-BYTES]",
+			"signatureSource": "pi-extensions/lib/openclaw-send.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-SEND-ADMIT-BEFORE-PROBE",
+			"title": "the sender describe runs before the Home admits, so a refused send still made an external call",
+			"subject": "pi-extensions/lib/openclaw-send.ts",
+			"find": ["\t\tpermit = deps.admit?.(claim.scope, claim.agentId) ?? null;"],
+			"replace": [
+				"\t\tawait deps.replyable(joined.record);\n\t\tpermit = deps.admit?.(claim.scope, claim.agentId) ?? null;"
+			],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-SEND-ADMIT-BEFORE-PROBE]",
+			"signatureSource": "pi-extensions/lib/openclaw-send.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-SEND-SETTLES-TYPED",
+			"title": "the claim settles from the rendered error flag instead of the typed handoff verdict",
+			"subject": "pi-extensions/lib/openclaw-send.ts",
+			"find": ["\t\tpermit.settle(verdict.handoff === \"unknown\" ? \"unknown\" : \"released\");"],
+			"replace": ["\t\tpermit.settle(rendered.isError ? \"unknown\" : \"released\");"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-SEND-SETTLES-TYPED]",
+			"signatureSource": "pi-extensions/lib/openclaw-send.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-SEND-THROW-UNKNOWN",
+			"title": "a dispatch that threw with no verdict releases the claim as if nothing was sent",
+			"subject": "pi-extensions/lib/openclaw-send.ts",
+			"find": ["\t\t\tpermit.settle(dispatched ? \"unknown\" : \"released\");"],
+			"replace": ["\t\t\tpermit.settle(\"released\");"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-SEND-THROW-UNKNOWN]",
+			"signatureSource": "pi-extensions/lib/openclaw-send.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-SEND-SETTLE-FAILED-KEEPS-HANDOFF",
+			"title": "a failed settlement after delivery throws away the delivered receipt",
+			"subject": "pi-extensions/lib/openclaw-send.ts",
+			"find": ["\t\thomePermit = \"settlement-failed\";"],
+			"replace": ["\t\tthrow err;"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-SEND-SETTLE-FAILED-KEEPS-HANDOFF]",
+			"signatureSource": "pi-extensions/lib/openclaw-send.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-HOME-SEND-UNPROVISIONED",
+			"title": "a present Home without its sends directory is read as unprovisioned and sends on the legacy path",
+			"subject": "pi-extensions/lib/openclaw-home-permit.ts",
+			"find": ["\tif (!directoryPresent(path.dirname(home)) || !directoryPresent(home)) return null;"],
+			"replace": [
+				"\tif (!directoryPresent(path.dirname(home)) || !directoryPresent(home) || !fs.existsSync(path.join(home, \"sends\"))) return null;"
+			],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-HOME-SEND-UNPROVISIONED]",
+			"signatureSource": "pi-extensions/lib/openclaw-home-permit.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-HOME-SEND-PARALLEL",
+			"title": "a send is refused while another send from the same Home holds its claim, serializing the Home",
+			"subject": "pi-extensions/lib/openclaw-home-permit.ts",
+			"find": [
+				"\tconst sends = sendsAt(home);\n\tconst owner = { pid: process.pid, startKey: processStartKey(process.pid), host: os.hostname() };"
+			],
+			"replace": [
+				"\tconst sends = sendsAt(home);\n\tif (fs.readdirSync(sends).length > 0) return fail(\"busy-or-unknown\");\n\tconst owner = { pid: process.pid, startKey: processStartKey(process.pid), host: os.hostname() };"
+			],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-HOME-SEND-PARALLEL]",
+			"signatureSource": "pi-extensions/lib/openclaw-home-permit.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-HOME-SEND-CLOSE-RACE",
+			"title": "the send never re-reads the phase after its claim exists, so a close published in between does not stop it",
+			"subject": "pi-extensions/lib/openclaw-home-permit.ts",
+			"find": [
+				"\tif (after.phase !== \"open\") withdraw(new OpenclawHomePermitError(`openclaw-home-permit-${after.phase}`));"
+			],
+			"replace": [""],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-HOME-SEND-CLOSE-RACE]",
+			"signatureSource": "pi-extensions/lib/openclaw-home-permit.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-HOME-SEND-RECHECK-FAIL-CLOSED",
+			"title": "a state that vanished between the two reads is taken as the first read and the send proceeds",
+			"subject": "pi-extensions/lib/openclaw-home-permit.ts",
+			"find": ["\t\treturn withdraw(error);"],
+			"replace": ["\t\tafter = before;"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-HOME-SEND-RECHECK-FAIL-CLOSED]",
+			"signatureSource": "pi-extensions/lib/openclaw-home-permit.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-HOME-SEND-UNKNOWN-KEPT",
+			"title": "an unknown settlement removes the claim, so a lost result no longer blocks the close",
+			"subject": "pi-extensions/lib/openclaw-home-permit.ts",
+			"find": ["\t\t\t\tif (outcome === \"released\") {"],
+			"replace": ["\t\t\t\tif (outcome === \"released\" || outcome === \"unknown\") {"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-HOME-SEND-UNKNOWN-KEPT]",
+			"signatureSource": "pi-extensions/lib/openclaw-home-permit.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-HOME-SEND-SCAN-FAIL-CLOSED",
+			"title": "the close scan skips an entry it cannot read as a claim, so residue reads as empty",
+			"subject": "pi-extensions/lib/openclaw-home-permit.ts",
+			"find": ["\t\t\tif (!name || !entry.isFile()) return fail(\"sends-entry-invalid\");"],
+			"replace": ["\t\t\tif (!name || !entry.isFile()) continue;"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-HOME-SEND-SCAN-FAIL-CLOSED]",
+			"signatureSource": "pi-extensions/lib/openclaw-home-permit.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-ROUNDTRIP-HOME-UNPROVISIONED",
+			"title": "an unprovisioned Home's send creates the permit directory",
+			"subject": "pi-extensions/lib/openclaw-home-permit.ts",
+			"find": ["\tif (!directoryPresent(path.dirname(home)) || !directoryPresent(home)) return null;"],
+			"replace": [
+				"\tif (!directoryPresent(path.dirname(home)) || !directoryPresent(home)) {\n\t\tfs.mkdirSync(path.dirname(home), { recursive: true });\n\t\treturn null;\n\t}"
+			],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-ROUNDTRIP-HOME-UNPROVISIONED]",
+			"signatureSource": "pi-extensions/lib/openclaw-send-roundtrip.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-ROUNDTRIP-HOME-HELD",
+			"title": "the real entry never asks the sender Home, so a provisioned Home's close cannot see or stop its sends",
+			"subject": "scripts/openclaw-send.ts",
+			"find": ["\tadmit: (scope, agentId) => admitOpenclawSend(dir, scope, agentId),"],
+			"replace": [""],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-ROUNDTRIP-HOME-HELD]",
+			"signatureSource": "pi-extensions/lib/openclaw-send-roundtrip.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-ROUNDTRIP-HOME-ACK-LOST",
+			"title": "the real entry reads a lost ACK as a known refusal and releases the claim",
+			"subject": "scripts/openclaw-send.ts",
+			"find": [
+				"\tdispatch: (params, sender) => runEntwurfV2HandoffFromSurface(params, { senderProvider: () => sender }),"
+			],
+			"replace": [
+				"\tdispatch: (params, sender) =>\n\t\trunEntwurfV2HandoffFromSurface(params, { senderProvider: () => sender }).then((r) => ({\n\t\t\t...r,\n\t\t\tverdict: { ...r.verdict, handoff: r.rendered.isError ? \"rejected\" : \"accepted\" },\n\t\t})),"
+			],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-ROUNDTRIP-HOME-ACK-LOST]",
+			"signatureSource": "pi-extensions/lib/openclaw-send-roundtrip.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-ROUNDTRIP-HOME-PARALLEL",
+			"title": "every send from one Home claims the same file, so a second concurrent send is refused",
+			"subject": "pi-extensions/lib/openclaw-home-permit.ts",
+			"find": ["\tconst claimFile = path.join(sends, `${claim.token}.json`);"],
+			"replace": ["\tconst claimFile = path.join(sends, \"send.json\");"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-ROUNDTRIP-HOME-PARALLEL]",
+			"signatureSource": "pi-extensions/lib/openclaw-send-roundtrip.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-ROUNDTRIP-HOME-SETTLE-FAILED",
+			"title": "a settlement whose unlink fails is swallowed and reported as released",
+			"subject": "pi-extensions/lib/openclaw-home-permit.ts",
+			"find": ["\t\t\t\tif (outcome === \"released\") {\n\t\t\t\t\tfs.unlinkSync(claimFile);"],
+			"replace": [
+				"\t\t\t\tif (outcome === \"released\") {\n\t\t\t\t\ttry {\n\t\t\t\t\t\tfs.unlinkSync(claimFile);\n\t\t\t\t\t} catch {}"
+			],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-ROUNDTRIP-HOME-SETTLE-FAILED]",
+			"signatureSource": "pi-extensions/lib/openclaw-send-roundtrip.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-SEND-REJOIN-AFTER-ADMIT",
+			"title": "the sender joined before the Home admission is dispatched as is, so an old address can travel under a later generation's claim",
+			"subject": "pi-extensions/lib/openclaw-send.ts",
+			"find": ["\t\tconst current = rejoinUnderClaim(claim, deps.listIdentities(), joined.record);"],
+			"replace": ["\t\tconst current = { record: joined.record };"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-SEND-REJOIN-AFTER-ADMIT]",
+			"signatureSource": "pi-extensions/lib/openclaw-home-permit.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-HOME-SEND-SCAN-HOME-VALIDATED",
+			"title": "the close scan follows a symlinked or absent permit root or Home instead of refusing it",
+			"subject": "pi-extensions/lib/openclaw-home-permit.ts",
+			"find": [
+				"\tif (!directoryPresent(path.dirname(home)) || !directoryPresent(home)) return fail(\"home-unprovisioned\");"
+			],
+			"replace": [""],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-HOME-SEND-SCAN-HOME-VALIDATED]",
 			"signatureSource": "pi-extensions/lib/openclaw-home-permit.test.ts"
 		}
 	]

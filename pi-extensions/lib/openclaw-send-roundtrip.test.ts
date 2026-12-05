@@ -13,14 +13,21 @@
  *
  * Not claimed: a real Gateway, the plugin loaded inside OpenClaw, or `runCommandWithTimeout` itself.
  */
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { classifyEntryResult } from "../../plugins/openclaw/dist/core.js";
 import { upsertMetaSession, writeMetaReceiverMarker, writeMetaSenderMarker } from "./meta-session.ts";
+import {
+	type OpenclawHomePermitState,
+	openclawHomePermitPath,
+	scanOpenclawHomeSends,
+	stageOpenclawHomePhase,
+} from "./openclaw-home-permit.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const KEY = "agent:main:s1m1";
@@ -112,21 +119,39 @@ function claim(over: Record<string, unknown> = {}): string {
 	});
 }
 
+function entryArgs(declArg = decl): string[] {
+	return [
+		"-i",
+		`HOME=${home}`,
+		`PATH=${bin}:${path.dirname(process.execPath)}:${process.env.PATH ?? ""}`,
+		path.join(REPO, "run.sh"),
+		"openclaw-send",
+		"--decl",
+		declArg,
+	];
+}
+
 function runEntry(input: string, declArg = decl) {
-	const r = spawnSync(
-		"env",
-		[
-			"-i",
-			`HOME=${home}`,
-			`PATH=${bin}:${path.dirname(process.execPath)}:${process.env.PATH ?? ""}`,
-			path.join(REPO, "run.sh"),
-			"openclaw-send",
-			"--decl",
-			declArg,
-		],
-		{ input, encoding: "utf8", timeout: 60_000 },
-	);
+	const r = spawnSync("env", entryArgs(declArg), { input, encoding: "utf8", timeout: 60_000 });
 	return { code: r.status, stdout: r.stdout, stderr: r.stderr };
+}
+
+/** The same entry, not waited for: a barrier in the stand-in holds it mid-send. */
+function startEntry(input: string): Promise<{ code: number | null; stdout: string; stderr: string }> {
+	return new Promise((resolve, reject) => {
+		const child = spawn("env", entryArgs(), { timeout: 60_000 });
+		let stdout = "";
+		let stderr = "";
+		child.stdout.on("data", (b) => {
+			stdout += b;
+		});
+		child.stderr.on("data", (b) => {
+			stderr += b;
+		});
+		child.on("error", reject);
+		child.on("close", (code) => resolve({ code, stdout, stderr }));
+		child.stdin.end(input);
+	});
 }
 
 function bodies(): string[] {
@@ -167,6 +192,14 @@ describe("O7 surface-in: the real openclaw-send entry, read by the real plugin c
 		expect(got[0]).toContain("nonce-oc2t");
 		expect(calls()).toHaveLength(1);
 		expect(calls()[0]).toContain("sessions.describe --json --expect-url ws://127.0.0.1:18811");
+	}, 60_000);
+
+	it("[QK:OPENCLAW-ROUNDTRIP-HOME-UNPROVISIONED] exit 0 on an unprovisioned Home: the old receipt keys, and no permit path is created", () => {
+		const r = runEntry(claim());
+		expect(r.code, `${r.stdout}\n${r.stderr}`).toBe(0);
+		expect(Object.keys(JSON.parse(r.stdout))).toEqual(["kind", "isError", "text"]);
+		expect(fs.readdirSync(agent).filter((n) => n.includes("openclaw-home-permits"))).toEqual([]);
+		expect(bodies()).toHaveLength(1);
 	}, 60_000);
 
 	it("[QK:OPENCLAW-ROUNDTRIP-DISPATCH-ERROR] exit 4: an unknown target is dispatched and reported as an error, nothing written", () => {
@@ -211,5 +244,182 @@ describe("O7 surface-in: the real openclaw-send entry, read by the real plugin c
 		expect(o.outcome).toBe("invalid");
 		expect(calls()).toEqual([]);
 		expect(bodies()).toEqual([]);
+	}, 60_000);
+});
+
+describe("provisioned sender Home: the real entry admits, holds and settles its own claim", () => {
+	const PEER_KEY = "agent:peer:main";
+	let peer: string;
+	let store: string;
+	let permit: string;
+	const flag = (name: string) => path.join(root, name);
+	const stateFile = () => path.join(permit, "state.json");
+	const readState = (): OpenclawHomePermitState => JSON.parse(fs.readFileSync(stateFile(), "utf8"));
+	const scan = () => scanOpenclawHomeSends(store, "lab", "main");
+	/** The test is the only co-operating admin; a close scans only after `closing` is published. */
+	function stage(kind: "begin-close" | "finish-close") {
+		const next = stageOpenclawHomePhase(readState(), kind === "finish-close" ? { kind, sends: scan() } : { kind });
+		const pending = path.join(permit, "fixture-publish");
+		fs.writeFileSync(pending, JSON.stringify(next), { flag: "wx" });
+		fs.renameSync(pending, stateFile());
+	}
+	const accepted = () =>
+		fs.existsSync(flag("accepted.jsonl")) ? fs.readFileSync(flag("accepted.jsonl"), "utf8").trim().split("\n") : [];
+	async function entered(n: number) {
+		for (let i = 0; i < 1000; i++) {
+			if (fs.readdirSync(root).filter((f) => f.startsWith("entered-")).length >= n) return;
+			await sleep(10);
+		}
+		throw new Error(`test: ${n} held describe(s) never entered`);
+	}
+	const receiptOf = (r: { stdout: string }) => JSON.parse(r.stdout);
+
+	beforeEach(() => {
+		store = path.join(agent, "meta-sessions");
+		peer = upsertMetaSession({
+			input: {
+				backend: "openclaw",
+				nativeSessionId: `openclaw:lab:${PEER_KEY}`,
+				cwd: path.join(home, "project"),
+				model: null,
+				transcriptPath: null,
+			},
+			dir: store,
+		}).record.gardenId;
+		fs.writeFileSync(
+			decl,
+			JSON.stringify({
+				version: 1,
+				gateways: [{ scope: "lab", url: "ws://127.0.0.1:18811" }],
+				allow: [
+					{ scope: "lab", agentId: "main", sessionKey: KEY },
+					{ scope: "lab", agentId: "peer", sessionKey: PEER_KEY },
+				],
+			}),
+		);
+		// The stand-in: logs every call; holds the SENDER's describe while `hold` exists; records each
+		// chat.send in an accept ledger and drops its ACK while `drop-ack` exists.
+		const code = path.join(root, "stand-in.mjs");
+		fs.writeFileSync(
+			code,
+			`import fs from 'node:fs';
+import {setTimeout as sleep} from 'node:timers/promises';
+const at=(n)=>${JSON.stringify(root)}+'/'+n;
+const a=process.argv.slice(2);
+fs.appendFileSync(${JSON.stringify(log)}, a.join(' ')+'\\n');
+const p=JSON.parse(a[7]);
+if(a[2]==='sessions.describe'){
+	if(p.key===${JSON.stringify(KEY)}&&fs.existsSync(at('hold'))){
+		fs.writeFileSync(at('entered-'+process.pid),'');
+		for(let i=0;!fs.existsSync(at('release'));i++){ if(i>1000) process.exit(7); await sleep(10); }
+	}
+	console.log(JSON.stringify({session:{key:p.key}}));
+}else if(a[2]==='chat.send'){
+	fs.appendFileSync(at('accepted.jsonl'), JSON.stringify({key:p.sessionKey,message:p.message})+'\\n');
+	if(fs.existsSync(at('drop-ack'))){ process.stderr.write('stand-in: ACK dropped after accept\\n'); process.exit(1); }
+	console.log(JSON.stringify({status:'started'}));
+}else{ process.stderr.write('stand-in: unexpected '+a[2]+'\\n'); process.exit(9); }
+`,
+		);
+		const quote = (v: string) => `'${v.replaceAll("'", "'\\''")}'`;
+		fs.writeFileSync(path.join(bin, "openclaw"), `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(code)} "$@"\n`, {
+			mode: 0o755,
+		});
+		permit = openclawHomePermitPath(store, "lab", "main");
+		fs.mkdirSync(path.join(permit, "sends"), { recursive: true });
+		fs.writeFileSync(
+			stateFile(),
+			JSON.stringify({ v: 1, generation: "00000000-0000-4000-8000-000000000001", phase: "open", claim: null }),
+		);
+	});
+
+	it("[QK:OPENCLAW-ROUNDTRIP-HOME-HELD] the claim is held across the sender describe: a close reads busy, the send lands once, then the close completes and a later send is refused before any probe", async () => {
+		fs.writeFileSync(flag("hold"), "");
+		const running = startEntry(claim());
+		try {
+			await entered(1);
+			expect(scan()).toEqual({ active: 1, unknown: 0 });
+			expect(bodies()).toEqual([]);
+			stage("begin-close");
+			expect(() => stage("finish-close")).toThrow("openclaw-home-permit-busy");
+		} finally {
+			fs.writeFileSync(flag("release"), "");
+		}
+		const r = await running;
+		expect(r.code, `${r.stdout}\n${r.stderr}`).toBe(0);
+		expect(classifyEntryResult(r).outcome).toBe("dispatched");
+		expect(receiptOf(r)).toMatchObject({ handoff: "accepted", homePermit: "released" });
+		expect(bodies()).toHaveLength(1);
+		expect(scan()).toEqual({ active: 0, unknown: 0 });
+		stage("finish-close");
+		expect(readState().phase).toBe("closed");
+		const probes = calls().length;
+		const late = runEntry(claim({ message: "after-close" }));
+		expect(late.code, `${late.stdout}\n${late.stderr}`).toBe(3);
+		expect(classifyEntryResult(late)).toMatchObject({ outcome: "rejected", reason: "openclaw-home-not-admitted" });
+		expect(calls()).toHaveLength(probes);
+		expect(bodies()).toHaveLength(1);
+	}, 60_000);
+
+	it("[QK:OPENCLAW-ROUNDTRIP-HOME-ACK-LOST] a lost ACK stays unknown on the Home with do-not-resend in the shown text; a later separate send lands once without replaying it; the close reads unknown", async () => {
+		fs.writeFileSync(flag("drop-ack"), "");
+		const lost = runEntry(claim({ target: peer, message: "ack-lost" }));
+		expect(lost.code, `${lost.stdout}\n${lost.stderr}`).toBe(4);
+		expect(classifyEntryResult(lost)).toMatchObject({
+			outcome: "dispatch-reported-error",
+			text: expect.stringContaining("do not resend"),
+		});
+		expect(receiptOf(lost)).toMatchObject({ handoff: "unknown", homePermit: "unknown" });
+		expect(accepted()).toHaveLength(1);
+		expect(scan()).toEqual({ active: 0, unknown: 1 });
+		fs.rmSync(flag("drop-ack"));
+		const later = runEntry(claim({ message: "separate" }));
+		expect(later.code, `${later.stdout}\n${later.stderr}`).toBe(0);
+		expect(receiptOf(later)).toMatchObject({ handoff: "accepted", homePermit: "released" });
+		expect(bodies()).toHaveLength(1);
+		expect(accepted()).toHaveLength(1);
+		expect(scan()).toEqual({ active: 0, unknown: 1 });
+		stage("begin-close");
+		expect(() => stage("finish-close")).toThrow("openclaw-home-permit-unknown");
+	}, 60_000);
+
+	it("[QK:OPENCLAW-ROUNDTRIP-HOME-PARALLEL] two sends from one Home are admitted together and both land", async () => {
+		fs.writeFileSync(flag("hold"), "");
+		const both = [startEntry(claim({ message: "first" })), startEntry(claim({ message: "second" }))];
+		try {
+			await entered(2);
+			expect(scan()).toEqual({ active: 2, unknown: 0 });
+		} finally {
+			fs.writeFileSync(flag("release"), "");
+		}
+		for (const r of await Promise.all(both)) {
+			expect(r.code, `${r.stdout}\n${r.stderr}`).toBe(0);
+			expect(receiptOf(r)).toMatchObject({ handoff: "accepted", homePermit: "released" });
+		}
+		expect(bodies()).toHaveLength(2);
+		expect(scan()).toEqual({ active: 0, unknown: 0 });
+	}, 60_000);
+
+	it("[QK:OPENCLAW-ROUNDTRIP-HOME-SETTLE-FAILED] a settlement that fails after delivery keeps the delivered receipt and exit and says do-not-resend; here its claim remains active and blocks the close", async () => {
+		fs.writeFileSync(flag("hold"), "");
+		const running = startEntry(claim());
+		try {
+			await entered(1);
+			fs.chmodSync(path.join(permit, "sends"), 0o500);
+		} finally {
+			fs.writeFileSync(flag("release"), "");
+		}
+		const r = await running;
+		fs.chmodSync(path.join(permit, "sends"), 0o700);
+		expect(r.code, `${r.stdout}\n${r.stderr}`).toBe(0);
+		expect(classifyEntryResult(r)).toMatchObject({
+			outcome: "dispatched",
+			text: expect.stringMatching(/Home permit settlement failed[\s\S]*do not resend/),
+		});
+		expect(receiptOf(r)).toMatchObject({ handoff: "accepted", homePermit: "settlement-failed" });
+		expect(bodies()).toHaveLength(1);
+		expect(scan()).toEqual({ active: 1, unknown: 0 });
+		stage("begin-close");
+		expect(() => stage("finish-close")).toThrow("openclaw-home-permit-busy");
 	}, 60_000);
 });

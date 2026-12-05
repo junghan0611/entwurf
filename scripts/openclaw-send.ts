@@ -17,19 +17,25 @@
  * EXIT CONTRACT (stdout carries a JSON receipt line only where named; remote-pair numbering):
  *   0 dispatched, the dispatch did not report an error — receipt
  *   4 dispatched, the dispatch reported an error — receipt
- *   3 refused by scope (`openclaw-scope-not-declared`) or record join
- *     (`openclaw-sender-not-citizen`), no dispatch ran — receipt
+ *   3 refused by scope (`openclaw-scope-not-declared`), record join
+ *     (`openclaw-sender-not-citizen`) or a provisioned sender Home's admission
+ *     (`openclaw-home-not-admitted`), no dispatch ran — receipt
  *   2 --decl is not this host's declaration, the declaration is absent/broken, or the claim is
  *     invalid; no dispatch ran — `{kind:"invalid"}` receipt; wrong argv is also 2 with usage on
  *     stderr and no receipt
  *   1 an uncaught dispatch/store throw (crash, don't warn) — no receipt; the plugin reads it as
  *     indeterminate
+ *
+ * Home admission: the sender's staged Home permit (`admitOpenclawSend`) is asked after the join and
+ * before the replyable probe. An unprovisioned Home writes nothing and its receipt bytes are as
+ * before; a provisioned one adds `handoff`/`homePermit` to a dispatched receipt and keeps an unknown
+ * claim (see pi-extensions/lib/openclaw-send.ts).
  */
 
 import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { nativePushPaused } from "../pi-extensions/lib/entwurf-v2-contract.ts";
-import { runAndRenderEntwurfV2FromSurface } from "../pi-extensions/lib/entwurf-v2-surface.ts";
+import { runEntwurfV2HandoffFromSurface } from "../pi-extensions/lib/entwurf-v2-surface.ts";
 import {
 	defaultMetaSessionsDir,
 	listAllMetaIdentities,
@@ -42,6 +48,7 @@ import {
 	openclawCitizensPath,
 	readOpenclawCitizens,
 } from "../pi-extensions/lib/openclaw-citizens.ts";
+import { admitOpenclawSend } from "../pi-extensions/lib/openclaw-home-permit.ts";
 import {
 	OPENCLAW_BACKEND,
 	type OpenclawClaim,
@@ -88,6 +95,7 @@ const receipt = await receiveOpenclawClaim(claim, decl, {
 		if (nativePushPaused(OPENCLAW_BACKEND)) return false;
 		return (await resolveNativePushAdapter(OPENCLAW_BACKEND).probe(record.nativeSessionId)).status === "alive";
 	},
-	dispatch: (params, sender) => runAndRenderEntwurfV2FromSurface(params, { senderProvider: () => sender }),
+	dispatch: (params, sender) => runEntwurfV2HandoffFromSurface(params, { senderProvider: () => sender }),
+	admit: (scope, agentId) => admitOpenclawSend(dir, scope, agentId),
 });
 emit(receipt);

@@ -7,12 +7,16 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { certifyActiveStoreDir, upsertMetaSession } from "./meta-session.ts";
 import { birthOpenclawCitizen } from "./openclaw-birth.ts";
+import { parseOpenclawCitizensDeclaration } from "./openclaw-citizens.ts";
 import {
 	admitOpenclawBirth,
+	admitOpenclawSend,
 	type OpenclawHomePermitState,
 	openclawHomePermitPath,
+	scanOpenclawHomeSends,
 	stageOpenclawHomePhase,
 } from "./openclaw-home-permit.ts";
+import { type OpenclawRecordView, parseOpenclawClaim, receiveOpenclawClaim } from "./openclaw-send.ts";
 
 const repo = fileURLToPath(new URL("../../", import.meta.url));
 const initial: OpenclawHomePermitState = {
@@ -38,16 +42,23 @@ afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
 const stateFile = () => path.join(home, "state.json");
 const readState = (): OpenclawHomePermitState => JSON.parse(fs.readFileSync(stateFile(), "utf8"));
+/** A provisioned Home: its state and the real `sends/` directory outbound claims live in. */
 function provision(s = initial) {
-	fs.mkdirSync(home, { recursive: true });
+	fs.mkdirSync(path.join(home, "sends"), { recursive: true });
 	fs.writeFileSync(stateFile(), JSON.stringify(s));
 }
 // Only the test acts as a co-operating admin. There is no product admin command.
-function phase(command: Parameters<typeof stageOpenclawHomePhase>[1]) {
+function phase(command: { kind: "begin-close" } | { kind: "finish-close" } | { kind: "reopen"; generation: string }) {
 	const lock = path.join(home, "transition");
 	fs.mkdirSync(lock);
 	try {
-		const updated = stageOpenclawHomePhase(readState(), command);
+		// A close scans `sends/` only after its `closing` is published: the state read here says so.
+		const updated = stageOpenclawHomePhase(
+			readState(),
+			command.kind === "finish-close"
+				? { kind: "finish-close", sends: scanOpenclawHomeSends(store, scope, "one") }
+				: command,
+		);
 		const pending = path.join(home, "fixture-write");
 		fs.writeFileSync(pending, JSON.stringify(updated), { flag: "wx" });
 		fs.renameSync(pending, stateFile());
@@ -300,7 +311,7 @@ describe("staged OpenClaw Home birth permit", () => {
 		expect(cli.trace()).toEqual([]);
 		expect(fs.existsSync(store)).toBe(false);
 		expect(readState()).toMatchObject({ phase: "open", claim: { kind: "active" } });
-		expect(fs.readdirSync(home).sort()).toEqual(["state.json", "transition"]);
+		expect(fs.readdirSync(home).sort()).toEqual(["sends", "state.json", "transition"]);
 		const next = await cli.birth("agent:one:old");
 		expect(next.stderr).toContain("openclaw-home-permit-transition-busy-or-unknown");
 		expect(cli.trace()).toEqual([]);
@@ -381,5 +392,272 @@ describe("staged OpenClaw Home birth permit", () => {
 		fs.mkdirSync(path.join(home, "transition"));
 		expect(() => admitOpenclawBirth(alias, scope, "one")).toThrow("openclaw-home-permit-transition-busy-or-unknown");
 		expect(readState()).toEqual(initial);
+	});
+});
+
+describe("staged OpenClaw Home outbound send claims (option B)", () => {
+	const sendsDir = () => path.join(home, "sends");
+	const claims = () => fs.readdirSync(sendsDir()).sort();
+	const scan = () => scanOpenclawHomeSends(store, scope, "one");
+	const admit = (afterClaim?: () => void) => admitOpenclawSend(store, scope, "one", { afterClaim });
+	const publish = (s: OpenclawHomePermitState) => {
+		const pending = path.join(home, "fixture-publish");
+		fs.writeFileSync(pending, JSON.stringify(s), { flag: "wx" });
+		fs.renameSync(pending, stateFile());
+	};
+
+	it("[QK:OPENCLAW-HOME-SEND-UNPROVISIONED] no Home directory admits nothing and writes nothing; a present Home missing a piece fails closed, never legacy", () => {
+		fs.mkdirSync(store);
+		expect(admit()).toBeNull();
+		expect(fs.readdirSync(root)).toEqual(["meta-sessions"]);
+		fs.mkdirSync(path.dirname(home));
+		expect(admit()).toBeNull();
+		fs.mkdirSync(home);
+		expect(() => admit()).toThrow("openclaw-home-permit-state-unreadable");
+		fs.writeFileSync(stateFile(), JSON.stringify(initial));
+		expect(() => admit()).toThrow("openclaw-home-permit-sends-unprovisioned");
+		fs.symlinkSync(root, sendsDir(), "dir");
+		expect(() => admit()).toThrow("openclaw-home-permit-sends-directory-invalid");
+		expect(fs.readdirSync(home).sort()).toEqual(["sends", "state.json"]);
+	});
+
+	it("[QK:OPENCLAW-HOME-SEND-PARALLEL] sends from one Home hold claims side by side, with no guard; a close is busy until both settle", () => {
+		provision();
+		const a = admit()!;
+		const b = admit()!;
+		expect(claims()).toHaveLength(2);
+		expect(fs.existsSync(path.join(home, "transition"))).toBe(false);
+		expect(scan()).toEqual({ active: 2, unknown: 0 });
+		phase({ kind: "begin-close" });
+		expect(() => phase({ kind: "finish-close" })).toThrow("openclaw-home-permit-busy");
+		expect(() => admit()).toThrow("openclaw-home-permit-closing");
+		a.settle("released");
+		expect(() => phase({ kind: "finish-close" })).toThrow("openclaw-home-permit-busy");
+		b.settle("released");
+		expect(claims()).toEqual([]);
+		phase({ kind: "finish-close" });
+		expect(readState().phase).toBe("closed");
+		expect(() => admit()).toThrow("openclaw-home-permit-closed");
+	});
+
+	it("[QK:OPENCLAW-HOME-SEND-CLOSE-RACE] both orders around a close: closing first refuses before any claim; a claim first is seen by the close scan and the late send refuses itself on the re-read", () => {
+		provision();
+		let seen: unknown;
+		expect(() =>
+			admit(() => {
+				// The close publishes `closing` after this claim exists, then scans.
+				phase({ kind: "begin-close" });
+				seen = scan();
+				expect(() => phase({ kind: "finish-close" })).toThrow("openclaw-home-permit-busy");
+			}),
+		).toThrow("openclaw-home-permit-closing");
+		expect(seen).toEqual({ active: 1, unknown: 0 });
+		expect(claims()).toEqual([]);
+		phase({ kind: "finish-close" });
+		expect(readState().phase).toBe("closed");
+		fs.rmSync(home, { recursive: true });
+		provision();
+		phase({ kind: "begin-close" });
+		let entered = false;
+		expect(() =>
+			admit(() => {
+				entered = true;
+			}),
+		).toThrow("openclaw-home-permit-closing");
+		expect(entered).toBe(false);
+		expect(claims()).toEqual([]);
+	});
+
+	it("[QK:OPENCLAW-HOME-SEND-RECHECK-FAIL-CLOSED] state missing, partial or regenerated between the two reads refuses and withdraws only this claim; never read as unprovisioned", () => {
+		provision();
+		const keep = admit()!;
+		const kept = claims();
+		const cells: [() => void, string][] = [
+			[() => fs.rmSync(stateFile()), "openclaw-home-permit-state-unreadable"],
+			[() => fs.writeFileSync(stateFile(), '{"v":1,'), "openclaw-home-permit-state-unreadable"],
+			[() => publish({ ...initial, generation: nextGeneration }), "openclaw-home-permit-generation-changed"],
+		];
+		for (const [between, refusal] of cells) {
+			expect(() => admit(between)).toThrow(refusal);
+			expect(claims()).toEqual(kept);
+			fs.rmSync(stateFile(), { force: true });
+			publish(initial);
+		}
+		keep.settle("released");
+		expect(claims()).toEqual([]);
+	});
+
+	it("[QK:OPENCLAW-HOME-SEND-UNKNOWN-KEPT] an unknown settlement stays after a later send succeeds, blocks the close, and settles once", () => {
+		provision();
+		const lost = admit()!;
+		const later = admit()!;
+		lost.settle("unknown");
+		expect(() => lost.settle("released")).toThrow("openclaw-home-permit-send-already-settled");
+		later.settle("released");
+		const left = claims();
+		expect(left).toHaveLength(1);
+		expect(JSON.parse(fs.readFileSync(path.join(sendsDir(), left[0]), "utf8"))).toMatchObject({ kind: "unknown" });
+		const another = admit()!;
+		another.settle("released");
+		expect(scan()).toEqual({ active: 0, unknown: 1 });
+		phase({ kind: "begin-close" });
+		expect(() => phase({ kind: "finish-close" })).toThrow("openclaw-home-permit-unknown");
+		expect(claims()).toEqual(left);
+	});
+
+	it("[QK:OPENCLAW-HOME-SEND-SCAN-FAIL-CLOSED] a close scan never reads a symlink, a foreign, temporary, partial or mismatched entry, or a read error as empty, and deletes nothing", () => {
+		provision();
+		const token = "00000000-0000-4000-8000-0000000000aa";
+		const owner = { pid: process.pid, startKey: "linux:1", host: "h" };
+		const good = { v: 1, kind: "active", token, generation: initial.generation, owner };
+		const cells: [string, () => void, string][] = [
+			["foreign", () => fs.writeFileSync(path.join(sendsDir(), "note.txt"), "x"), "sends-entry-invalid"],
+			[
+				"temporary",
+				() => fs.writeFileSync(path.join(sendsDir(), `${token}.json.${token}.tmp`), "{}"),
+				"sends-entry-invalid",
+			],
+			["partial", () => fs.writeFileSync(path.join(sendsDir(), `${token}.json`), ""), "sends-unreadable"],
+			[
+				"mismatched",
+				() =>
+					fs.writeFileSync(
+						path.join(sendsDir(), `${token}.json`),
+						JSON.stringify({ ...good, token: "00000000-0000-4000-8000-0000000000bb" }),
+					),
+				"send-claim-invalid",
+			],
+			["directory", () => fs.mkdirSync(path.join(sendsDir(), `${token}.json`)), "sends-entry-invalid"],
+			[
+				"symlink entry",
+				() => {
+					const real = path.join(root, "elsewhere.json");
+					fs.writeFileSync(real, JSON.stringify(good));
+					fs.symlinkSync(real, path.join(sendsDir(), `${token}.json`));
+				},
+				"sends-entry-invalid",
+			],
+			[
+				"symlinked sends",
+				() => {
+					fs.rmSync(sendsDir(), { recursive: true });
+					fs.mkdirSync(path.join(root, "other-sends"));
+					fs.symlinkSync(path.join(root, "other-sends"), sendsDir(), "dir");
+				},
+				"sends-directory-invalid",
+			],
+			["unreadable", () => fs.chmodSync(sendsDir(), 0o000), "sends-unreadable"],
+		];
+		for (const [name, plant, refusal] of cells) {
+			fs.rmSync(sendsDir(), { recursive: true, force: true });
+			fs.mkdirSync(sendsDir());
+			plant();
+			const before = fs.lstatSync(sendsDir()).isSymbolicLink() ? "symlink" : "dir";
+			try {
+				expect(() => scan(), name).toThrow(refusal);
+			} finally {
+				if (before === "dir") fs.chmodSync(sendsDir(), 0o700);
+			}
+			if (before === "dir") expect(fs.readdirSync(sendsDir()).length, name).toBe(name === "unreadable" ? 0 : 1);
+		}
+		fs.rmSync(sendsDir(), { recursive: true, force: true });
+		fs.mkdirSync(sendsDir());
+		fs.writeFileSync(path.join(sendsDir(), `${token}.json`), JSON.stringify(good));
+		expect(scan()).toEqual({ active: 1, unknown: 0 });
+	});
+});
+
+describe("staged OpenClaw Home outbound send: identity under the claim and the close scan's own path", () => {
+	it("[QK:OPENCLAW-SEND-REJOIN-AFTER-ADMIT] a join from before the admission cannot carry its old address under a new generation's claim: refused before any describe or dispatch, own claim released", async () => {
+		provision();
+		const decl = parseOpenclawCitizensDeclaration(
+			JSON.stringify({
+				version: 1,
+				gateways: [{ scope, url: "ws://127.0.0.1:1" }],
+				allow: [{ scope, agentId: "one", sessionKey: "agent:one:old" }],
+			}),
+		);
+		const old: OpenclawRecordView = {
+			gardenId: "20261205T120000-0a0a0a",
+			backend: "openclaw",
+			nativeSessionId: "openclaw:test:agent:one:old",
+			cwd,
+		};
+		const send = parseOpenclawClaim(
+			JSON.stringify({
+				v: 1,
+				scope,
+				agentId: "one",
+				sessionKey: "agent:one:old",
+				target: "20261015T085719-9fc008",
+				message: "m",
+				wantsReply: false,
+			}),
+		);
+		const cells: { pause: () => OpenclawRecordView[]; reason: string; detail: RegExp }[] = [
+			{
+				// Paused before admission: the old Home closes, its record is withdrawn, a new
+				// generation opens and the same key is born again under a new garden id.
+				pause: () => {
+					phase({ kind: "begin-close" });
+					phase({ kind: "finish-close" });
+					phase({ kind: "reopen", generation: nextGeneration });
+					return [{ ...old, gardenId: "20261205T130000-0b0b0b" }];
+				},
+				reason: "openclaw-home-not-admitted",
+				detail: /20261205T120000-0a0a0a → 20261205T130000-0b0b0b/,
+			},
+			{ pause: () => [], reason: "openclaw-sender-not-citizen", detail: /no record carries/ },
+		];
+		for (const cell of cells) {
+			let listed: readonly OpenclawRecordView[] = [old];
+			const effects: string[] = [];
+			const r = await receiveOpenclawClaim(send, decl, {
+				listIdentities: () => {
+					effects.push("list");
+					return listed;
+				},
+				admit: (s, a) => {
+					listed = cell.pause();
+					return admitOpenclawSend(store, s, a);
+				},
+				replyable: async () => {
+					effects.push("describe");
+					return true;
+				},
+				dispatch: async () => {
+					effects.push("dispatch");
+					throw new Error("test: no dispatch expected");
+				},
+			});
+			expect(r, cell.reason).toMatchObject({
+				kind: "rejected",
+				reason: cell.reason,
+				detail: expect.stringMatching(cell.detail),
+			});
+			expect(effects, cell.reason).toEqual(["list", "list"]);
+			expect(scanOpenclawHomeSends(store, scope, "one"), cell.reason).toEqual({ active: 0, unknown: 0 });
+		}
+		expect(readState()).toMatchObject({ phase: "open", generation: nextGeneration });
+	});
+
+	it("[QK:OPENCLAW-HOME-SEND-SCAN-HOME-VALIDATED] the close scan validates the permit root and Home as real directories, like admission: absent or symlinked is not ready, never empty", () => {
+		expect(() => scanOpenclawHomeSends(store, scope, "one")).toThrow("openclaw-home-permit-home-unprovisioned");
+		const permits = path.dirname(home);
+		const aside = (from: string, to: string) => {
+			fs.renameSync(from, to);
+			fs.symlinkSync(to, from, "dir");
+		};
+		provision();
+		aside(home, path.join(root, "real-home"));
+		expect(() => scanOpenclawHomeSends(store, scope, "one")).toThrow("openclaw-home-permit-directory-invalid");
+		expect(() => admitOpenclawSend(store, scope, "one")).toThrow("openclaw-home-permit-directory-invalid");
+		fs.unlinkSync(home);
+		fs.renameSync(path.join(root, "real-home"), home);
+		expect(scanOpenclawHomeSends(store, scope, "one")).toEqual({ active: 0, unknown: 0 });
+		aside(permits, path.join(root, "real-permits"));
+		expect(() => scanOpenclawHomeSends(store, scope, "one")).toThrow("openclaw-home-permit-directory-invalid");
+		expect(() => admitOpenclawSend(store, scope, "one")).toThrow("openclaw-home-permit-directory-invalid");
+		expect(fs.readdirSync(path.join(root, "real-permits", path.basename(home), "sends"))).toEqual([]);
 	});
 });

@@ -3538,7 +3538,7 @@ let manifestCount: number;
 		"mux-resume-call": 21,
 		"resume-cli": 64,
 		"resume-in-place": 11,
-		openclaw: 48,
+		openclaw: 66,
 		"probe-ordering": 1,
 		"release-gate": 21,
 		"remote-pair-display": 3,
