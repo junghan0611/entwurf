@@ -7,7 +7,9 @@
  * or by the fresh composition for a key it just created. The plugin and the send entry never write
  * a record: a session must be a citizen BEFORE it speaks, or it has no address to be answered at.
  *
- * Order (each step refuses by name, nothing written before the last):
+ * Order (each step refuses by name; no V3 record is written before the last).
+ * A staged Home may write a permit sidecar before admission checks; a failed sidecar
+ * publish or guard release is not a zero-write result and is not safe to retry.
  *  1. the key is inside the operator's scope declaration;
  *  2. the declared Gateway knows the key — the receive adapter's own `sessions.describe` probe,
  *     so birth and delivery read liveness through one surface (`alive` only; `dead` and
@@ -35,6 +37,7 @@ import {
 	parseOpenclawNativeSessionId,
 	selectOpenclawScope,
 } from "./openclaw-citizens.ts";
+import type { OpenclawBirthPermit } from "./openclaw-home-permit.ts";
 
 export interface OpenclawBirthInput {
 	scope: string;
@@ -43,6 +46,8 @@ export interface OpenclawBirthInput {
 }
 
 export interface OpenclawBirthDeps {
+	/** Unprovisioned Homes return null and write no permit state. */
+	admit?: (scope: string, agentId: string) => OpenclawBirthPermit | null;
 	readDeclaration: () => OpenclawCitizensDeclaration | null;
 	/** The active records — including ones whose key has left the declaration (#160 S6 §7 (2)). */
 	listIdentities: () => readonly OpenclawHomeRecord[];
@@ -78,7 +83,63 @@ export async function birthOpenclawCitizen(
 	// Composing validates scope/agentId/key grammar; the parse confirms the round trip.
 	const nativeSessionId = composeOpenclawNativeSessionId(input.scope, m[1], input.sessionKey);
 	const id = parseOpenclawNativeSessionId(nativeSessionId);
+	const permit = deps.admit?.(id.scope, id.agentId);
+	if (!permit) return finishBirth(input, deps, nativeSessionId, id);
 
+	const progress: { outcome: Parameters<OpenclawBirthPermit["settle"]>[0]; gardenId?: string } = {
+		outcome: "no-write",
+	};
+	let result: OpenclawBirthResult;
+	try {
+		result = await finishBirth(input, deps, nativeSessionId, id, (effect) =>
+			permit.commit(() => {
+				progress.outcome = "unknown";
+				const written = effect();
+				progress.gardenId = written.gardenId;
+				progress.outcome = "committed";
+				return written;
+			}),
+		);
+	} catch (error) {
+		const observed = progress.gardenId
+			? `record ${progress.gardenId} written`
+			: progress.outcome === "unknown"
+				? "record commit outcome unknown"
+				: "no record write attempted";
+		try {
+			permit.settle(progress.outcome);
+		} catch (settleError) {
+			throw new OpenclawBirthError(`openclaw-birth: ${observed}; permit settlement failed; do not retry`, {
+				cause: new AggregateError([error, settleError]),
+			});
+		}
+		if (progress.outcome !== "no-write") {
+			throw new OpenclawBirthError(`openclaw-birth: ${observed}; do not retry`, { cause: error });
+		}
+		throw error;
+	}
+	try {
+		permit.settle("committed");
+	} catch (error) {
+		throw new OpenclawBirthError(
+			`openclaw-birth: record ${result.gardenId} written; permit settlement failed; do not retry`,
+			{
+				cause: error,
+			},
+		);
+	}
+	return result;
+}
+
+async function finishBirth(
+	input: OpenclawBirthInput,
+	deps: OpenclawBirthDeps,
+	nativeSessionId: string,
+	id: ReturnType<typeof parseOpenclawNativeSessionId>,
+	commit: (effect: () => ReturnType<OpenclawBirthDeps["upsert"]>) => ReturnType<OpenclawBirthDeps["upsert"]> = (
+		effect,
+	) => effect(),
+): Promise<OpenclawBirthResult> {
 	const decl = deps.readDeclaration();
 	if (decl === null) {
 		throw new OpenclawBirthError(
@@ -119,6 +180,6 @@ export async function birthOpenclawCitizen(
 		);
 	}
 
-	const written = deps.upsert(nativeSessionId, input.cwd);
+	const written = commit(() => deps.upsert(nativeSessionId, input.cwd));
 	return { action: written.action, gardenId: written.gardenId, nativeSessionId, cwd: input.cwd };
 }

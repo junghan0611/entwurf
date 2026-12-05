@@ -453,6 +453,96 @@
 			"timeoutSeconds": 600,
 			"signature": "[QK:OPENCLAW-BIRTH-PROBE-REFUSES]",
 			"signatureSource": "pi-extensions/lib/openclaw-birth.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-HOME-PERMIT-BIRTH-CLOSING",
+			"title": "production birth skips Home admission entirely",
+			"subject": "scripts/openclaw-birth.ts",
+			"find": ["admit: (scope, agentId) => admitOpenclawBirth(dir, scope, agentId),"],
+			"replace": ["admit: () => null,"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-HOME-PERMIT-BIRTH-CLOSING]",
+			"signatureSource": "pi-extensions/lib/openclaw-home-permit.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-HOME-PERMIT-BIRTH-HELD",
+			"title": "the staged close model can finish while a birth owns the Home",
+			"subject": "pi-extensions/lib/openclaw-home-permit.ts",
+			"find": ["if (state.claim) return fail(state.claim.kind === \"unknown\" ? \"unknown\" : \"busy\");"],
+			"replace": ["if (state.claim?.kind === \"unknown\") return fail(\"unknown\");"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-HOME-PERMIT-BIRTH-HELD]",
+			"signatureSource": "pi-extensions/lib/openclaw-home-permit.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-HOME-PERMIT-BIRTH-UNKNOWN",
+			"title": "settlement drops the claim even if the commit outcome was unknown",
+			"subject": "pi-extensions/lib/openclaw-home-permit.ts",
+			"find": ["claim: outcome === \"unknown\" ? { ...ticket.claim, kind: \"unknown\" } : null"],
+			"replace": ["claim: null"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-HOME-PERMIT-BIRTH-UNKNOWN]",
+			"signatureSource": "pi-extensions/lib/openclaw-home-permit.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-HOME-PERMIT-GENERATION",
+			"title": "an old holder skips the generation check after reopen",
+			"subject": "pi-extensions/lib/openclaw-home-permit.ts",
+			"find": ["if (state.generation !== ticket.generation) return fail(\"generation-changed\");"],
+			"replace": ["// generation check removed"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-HOME-PERMIT-GENERATION]",
+			"signatureSource": "pi-extensions/lib/openclaw-home-permit.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-HOME-PERMIT-PROVISIONING",
+			"title": "the same physical store reached by an alias selects a different Home permit",
+			"subject": "pi-extensions/lib/openclaw-home-permit.ts",
+			"find": ["return requireCanonicalDirectory(candidate);"],
+			"replace": ["return candidate;"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-HOME-PERMIT-PROVISIONING]",
+			"signatureSource": "pi-extensions/lib/openclaw-home-permit.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-HOME-PERMIT-STORE-UNRESOLVED",
+			"title": "a failed realpath for a present store alias is taken as a legacy Home at the alias name",
+			"subject": "pi-extensions/lib/openclaw-home-permit.ts",
+			"find": ["return requireCanonicalDirectory(candidate);"],
+			"replace": [
+				"try { return requireCanonicalDirectory(candidate); } catch (err) { if (enoent(err)) return candidate; throw err; }"
+			],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-HOME-PERMIT-STORE-UNRESOLVED]",
+			"signatureSource": "pi-extensions/lib/openclaw-home-permit.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-HOME-PERMIT-ADMISSION-PARTIAL",
+			"title": "guard release failure after publishing the active claim loses the admission partial-state diagnostic",
+			"subject": "pi-extensions/lib/openclaw-home-permit.ts",
+			"find": ["if (published && error instanceof OpenclawHomePermitGuardReleaseError) {"],
+			"replace": ["if (false) {"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-HOME-PERMIT-ADMISSION-PARTIAL]",
+			"signatureSource": "pi-extensions/lib/openclaw-home-permit.test.ts"
+		},
+		{
+			"claim": "OPENCLAW-HOME-PERMIT-PUBLISH-RESIDUE",
+			"title": "an uncertain state publish releases the guard despite leaving temp state behind",
+			"subject": "pi-extensions/lib/openclaw-home-permit.ts",
+			"find": ["if (!(error instanceof OpenclawHomePermitPublishError)) releaseGuard(transaction, { error });"],
+			"replace": ["releaseGuard(transaction, { error });"],
+			"gate": ["bash", "run.sh", "check-openclaw-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:OPENCLAW-HOME-PERMIT-PUBLISH-RESIDUE]",
+			"signatureSource": "pi-extensions/lib/openclaw-home-permit.test.ts"
 		}
 	]
 }

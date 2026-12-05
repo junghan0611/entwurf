@@ -22,6 +22,7 @@ import {
 import { resolveNativePushAdapter } from "../pi-extensions/lib/native-push/adapter.ts";
 import { birthOpenclawCitizen } from "../pi-extensions/lib/openclaw-birth.ts";
 import { openclawCitizensPath, readOpenclawCitizens } from "../pi-extensions/lib/openclaw-citizens.ts";
+import { admitOpenclawBirth } from "../pi-extensions/lib/openclaw-home-permit.ts";
 import { OPENCLAW_BACKEND } from "../pi-extensions/lib/openclaw-send.ts";
 
 const USAGE =
@@ -35,6 +36,7 @@ if (args.length !== 6 || flags.size !== 3 || !wanted.every((f) => typeof flags.g
 	process.exit(2);
 }
 
+const dir = defaultMetaSessionsDir();
 const result = await birthOpenclawCitizen(
 	{
 		scope: flags.get("--scope") as string,
@@ -42,20 +44,18 @@ const result = await birthOpenclawCitizen(
 		cwd: flags.get("--cwd") as string,
 	},
 	{
+		admit: (scope, agentId) => admitOpenclawBirth(dir, scope, agentId),
 		readDeclaration: () => readOpenclawCitizens(openclawCitizensPath()),
 		// The strict store-wide listing: a duplicate or unreadable neighbour throws (exit 1).
-		listIdentities: () => {
-			const dir = defaultMetaSessionsDir();
-			return listAllMetaIdentities(readActiveStoreEntries(dir), makeStoreRecordReader(dir), { mode: "strict" })
-				.identities;
-		},
+		listIdentities: () =>
+			listAllMetaIdentities(readActiveStoreEntries(dir), makeStoreRecordReader(dir), { mode: "strict" }).identities,
 		probe: async (nativeSessionId) => {
 			const p = await resolveNativePushAdapter(OPENCLAW_BACKEND).probe(nativeSessionId);
 			if (p.status !== "alive") return p;
 			return { status: "alive", deskPin: p.route.backend === "openclaw" ? (p.route.deskPin ?? "unknown") : "unknown" };
 		},
 		upsert: (nativeSessionId, cwd) => {
-			const r = upsertMetaSession({ input: { backend: OPENCLAW_BACKEND, nativeSessionId, cwd } });
+			const r = upsertMetaSession({ dir, input: { backend: OPENCLAW_BACKEND, nativeSessionId, cwd } });
 			return { action: r.action, gardenId: r.record.gardenId };
 		},
 	},
