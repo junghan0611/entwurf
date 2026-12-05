@@ -271,7 +271,7 @@ expect_red() {
   run_doctor
   if [ "$DOC_RC" -eq 0 ]; then
     bad "mutation '$label' did NOT turn the doctor red (exit 0)"
-  elif printf '%s\n' "$DOC_OUT" | grep -qF "$needle"; then
+  elif printf '%s\n' "$DOC_OUT" | grep -F "$needle" >/dev/null; then
     ok "mutation '$label' → FAIL naming its own cause"
   else
     bad "mutation '$label' turned red for the WRONG reason (want: $needle):"$'\n'"$(printf '%s\n' "$DOC_OUT" | grep -E '^  (FAIL|WARN)' | sed 's/^/        /')"
@@ -281,7 +281,7 @@ expect_red() {
 # --- 3. CONTROL: the healthy fixture must PASS -------------------------------
 echo "[control] healthy install"
 run_doctor
-if [ "$DOC_RC" -eq 0 ] && printf '%s\n' "$DOC_OUT" | grep -q 'meta-bridge doctor: PASS'; then
+if [ "$DOC_RC" -eq 0 ] && printf '%s\n' "$DOC_OUT" | grep 'meta-bridge doctor: PASS' >/dev/null; then
   ok "healthy fixture reaches doctor PASS (exit 0)"
 else
   bad "healthy fixture did NOT reach PASS (exit $DOC_RC):"$'\n'"$(printf '%s\n' "$DOC_OUT" | grep -E '^  (FAIL|WARN)' | sed 's/^/        /')"
@@ -297,7 +297,7 @@ for claim in \
   'live bridge command DELIVERS' \
   'seeded meta-sender identity joined'
 do
-  if printf '%s\n' "$DOC_OUT" | grep -qF "$claim"; then ok "control claim present: $claim"; else bad "control run never made the claim: $claim"; fi
+  if printf '%s\n' "$DOC_OUT" | grep -F "$claim" >/dev/null; then ok "control claim present: $claim"; else bad "control run never made the claim: $claim"; fi
 done
 
 # --- 4. MUTATIONS ------------------------------------------------------------
@@ -781,9 +781,9 @@ DOC_ARGS=(--plugin-runtime "$ACTIVE")
 # P1 — the plugin wiring the installer wrote is certified: PASS, and the doctor names its mode.
 # The [QK:] token lives on the `bad` line only (see M9b).
 run_doctor
-if [ "$DOC_RC" -eq 0 ] && printf '%s\n' "$DOC_OUT" | grep -q 'meta-bridge doctor: PASS' \
-   && printf '%s\n' "$DOC_OUT" | grep -qF "mode: plugin-runtime $ACTIVE (activation ledger)" \
-   && printf '%s\n' "$DOC_OUT" | grep -qF 'live mcpServers.entwurf-bridge equals desired_mcp()'; then
+if [ "$DOC_RC" -eq 0 ] && printf '%s\n' "$DOC_OUT" | grep 'meta-bridge doctor: PASS' >/dev/null \
+   && printf '%s\n' "$DOC_OUT" | grep -F "mode: plugin-runtime $ACTIVE (activation ledger)" >/dev/null \
+   && printf '%s\n' "$DOC_OUT" | grep -F 'live mcpServers.entwurf-bridge equals desired_mcp()' >/dev/null; then
   ok "plugin-runtime wiring reaches doctor PASS through the activation ledger, and the doctor names that mode"
 else
   bad "[QK:DOCTOR-PLUGIN-MODE-GREEN] the plugin activation's absolute wiring did NOT reach PASS (exit $DOC_RC):"$'\n'"$(printf '%s\n' "$DOC_OUT" | grep -E '^  (FAIL|WARN)|mode:' | sed 's/^/        /')"
@@ -815,7 +815,7 @@ for claim in \
   '[meta-record store]' \
   '[live Claude MCP owner join]'
 do
-  if printf '%s\n' "$DOC_OUT" | sed -n '/expectation mode refused: doctor-plugin-runtime-unadmitted/,$p' | grep -qF "$claim"; then
+  if printf '%s\n' "$DOC_OUT" | sed -n '/expectation mode refused: doctor-plugin-runtime-unadmitted/,$p' | grep -F "$claim" >/dev/null; then
     ok "after the mode refusal the doctor still reports: $claim"
   else
     bad "after the mode refusal the doctor never reported: $claim"
