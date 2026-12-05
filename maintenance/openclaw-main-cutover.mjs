@@ -10,29 +10,29 @@ import {
 import {
 	checkOpenclawHome,
 	openclawCitizensPath,
+	parseOpenclawNativeSessionId,
 	readOpenclawCitizens,
 } from "../mcp/entwurf-bridge/dist/pi-extensions/lib/openclaw-citizens.js";
 
 const [gid, digest, ...extra] = process.argv.slice(2);
-if (extra.length || gid !== "20261201T060723-afb809" || !/^[a-f0-9]{64}$/.test(digest ?? ""))
-	throw Error("expected exact legacy GPT garden id and independently measured V3 sha256");
-const scope = "oracle-native",
-	agent = "gpt",
-	key = "agent:gpt:entwurf";
+if (extra.length || !/^\d{8}T\d{6}-[a-f0-9]{6}$/.test(gid ?? "") || !/^[a-f0-9]{64}$/.test(digest ?? ""))
+	throw Error("expected the exact garden id to retire and the independently measured V3 sha256 of its record");
+const dir = defaultMetaSessionsDir();
+const cert = certifyActiveStoreDir(dir);
+if (cert.defects.length) throw Error("uncertified active store");
+const row = cert.records.find((r) => r.identity.gardenId === gid);
+if (row?.identity.backend !== "openclaw") throw Error("expected one exact openclaw record");
+// The record names its own Home; nothing about the target is taken from argv but its id.
+const { scope, agentId: agent, sessionKey: key } = parseOpenclawNativeSessionId(row.identity.nativeSessionId);
+if (key === `agent:${agent}:main`) throw Error("a main Home is not retired by this tool");
 const decl = readOpenclawCitizens(openclawCitizensPath());
 if (
 	!decl ||
 	!decl.gateways.some((g) => g.scope === scope) ||
 	decl.allow.some((a) => a.scope === scope && a.agentId === agent)
 )
-	throw Error("close only the exact GPT Home declaration first");
-const dir = defaultMetaSessionsDir();
-const cert = certifyActiveStoreDir(dir);
-if (cert.defects.length) throw Error("uncertified active store");
-const row = cert.records.find((r) => r.identity.gardenId === gid);
+	throw Error("close only that bot's Home declaration first");
 if (
-	row?.identity.backend !== "openclaw" ||
-	row.identity.nativeSessionId !== `openclaw:${scope}:${key}` ||
 	!(
 		"ok" in
 		checkOpenclawHome(
@@ -43,7 +43,7 @@ if (
 		)
 	)
 )
-	throw Error("expected one exact legacy GPT record");
+	throw Error("expected one exact openclaw record");
 const src = join(dir, row.filename);
 if (createHash("sha256").update(readFileSync(src)).digest("hex") !== digest) throw Error("legacy record bytes changed");
 // Private exclusive destination on the same store filesystem. Rename is the

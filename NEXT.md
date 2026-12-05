@@ -24,6 +24,7 @@
 
 # RECENT
 
+- **2026-12-05 · OpenClaw one-Home 정책 정리:** 봇마다 `agent:<agentId>:main` 하나만 Entwurf에 연결한다. 옛 GPT 주소(`agent:gpt:entwurf`)는 drain 증명 없이 정책으로 폐기했고(`c7f41799`, [절차](docs/setup-clean-host.md#register-the-bots-existing-main-session)) 운영 코디가 `oracle-native` 7 Home을 맞췄다. 다음 release의 `check-openclaw-home-receipt`는 `ENTWURF_OPENCLAW_HOME_TARGET`에 main Home을 넣는다: 0.71.0까지의 receipt 대상이던 옛 GPT 책상은 더 이상 주소가 아니다.
 - **2026-12-03 · #180 착지:** 운영자 CLI `entwurf resume`가 pi-durable 대상을 부른 터미널에서 foreground child로 연다(`pi-extensions/lib/resume-in-place.ts`); pi/Claude Code는 `resume-same-terminal-unsupported-backend`로 명명 거절, `entwurf_resume_call`은 배치 leaf 그대로. 증거: beside 11+13 QK, `check-resume-in-place-pty` 11셀·51 단언 통과(stub child, 사설 PTY), PARTIAL visible-resume 271/271·peer-presentation 30/30·install-surface 44/44(후보 diff `9679d3a4…`, 영수증 `/tmp/entwurf-180.aFqM2Q/partial2/`). Herdr `herdr-latest-acquire`의 두 체크포인트를 같은 통합에 포함(미구현 latest writer는 추가하지 않음). 브랜치 NEXT는 `~/.local/state/entwurf-handoffs/`에 보존 후 삭제.
 
 - **2026-11-29 · 0.70.0:** [릴리즈](https://github.com/junghan0611/entwurf/releases/tag/v0.70.0), FULL 통과·필수 LIVE 23/23·[exact-SHA CI 4/4](https://github.com/junghan0611/entwurf/actions/runs/46245895468). GLG가 게시, `latest`=0.70.0·`repair`=0.12.8-repair.1. 레지스트리 tarball은 수용 후보와 해시가 같고, Pi 1.6.1 격리 설치 U3 통과(`~/.local/share/entwurf-lab/070/publish/u3.log`). Oracle Claude `meta-bridge`는 착지 후 갱신했고 진단 PASS(`070/writers/`); 운영 Codex 데몬은 되살리지 않았다.

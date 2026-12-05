@@ -52,6 +52,16 @@ test("closed exact Home only: fixed intent precedes detach; repeat cannot withdr
 	const replacement = put("agent:gpt:main");
 	assert.notEqual(replacement.record.gardenId, gid);
 	assert.match(invoke(digest).stderr, /expected one exact/);
+	// A main Home is never a retirement target, even with its declaration closed and the right digest.
+	const mainFile = join(dir, `${replacement.record.gardenId}.meta.json`),
+		mainDigest = createHash("sha256").update(fs.readFileSync(mainFile)).digest("hex");
+	const refused = spawnSync(
+		process.execPath,
+		[fileURLToPath(new URL("./openclaw-main-cutover.mjs", import.meta.url)), replacement.record.gardenId, mainDigest],
+		{ encoding: "utf8", env: { HOME: home, PI_CODING_AGENT_DIR: home, ENTWURF_META_SESSIONS_DIR: dir } },
+	);
+	assert.match(refused.stderr, /main Home is not retired/);
+	assert.equal(fs.existsSync(mainFile), true);
 	assert.equal(put("agent:gpt:main").record.gardenId, replacement.record.gardenId);
 	assert.deepEqual(fs.readFileSync(peer.path), neighbor);
 });
