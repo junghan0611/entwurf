@@ -658,6 +658,14 @@ A garden ID is an address, not a credential. The reply can be stored in this
 conversation and included if an authorized user later publishes the transcript
 under OpenClaw's existing publication policy. Lookup never publishes anything.
 
+### Register the bot's existing main session
+
+The operating policy is **one bot, one Home: `agent:<agentId>:main`**. Connect Entwurf to the main session OpenClaw already owns. Do not create a second conversation for Entwurf, clear the existing main session, or import chat history. This is a provisioning rule, not a change to the session-key grammar or an automatic registration hook.
+
+1. In the intended Gateway scope, verify that the exact main key exists, is not archived, and has neither an active run nor queued input. Pin that key with `sessions.patch` and verify the pin. Do not substitute a similarly named session from another scope.
+2. Declare that exact `(scope, agentId, sessionKey)` in the citizens declaration. Use `entwurf openclaw-birth --scope <scope> --session-key agent:<agentId>:main --cwd <absolute-agent-workspace>` (substitute the placeholders). Verify the returned garden ID with `/entwurf` in that main session. An already registered main keeps its ID.
+3. **If the bot already has an address on another key, stop.** Changing its declaration does not release the old address: birth refuses with `openclaw-home-already-addressed` and writes no record. Restore any temporary declaration or pin changes. Version 0.72.0 has no supported single-Home withdrawal command. Do not delete a V3 record by hand or fresh-cut the shared store. The intended transition gives main a new ID; the old ID is not an alias or a redirect.
+
 ## 3. Optional Claude Code native citizen
 
 This rail is CERTIFIED on Linux; on macOS it is NOT CERTIFIED — pending physical
