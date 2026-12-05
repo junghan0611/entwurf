@@ -430,7 +430,7 @@ ok(
 // cannot enforce it — these semantic fixtures (the SSOT predicate the 5b decider
 // mints against) do.
 eq(
-	"？6: PRE_PROBE_REJECT_REASONS = bad-target/target-locked/target-address-conflict/record-less-socket/native-push-paused/backend-retired/openclaw-target-home-not-admitted/renew-in-progress",
+	"？6: PRE_PROBE_REJECT_REASONS = bad-target/target-locked/target-address-conflict/record-less-socket/native-push-paused/backend-retired/renew-in-progress",
 	[...PRE_PROBE_REJECT_REASONS],
 	[
 		"bad-target",
@@ -439,7 +439,6 @@ eq(
 		"record-less-socket",
 		"native-push-paused",
 		"backend-retired",
-		"openclaw-target-home-not-admitted",
 		"renew-in-progress",
 	],
 );
@@ -475,23 +474,6 @@ ok("？6: record-less-socket is pre-probe (#50 C4 — no citizen, no probe)", is
 ok(
 	"taxonomy: record-less-socket is NOT a resolver reason (target-resolution stage, not a table cell)",
 	!(RESOLVER_REJECT_REASONS as readonly string[]).includes("record-less-socket"),
-);
-
-// openclaw-target-home-not-admitted — the target's provisioned OpenClaw Home refused the send's
-// admission (or the record changed under it). The decider refuses BEFORE the adapter probe, so it is
-// pre-probe (null liveness), never a resolver table cell and never a post-probe native-push outcome.
-ok(
-	"taxonomy: openclaw-target-home-not-admitted is in the enum",
-	(ENTWURF_V2_REJECT_REASONS as readonly string[]).includes("openclaw-target-home-not-admitted"),
-);
-ok(
-	"？6: openclaw-target-home-not-admitted is pre-probe (refused before the adapter probe)",
-	isPreProbeReject("openclaw-target-home-not-admitted"),
-);
-ok(
-	"taxonomy: openclaw-target-home-not-admitted is neither a resolver reason nor a post-probe native-push reject",
-	!(RESOLVER_REJECT_REASONS as readonly string[]).includes("openclaw-target-home-not-admitted") &&
-		!(NATIVE_PUSH_REJECT_REASONS as readonly string[]).includes("openclaw-target-home-not-admitted"),
 );
 
 // #152: native-push-paused — a native-push backend paused by policy (antigravity: its LS

@@ -302,18 +302,6 @@ const reviewedToolsR27: ReviewedAmendmentLayer = {
 	revision: reviewedR27.revision,
 	amendments: reviewedR27.amendments.filter((a): a is ToolAmendment => a.key[0] === "tools"),
 };
-// Revision 28: OpenClaw inbound Home admission. No amended leaf; ONE added reject hint
-// (openclaw-target-home-not-admitted), the entwurf_v2 refusal before the adapter probe. The literal was
-// written in the same pass as the producer edit and is reviewed with the commit. The README paragraph
-// owns that provenance.
-const reviewedR28 = JSON.parse(
-	fs.readFileSync(new URL("./fixtures/agent-guidance/amendments-revision-28.json", import.meta.url), "utf8"),
-) as {
-	previousRevision: number;
-	revision: number;
-	amendments: { key: string[]; old: string; new: string }[];
-	additions: { key: ["rejectHints", string]; new: string }[];
-};
 /** The two fresh_call parameter leaves revision 27 amends. */
 const R27_PARAMETER_KEYS: readonly string[] = [
 	"tools.entwurf_fresh_call.parameters.backend",
@@ -520,18 +508,6 @@ function applyR27(family: string, expected: Record<string, string>): void {
 	]);
 	expect(reviewedR27.additions.map((a) => a.key.join("."))).toEqual(["rejectHints.backend-retired"]);
 	for (const addition of reviewedR27.additions) {
-		if (addition.key[0] !== family) continue;
-		const key = addition.key[1];
-		expect(Object.keys(expected)).not.toContain(key);
-		expect(addition.new.length).toBeGreaterThan(0);
-		expected[key] = addition.new;
-	}
-}
-
-function applyR28(family: string, expected: Record<string, string>): void {
-	expect(reviewedR28.amendments).toEqual([]);
-	expect(reviewedR28.additions.map((a) => a.key.join("."))).toEqual(["rejectHints.openclaw-target-home-not-admitted"]);
-	for (const addition of reviewedR28.additions) {
 		if (addition.key[0] !== family) continue;
 		const key = addition.key[1];
 		expect(Object.keys(expected)).not.toContain(key);
@@ -774,12 +750,10 @@ describe("root product guidance — frozen originals plus reviewed current amend
 		expect(reviewedR26.revision).toBe(26);
 		expect(reviewedR27.previousRevision).toBe(reviewedR26.revision);
 		expect(reviewedR27.revision).toBe(27);
-		expect(reviewedR28.previousRevision).toBe(reviewedR27.revision);
-		expect(reviewedR28.revision).toBe(28);
-		expect(ENTWURF_GUIDANCE_VERSION.revision).toBe(reviewedR28.revision);
+		expect(ENTWURF_GUIDANCE_VERSION.revision).toBe(reviewedR27.revision);
 	});
 
-	it("[QK:GUIDANCE-REJECT-HINTS-ORIGINAL] every static reject hint matches C0 plus the declared revision-6, revision-10 and reviewed revision-11 amendments and the reviewed revision-22, revision-27 and revision-28 additions", () => {
+	it("[QK:GUIDANCE-REJECT-HINTS-ORIGINAL] every static reject hint matches C0 plus the declared revision-6, revision-10 and reviewed revision-11 amendments and the reviewed revision-22 and revision-27 additions", () => {
 		expect(originalRejectHints.sourceSha).toBe("94d0594182cbd9cf0a5c90f4d299cda40d870b8f");
 		const expected = structuredClone(originalRejectHints.hints);
 		expect(reviewedR6.amendments).toHaveLength(1);
@@ -797,7 +771,6 @@ describe("root product guidance — frozen originals plus reviewed current amend
 		applyR25("rejectHints", expected);
 		applyR26("rejectHints", expected);
 		applyR27("rejectHints", expected);
-		applyR28("rejectHints", expected);
 		expect(Object.keys(ENTWURF_REJECT_HINTS).sort()).toEqual(Object.keys(expected).sort());
 		for (const [reason, text] of Object.entries(expected)) {
 			const actual = (ENTWURF_REJECT_HINTS as Readonly<Record<string, string>>)[reason];
@@ -805,7 +778,7 @@ describe("root product guidance — frozen originals plus reviewed current amend
 		}
 		const original = Object.keys(originalRejectHints.hints);
 		const added = Object.keys(expected).filter((reason) => !original.includes(reason));
-		expect(added).toEqual(["renew-in-progress", "backend-retired", "openclaw-target-home-not-admitted"]);
+		expect(added).toEqual(["renew-in-progress", "backend-retired"]);
 		const changed = original.filter((reason) => expected[reason] !== originalRejectHints.hints[reason]);
 		expect(changed).toEqual(["native-push-target-dead", "native-push-probe-indeterminate", "native-push-paused"]);
 		expect(original.filter((reason) => !changed.includes(reason))).toHaveLength(2);

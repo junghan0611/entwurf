@@ -30,7 +30,6 @@ const REJECT_HINT_REASONS = [
 	"native-push-paused",
 	"renew-in-progress",
 	"backend-retired",
-	"openclaw-target-home-not-admitted",
 ] as const;
 
 export type RejectHintReason = (typeof REJECT_HINT_REASONS)[number];

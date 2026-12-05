@@ -147,8 +147,10 @@
 			"claim": "NATIVE-PUSH-SENDER-ENVELOPE",
 			"title": "native-push direct injection reverts to the raw plan message, so a directly-injected citizen receives a body with no sender envelope and cannot name who called it",
 			"subject": "pi-extensions/lib/entwurf-v2-native-push.ts",
-			"find": ["\t\t\tcontent = sender ? formatMetaMailboxBody(sender, plan.message, plan.wantsReply) : plan.message;"],
-			"replace": ["\t\t\tcontent = plan.message;"],
+			"find": [
+				"\t\tconst content = sender ? formatMetaMailboxBody(sender, plan.message, plan.wantsReply) : plan.message;"
+			],
+			"replace": ["\t\tconst content = plan.message;"],
 			"gate": ["bash", "run.sh", "check-entwurf-v2-production"],
 			"timeoutSeconds": 120,
 			"signature": "[QK:NATIVE-PUSH-SENDER-ENVELOPE]",
@@ -172,10 +174,10 @@
 			"title": "the send hand resolves the native-push adapter before the sender envelope, so a failing envelope source fails with the target's adapter already in hand instead of before anything was touched",
 			"subject": "pi-extensions/lib/entwurf-v2-native-push.ts",
 			"find": [
-				"\t\t\tconst sender = senderProvider?.();\n\t\t\tcontent = sender ? formatMetaMailboxBody(sender, plan.message, plan.wantsReply) : plan.message;\n\t\t\tadapter = resolveAdapter(plan.backend);"
+				"\t\tconst sender = senderProvider?.();\n\t\tconst content = sender ? formatMetaMailboxBody(sender, plan.message, plan.wantsReply) : plan.message;\n\t\tconst adapter = resolveAdapter(plan.backend);"
 			],
 			"replace": [
-				"\t\t\tadapter = resolveAdapter(plan.backend);\n\t\t\tconst sender = senderProvider?.();\n\t\t\tcontent = sender ? formatMetaMailboxBody(sender, plan.message, plan.wantsReply) : plan.message;"
+				"\t\tconst adapter = resolveAdapter(plan.backend);\n\t\tconst sender = senderProvider?.();\n\t\tconst content = sender ? formatMetaMailboxBody(sender, plan.message, plan.wantsReply) : plan.message;"
 			],
 			"gate": ["bash", "run.sh", "check-entwurf-v2-production"],
 			"timeoutSeconds": 120,

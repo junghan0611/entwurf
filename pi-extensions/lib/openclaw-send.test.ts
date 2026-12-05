@@ -8,14 +8,11 @@
  */
 import { describe, expect, it } from "vitest";
 import type { SenderEnvelope } from "./entwurf-control-rpc.ts";
-import type { EntwurfV2Handoff } from "./entwurf-v2-handoff.ts";
 import type { SurfaceEntwurfV2Params } from "./entwurf-v2-surface.ts";
 import { parseOpenclawCitizensDeclaration } from "./openclaw-citizens.ts";
-import { OpenclawHomePermitError } from "./openclaw-home-permit.ts";
 import {
 	type OpenclawClaim,
 	type OpenclawRecordView,
-	type OpenclawSendDeps,
 	openclawSendExitCode,
 	parseOpenclawClaim,
 	receiveOpenclawClaim,
@@ -54,51 +51,23 @@ function claim(over: Record<string, unknown> = {}): string {
 	return JSON.stringify({ ...CLAIM, ...over });
 }
 
-function harness(
-	identities: OpenclawRecordView[],
-	replyable = true,
-	isError = false,
-	handoff: EntwurfV2Handoff = isError ? "rejected" : "accepted",
-	text = "receipt-text",
-) {
+function harness(identities: OpenclawRecordView[], replyable = true, isError = false) {
 	const calls: { params: SurfaceEntwurfV2Params; sender: SenderEnvelope }[] = [];
 	const probed: string[] = [];
-	const order: string[] = [];
 	return {
 		calls,
 		probed,
-		order,
 		deps: {
 			listIdentities: () => identities,
 			replyable: async (r: OpenclawRecordView) => {
-				order.push("probe");
 				probed.push(r.gardenId);
 				return replyable;
 			},
 			dispatch: async (params: SurfaceEntwurfV2Params, sender: SenderEnvelope) => {
-				order.push("dispatch");
 				calls.push({ params, sender });
-				return {
-					verdict: { handoff, lock: "not-held", transport: "meta-mailbox" },
-					rendered: { isError, text },
-				} as const;
+				return { isError, text: "receipt-text" };
 			},
 			now: () => NOW,
-		} satisfies OpenclawSendDeps,
-	};
-}
-
-/** A recording stand-in for the sender Home's permit (the real one is proven beside its module). */
-function admitted(order: string[], settleThrows = false): Pick<OpenclawSendDeps, "admit"> {
-	return {
-		admit: () => {
-			order.push("admit");
-			return {
-				settle: (outcome) => {
-					order.push(`settle:${outcome}`);
-					if (settleThrows) throw new OpenclawHomePermitError("openclaw-home-permit-send-settlement-failed: fixture");
-				},
-			};
 		},
 	};
 }
@@ -205,114 +174,6 @@ describe("receiveOpenclawClaim", () => {
 		expect(openclawSendExitCode(r)).toBe(3);
 		expect(h.calls).toEqual([]);
 		expect(h.probed).toEqual([]);
-	});
-
-	it("[QK:OPENCLAW-SEND-LEGACY-BYTES] an unprovisioned Home (no admit, or admit null) keeps the old receipt bytes", async () => {
-		for (const admit of [undefined, () => null]) {
-			const h = harness([RECORD]);
-			const r = await receiveOpenclawClaim(parseOpenclawClaim(claim()), DECL, { ...h.deps, admit });
-			expect(JSON.stringify(r)).toBe('{"kind":"dispatched","isError":false,"text":"receipt-text"}');
-			expect(h.order).toEqual(["probe", "dispatch"]);
-		}
-	});
-
-	it("[QK:OPENCLAW-SEND-ADMIT-BEFORE-PROBE] the Home admits after the join and before the first external effect; a refusal is exit 3 with no probe or dispatch", async () => {
-		const h = harness([RECORD]);
-		const r = await receiveOpenclawClaim(parseOpenclawClaim(claim()), DECL, { ...h.deps, ...admitted(h.order) });
-		expect(h.order).toEqual(["admit", "probe", "dispatch", "settle:released"]);
-		expect(r).toEqual({
-			kind: "dispatched",
-			isError: false,
-			text: "receipt-text",
-			handoff: "accepted",
-			homePermit: "released",
-		});
-		const refused = harness([RECORD]);
-		const no = await receiveOpenclawClaim(parseOpenclawClaim(claim()), DECL, {
-			...refused.deps,
-			admit: () => {
-				throw new OpenclawHomePermitError("openclaw-home-permit-closing");
-			},
-		});
-		expect(no).toEqual({
-			kind: "rejected",
-			reason: "openclaw-home-not-admitted",
-			detail: "openclaw-home-permit-closing",
-		});
-		expect(openclawSendExitCode(no)).toBe(3);
-		expect(refused.order).toEqual([]);
-		const notCitizen = harness([]);
-		await receiveOpenclawClaim(parseOpenclawClaim(claim()), DECL, {
-			...notCitizen.deps,
-			...admitted(notCitizen.order),
-		});
-		expect(notCitizen.order).toEqual([]);
-	});
-
-	it("[QK:OPENCLAW-SEND-SETTLES-TYPED] the claim settles from the typed verdict, not the text; unknown also says do-not-resend in the text the plugin shows, exit unchanged", async () => {
-		const cells = [
-			{ handoff: "unknown", isError: false, text: "entwurf_v2 native-push → delivered", settle: "unknown", exit: 0 },
-			{ handoff: "unknown", isError: true, text: "execution failed (retry-safe: false)", settle: "unknown", exit: 4 },
-			{ handoff: "accepted", isError: false, text: "rejected: looks like a refusal", settle: "released", exit: 0 },
-			{ handoff: "rejected", isError: true, text: "entwurf_v2 → delivered", settle: "released", exit: 4 },
-		] as const;
-		for (const c of cells) {
-			const h = harness([RECORD], true, c.isError, c.handoff, c.text);
-			const r = await receiveOpenclawClaim(parseOpenclawClaim(claim()), DECL, { ...h.deps, ...admitted(h.order) });
-			expect(h.order.at(-1), c.handoff).toBe(`settle:${c.settle}`);
-			expect(r, c.handoff).toMatchObject({ kind: "dispatched", handoff: c.handoff, homePermit: c.settle });
-			expect(openclawSendExitCode(r), c.handoff).toBe(c.exit);
-			if (r.kind !== "dispatched") throw new Error("test: dispatched");
-			expect(r.text.startsWith(c.text), c.handoff).toBe(true);
-			expect(r.text.includes("do not resend"), c.handoff).toBe(c.handoff === "unknown");
-		}
-	});
-
-	it("[QK:OPENCLAW-SEND-THROW-UNKNOWN] a dispatch that throws settles unknown; a throw before dispatch releases; neither retries", async () => {
-		const thrown = harness([RECORD]);
-		let dispatches = 0;
-		await expect(
-			receiveOpenclawClaim(parseOpenclawClaim(claim()), DECL, {
-				...thrown.deps,
-				...admitted(thrown.order),
-				dispatch: async () => {
-					dispatches++;
-					throw new Error("fixture: dispatch threw");
-				},
-			}),
-		).rejects.toThrow("fixture: dispatch threw");
-		expect(dispatches).toBe(1);
-		expect(thrown.order).toEqual(["admit", "probe", "settle:unknown"]);
-		const early = harness([RECORD]);
-		await expect(
-			receiveOpenclawClaim(parseOpenclawClaim(claim()), DECL, {
-				...early.deps,
-				...admitted(early.order),
-				replyable: async () => {
-					early.order.push("probe");
-					throw new Error("fixture: probe threw");
-				},
-			}),
-		).rejects.toThrow("fixture: probe threw");
-		expect(early.order).toEqual(["admit", "probe", "settle:released"]);
-		expect(early.calls).toEqual([]);
-	});
-
-	it("[QK:OPENCLAW-SEND-SETTLE-FAILED-KEEPS-HANDOFF] a failed settlement keeps the handoff and exit, and says do-not-resend in the text", async () => {
-		const h = harness([RECORD]);
-		const r = await receiveOpenclawClaim(parseOpenclawClaim(claim()), DECL, { ...h.deps, ...admitted(h.order, true) });
-		expect(r).toMatchObject({
-			kind: "dispatched",
-			isError: false,
-			handoff: "accepted",
-			homePermit: "settlement-failed",
-		});
-		expect(openclawSendExitCode(r)).toBe(0);
-		if (r.kind !== "dispatched") throw new Error("test: dispatched");
-		expect(r.text.split("\n")[0]).toBe("receipt-text");
-		expect(r.text).toContain("Home permit settlement failed (openclaw-home-permit-send-settlement-failed: fixture)");
-		expect(r.text).toContain("do not resend");
-		expect(h.calls).toHaveLength(1);
 	});
 
 	it("invalid is exit 2", () => {

@@ -627,10 +627,10 @@
 			"title": "a mailbox enqueue that threw partway or a lost chat.send acknowledgement reads as accepted",
 			"subject": "pi-extensions/lib/entwurf-v2-handoff.ts",
 			"find": [
-				"\t\t\t\treturn { handoff: result.notDispatched === true ? \"rejected\" : \"unknown\", lock: \"not-held\", transport };"
+				"\t\t\tif (transport !== \"control-socket\") return { handoff: \"unknown\", lock: \"not-held\", transport };"
 			],
 			"replace": [
-				"\t\t\t\treturn { handoff: result.notDispatched === true ? \"rejected\" : \"accepted\", lock: \"not-held\", transport };"
+				"\t\t\tif (transport !== \"control-socket\") return { handoff: \"accepted\", lock: \"not-held\", transport };"
 			],
 			"gate": ["bash", "run.sh", "check-entwurf-v2-runner"],
 			"timeoutSeconds": 600,

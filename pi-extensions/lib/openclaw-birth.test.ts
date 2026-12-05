@@ -255,10 +255,7 @@ describe("a vendor generation change under one key keeps the garden", () => {
 				replyable: async (r) => (await adapter.probe(r.nativeSessionId)).status === "alive",
 				dispatch: async (_params, sender) => {
 					sent.push(sender.sessionId);
-					return {
-						verdict: { handoff: "accepted", lock: "not-held", transport: "native-push" },
-						rendered: { isError: false, text: "ok" },
-					};
+					return { isError: false, text: "ok" };
 				},
 			},
 		);

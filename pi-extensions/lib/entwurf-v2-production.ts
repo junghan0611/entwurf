@@ -49,7 +49,6 @@ import {
 	type DispatchDeciderDeps,
 	type DispatchInput,
 	decideDispatch,
-	type NativePushTargetAdmission,
 	type TargetResolution,
 } from "./entwurf-v2-decider.ts";
 import {
@@ -91,7 +90,6 @@ import {
 	type NativePushProbeResult,
 	resolveNativePushAdapter as realResolveNativePushAdapter,
 } from "./native-push/adapter.ts";
-import { admitOpenclawTarget } from "./openclaw-home-permit.ts";
 import {
 	CONTROL_SOCKET_DIR,
 	controlSocketPath,
@@ -136,9 +134,6 @@ export interface ProductionEntwurfV2Seams {
 	 * fake adapter drives both the probe (routing decision) and the send (delivery + retry).
 	 * Default: the real registry resolver. */
 	resolveNativePushAdapter: (backend: string) => NativePushAdapter;
-	/** The admission an `openclaw` target's Home gives this send before its probe (only that backend
-	 * is asked). Default: the real `admitOpenclawTarget` on this factory's `sessionsDir`. */
-	admitOpenclawTarget: (sessionsDir: string, nativeSessionId: string) => NativePushTargetAdmission;
 }
 
 export interface ProductionEntwurfV2Opts {
@@ -210,7 +205,6 @@ export function makeProductionEntwurfV2Deps(opts: ProductionEntwurfV2Opts): Entw
 		sendRpc: s.sendRpc ?? realSendRpc,
 		enqueue: s.enqueue ?? enqueueMetaMessage,
 		resolveNativePushAdapter: s.resolveNativePushAdapter ?? realResolveNativePushAdapter,
-		admitOpenclawTarget: s.admitOpenclawTarget ?? ((dir, nativeSessionId) => admitOpenclawTarget(dir, nativeSessionId)),
 	};
 
 	// ── ONE lock domain (Q2/QB3): a single lockDir-bound release for ALL hands ─
@@ -310,12 +304,6 @@ export function makeProductionEntwurfV2Deps(opts: ProductionEntwurfV2Opts): Entw
 		// never throws for a non-native-push backend here.
 		nativePushProbe: (identity: MetaIdentity): Promise<NativePushProbeResult> =>
 			Promise.resolve(io.resolveNativePushAdapter(identity.backend).probe(identity.nativeSessionId)),
-		// Only an `openclaw` target has a Home to admit into; every other native-push backend is
-		// answered `not-provisioned` without touching the store.
-		admitNativePushTarget: (identity: MetaIdentity): NativePushTargetAdmission =>
-			identity.backend === "openclaw"
-				? io.admitOpenclawTarget(sessionsDir, identity.nativeSessionId)
-				: { kind: "not-provisioned" },
 		mailboxDir,
 		sessionsDir,
 	};
