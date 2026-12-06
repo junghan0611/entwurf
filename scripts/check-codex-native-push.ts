@@ -195,7 +195,9 @@ assert.equal(
 // The root and the socket directory names are SHORT on purpose: a bound socket path must fit
 // sun_path (108 bytes on Linux), and a 64-hex name under a long sandbox root does not — listen
 // fails with EINVAL. That limit is why the vendor keeps its own root at `/tmp/codex-daemon-<euid>`.
-const temp = fs.mkdtempSync(path.join(os.tmpdir(), "entwurf-cnp-"));
+// So the root is the literal `/tmp`, never the caller's TMPDIR: a 10-character private TMPDIR made
+// one cell's path 111 bytes and a frozen FULL went red on that listen (2026-12-06; 101 under `/tmp`). A caller that wants isolation binds its own directory at `/tmp`.
+const temp = fs.mkdtempSync(path.join("/tmp", "entwurf-cnp-"));
 const euid = process.geteuid?.() ?? -1;
 const sandboxServers: net.Server[] = [];
 // A tree whose canonical path is longer than PATH_MAX can only be removed through the short
