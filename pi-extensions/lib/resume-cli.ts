@@ -4,11 +4,12 @@
  *
  * SINCE #180 THE HUMAN COMMAND OPENS THE CITIZEN HERE. A person who types `entwurf resume` wants the
  * TUI on this terminal and their prompt back when it ends — not a window beside them. So this entry
- * hands the id to `resumeInPlace` (`resume-in-place.ts`): the same-terminal mode, which today opens
- * ONE backend, pi-durable, as a foreground child with this terminal's stdio. A pi or Claude Code
- * citizen is that leaf's NAMED refusal (`resume-same-terminal-unsupported-backend`), taken under the
- * lock before anything is reserved or spawned, and this entry never turns it into a placement launch,
- * a send, a focus or a new session: the MCP verb `entwurf_resume_call` keeps the placement leaf
+ * hands the id to `resumeInPlace` (`resume-in-place.ts`): the same-terminal mode, which opens a
+ * pi, pi-durable or Claude Code citizen as a foreground child with this terminal's stdio, each by the
+ * dormancy contract the placement leaf uses for that backend. A citizen of any other backend is that
+ * leaf's NAMED refusal (`resume-same-terminal-unsupported-backend`), taken under the lock before
+ * anything is reserved or spawned, and this entry never turns a refusal into a placement launch, a
+ * send, a focus or a new session: the MCP verb `entwurf_resume_call` keeps the placement leaf
  * (`visibleResume`) and is where a sibling reopens BESIDE a caller. One leaf per entry, no fall-through
  * between them.
  *
@@ -45,13 +46,17 @@
  *
  * EXIT CONTRACT:
  *   the child's — the citizen opened here and ended: this process ends with the SAME status (its exit
- *       code, or 128 + the signal's number), and a one-line receipt on stdout says what the claim
- *       said afterwards (adopted and kept; or ended without adopting and withdrawn).
+ *       code, or 128 + the signal's number), and a one-line receipt on stdout says what the bounded
+ *       observation saw and, for pi-durable, what the claim said afterwards (adopted and kept; or
+ *       ended without adopting and withdrawn).
  *   4 — refused: nothing was opened. The text names the leaf's reason: no terminal on one of the three
- *       streams, no `entwurf` on PATH, a malformed id, a held lock, a citizen of another backend, a
- *       live or indeterminate holder.
+ *       streams, the backend's runtime (`entwurf`, `pi`, `claude`) not on PATH, a malformed id, a held
+ *       lock, a citizen of a backend with no same-id resume, a live or not provably dormant citizen
+ *       (pi-durable holder, pi control socket, Claude Code receiver marker and binding), an uncurated
+ *       ACP model, a record mid-/renew.
  *   5 — failed AT THE LAUNCH STEP: the child could not be started (the exec failed) or the record moved
- *       under the lock. The text says what the reservation became (withdrawn, or not).
+ *       under the lock. The text says what a reservation became (withdrawn, or not; none for pi and
+ *       Claude Code).
  *   2 — usage: argv is not at most one non-option argument, or it is empty where no terminal can
  *       show a list. Nothing ran.
  *   6 — the list was shown and the operator chose nothing (Esc or Ctrl-C). Nothing was opened.
@@ -91,7 +96,13 @@ export function resumeCliExitCode(result: ResumeInPlaceResult): number {
 export function renderResumeInPlace(result: ResumeInPlaceResult): string {
 	if (result.ok) {
 		const ended = result.exit.signal !== null ? `ended by ${result.exit.signal}` : `exit code ${result.exit.code}`;
-		return `entwurf resume: ${result.targetGardenId} opened here in ${result.cwd} and ended (${ended}); adoption ${result.adoption.kind}; ${result.detail}`;
+		// What the bounded observation under the lock saw, named for the rail it read: an adoption write
+		// (pi-durable), the control socket (pi) or the receiver marker (Claude Code).
+		const observed =
+			result.backend === "pi-durable"
+				? `adoption ${result.adoption.kind}`
+				: `${result.backend === "pi" ? "control socket" : "receiver"} ${result.observation.kind}`;
+		return `entwurf resume: ${result.targetGardenId} opened here in ${result.cwd} and ended (${ended}); ${observed}; ${result.detail}`;
 	}
 	if (result.reason === "launch-failed") {
 		return `entwurf resume failed at the launch step: ${result.detail} [reservation: ${result.reservation}]`;
@@ -124,7 +135,7 @@ export interface ResumeCliDeps {
 
 /**
  * Production: the same-terminal leaf over the SAME shared deps the placement leaf is given
- * (`makeVisibleResumeDeps`: lock, identity, reserve, withdraw, observe, clock) plus the seams only this
+ * (`makeVisibleResumeDeps`: lock, identity, socket, receiver, reserve, withdraw, observe, clock) plus the seams only this
  * mode owns (`productionInPlaceSeams`: the three TTY facts, PATH, the foreground spawn, the signal
  * shield). The placement launcher is not handed over: this entry has no launch seam to give it to.
  */
@@ -137,6 +148,10 @@ export function productionResumeCliDeps(list: ResumeListDeps): ResumeCliDeps {
 			resumeInPlace(target, {
 				acquireLock: shared.acquireLock,
 				releaseLock: shared.releaseLock,
+				resolveIdentity: shared.resolveIdentity,
+				inspectSocket: shared.inspectSocket,
+				probeSocket: shared.probeSocket,
+				inspectReceiver: shared.inspectReceiver,
 				reservePiDurable: shared.reservePiDurable,
 				withdrawPiDurable: shared.withdrawPiDurable,
 				observePiDurable: shared.observePiDurable,

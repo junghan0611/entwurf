@@ -72,9 +72,9 @@
 			"claim": "MUXRESUME-NO-IDENTITY",
 			"title": "identity vocabulary enters the placement module, which is the first step of a leaf learning whose citizen it is opening",
 			"subject": "pi-extensions/lib/mux-resume-call.ts",
-			"find": ["export const RESUME_CALL_RUNTIME = { pi: \"pi\", \"claude-code\": \"claude\" } as const;"],
+			"find": ["export { RESUME_CALL_RUNTIME, type ResumeCallBackend };"],
 			"replace": [
-				"export const RESUME_CALL_RUNTIME = { pi: \"pi\", \"claude-code\": \"claude\" } as const;",
+				"export { RESUME_CALL_RUNTIME, type ResumeCallBackend };",
 				"export const RESUME_CALL_TARGET_KEY = \"gardenId\";"
 			],
 			"gate": ["bash", "run.sh", "check-mux-resume-call"],
@@ -126,7 +126,7 @@
 		{
 			"claim": "MUXRESUME-RUNTIME-TABLE",
 			"title": "a Claude Code resume is started under pi, so the window opens the wrong runtime on the right session id",
-			"subject": "pi-extensions/lib/mux-resume-call.ts",
+			"subject": "pi-extensions/lib/launch-runtime.ts",
 			"find": ["export const RESUME_CALL_RUNTIME = { pi: \"pi\", \"claude-code\": \"claude\" } as const;"],
 			"replace": ["export const RESUME_CALL_RUNTIME = { pi: \"pi\", \"claude-code\": \"pi\" } as const;"],
 			"gate": ["bash", "run.sh", "check-mux-resume-call"],

@@ -4,9 +4,10 @@
  * in the terminal the command was typed in (#173, #180). With a garden id it goes straight to the
  * leaf; with none it shows a list to choose that id from. The decisions live in
  * pi-extensions/lib/resume-cli.ts and, behind it, in pi-extensions/lib/resume-in-place.ts (the
- * same-terminal mode: today a pi-durable citizen as a foreground child with this terminal's stdio;
- * pi and Claude Code are refused there by name, and the MCP verb entwurf_resume_call keeps the
- * placement leaf); this file is argv, wiring, two streams and the exit code.
+ * same-terminal mode: a pi, pi-durable or Claude Code citizen as a foreground child with this
+ * terminal's stdio, each by its own dormancy contract; any other backend is refused there by name,
+ * and the MCP verb entwurf_resume_call keeps the placement leaf); this file is argv, wiring, two
+ * streams and the exit code.
  *
  * It submits no prompt. A target that is live, reserved, of another backend or not provably dormant
  * is refused by the leaf and nothing is opened — never a send, a focus, a placement launch or a new
@@ -18,8 +19,8 @@
  * where it is a dash word and a usage error.
  *
  * EXIT: the child's own status once the citizen opened here (its exit code, or 128 + its signal) ·
- * 4 refused, nothing opened (no terminal on a stream, no entwurf on PATH, a held lock, another
- * backend, a live or indeterminate holder) · 5 failed at the launch step (the text says what the
+ * 4 refused, nothing opened (no terminal on a stream, the runtime not on PATH, a held lock, another
+ * backend, a live or not provably dormant citizen) · 5 failed at the launch step (the text says what the
  * reservation became) · 6 the list was shown and nothing was chosen · 7 the list could not be shown
  * (store, bookmark file or terminal) · 2 usage: more than one
  * argument, a dash word, or no argument where there is no terminal · 1 the leaf threw (its own

@@ -4,6 +4,10 @@ All notable changes to this project will be documented here. Format follows [Kee
 
 ## Unreleased
 
+### Changed
+
+- **`entwurf resume` opens pi and Claude Code targets in the calling terminal too (#180 follow-up).** The operator command no longer refuses those two backends: a dormant pi, pi-durable or Claude Code sibling opens as a foreground child with the calling terminal's stdio, each by the dormancy proof, launch identity, argv and bounded observation `entwurf_resume_call` already uses for that backend (pi: dead control socket, the record's transcript, its session-header cwd and resume-path model; Claude Code: the dead hook-armed owner bound to the record, `claude --resume` in the record cwd, the receiver observation joined on the command's own child). The two proofs are now shared functions (`provePiSocketDormant`, `proveClaudeCodeDormant`) rather than a second copy, and the runtime table lives in `launch-runtime.ts`. A live or not provably dormant target, an uncurated ACP model and a record mid-/renew are named refusals (exit 4); a backend with no same-id resume keeps `resume-same-terminal-unsupported-backend`. A pi or Claude Code child that was not seen coming back within the bounded observation and still runs keeps the per-gid lock until it ends, so a second resume is `target-locked` rather than a second process on one transcript; a parent killed in that state is not measured. No refusal falls through to a placement rail or a new session. The list's Enter line says "reopen here" for every row. Proof: beside tests (6 new QKs with mutants) and `check-resume-in-place-pty` cells M9-M12 with stub `pi` / `claude` children on a private PTY. Not measured: a real `pi` or `claude` child, and whether a real `claude` arms its receiver marker under the command's direct child.
+
 ## 0.72.0 — 2026-12-05
 
 ### Added

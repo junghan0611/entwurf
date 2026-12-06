@@ -171,6 +171,13 @@ export function resolveRuntimeOnPath(command: string, env: NodeJS.ProcessEnv = p
 	);
 }
 
+/** The fixed runtime each resumable backend reopens with. A closed table, not a command input: the
+ * backend boundary is enforced upstream by `resolveResumeLaunchIdentity`. Owned here, beside the
+ * pi-durable entry below, so the placement rails (`mux-resume-call`) and the same-terminal mode
+ * (`resume-in-place`) start the same file for the same backend. */
+export const RESUME_CALL_RUNTIME = { pi: "pi", "claude-code": "claude" } as const;
+export type ResumeCallBackend = keyof typeof RESUME_CALL_RUNTIME;
+
 /**
  * #157 B3: a pi-durable resume reopens through the MANAGED verb, exactly as its fresh call does —
  * `entwurf pi-durable` verifies this package's carrier and its SDK set before anything runs, and the

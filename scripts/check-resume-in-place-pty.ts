@@ -1,6 +1,6 @@
 /**
- * check-resume-in-place-pty — the real-process proof of `entwurf resume` opening a pi-durable citizen IN
- * THE CALLING TERMINAL (#180): `scripts/resume.ts` → `resume-cli.ts` → `resume-in-place.ts`.
+ * check-resume-in-place-pty — the real-process proof of `entwurf resume` opening a pi, pi-durable or Claude
+ * Code citizen IN THE CALLING TERMINAL (#180): `scripts/resume.ts` → `resume-cli.ts` → `resume-in-place.ts`.
  *
  * WHY A HAND-BUILT GATE. The vitest lane beside the leaf proves its ORDER and its deferrals with fakes; it
  * cannot prove what only a kernel and a shell decide: that a foreground child inherits the terminal, what a
@@ -42,11 +42,30 @@
  *   M6b  A: cooked Ctrl-C: SIGINT reaches the job, the parent survives (shielded) and ends 130 after the child
  *           died of SIGINT; bash's `$?` is 130; terminal bytes are the allowlist only.
  *   M8   A: the no-argument path a person actually uses: `run.sh resume` typed with no id draws the list, its
- *           Enter line for the pi-durable row under the cursor says "reopen here, in this terminal"; Enter
+ *           Enter line for the row under the cursor (pi-durable) says "reopen here, in this terminal"; Enter
  *           starts the child in the same shell; while the child is held NO receipt has been printed; after it
  *           closes exactly one receipt follows and bash's status is 0.
+ *   M9   A: a pi citizen: the stub `pi` is the foreground job on three terminals in the transcript HEADER's
+ *           cwd (which differs from the record's), with the placement rail's argv and both identity names
+ *           scrubbed; once its control socket answers the lock is released while it runs; a second resume is
+ *           `target-live`, exit 4, no second child; after it closes one receipt names `socket-alive`. A child
+ *           that exits before its socket is up ends the observation (`child-exited`, its code mirrored); no
+ *           `pi` on PATH is `runtime-unresolved`.
+ *   M10  A: a Claude Code citizen (a record carrying an arm binding, a marker copying it whose owner was
+ *           killed): the stub `claude` runs `--resume <record session>` in the RECORD's cwd, commits a fresh
+ *           binding and re-arms the marker under its own pid — the pid this command's observation joins on —
+ *           so the receipt names `receiver-armed`; a second resume is `target-live`; its exit code 3 is
+ *           mirrored; the next resume of the again-dormant citizen opens; no marker is `target-receiver-absent`.
+ *   M12  A: a pi and a Claude Code child that never do their rail's write: past the leaf's 30s bound the child
+ *           still runs, the per-gid lock is STILL held and nothing was printed; a second resume — whose dormancy
+ *           proof would still pass — is `target-locked`, exit 4, no second child; after the child ends the
+ *           receipt says `resume-unobserved` and the lock is released. A parent killed in that state is not run.
+ *   M11  A: the list draws a Claude Code row, its Enter line says "reopen here, in this terminal" and names no
+ *           placement verb; Enter starts the child in the same shell and bash's status is 0 after it closes.
  *
- * CHECKOUT, NOT INSTALLED; STUB, NOT SDK. Every cell runs this checkout's run.sh and TypeScript sources with
+ * CHECKOUT, NOT INSTALLED; STUB, NOT SDK. The pi and Claude Code stubs do the one write each observation
+ * reads; that a real `claude` (whatever is on PATH — a wrapper that does not exec included) arms the marker
+ * under THIS command's direct child is a LIVE fact no cell here settles. Every cell runs this checkout's run.sh and TypeScript sources with
  * a stub child. It says nothing about the installed package's compiled entry, about a real `entwurf
  * pi-durable` child (the SDK's TUI, its raw mode, its own exit codes) or about a LIVE citizen: those are
  * separate claims with their own gates and LIVE cells, and this gate's green must not be read as theirs.
@@ -57,11 +76,13 @@
  */
 
 import { spawn, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import * as fs from "node:fs";
+import * as net from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import { upsertMetaSession, writeMetaReceiverMarker } from "../pi-extensions/lib/meta-session.ts";
 import { commitPiDurableBirth } from "../pi-extensions/lib/pi-durable-location.ts";
 import { createPiDurableOwnerFence } from "../pi-extensions/lib/pi-durable-owner-fence.ts";
 
@@ -237,6 +258,108 @@ async function stubMain(argv: readonly string[]): Promise<never> {
 			restore();
 			say("exit", { code: Number(cmd.split(":")[1]) });
 			process.exit(Number(cmd.split(":")[1]));
+		}
+	}
+}
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────────
+// Mode: --stub-pi / --stub-claude  (THE CHILD of a pi or Claude Code cell; not the subject)
+//
+// A stand-in for the vendor runtime that does the ONE thing each rail's observation reads: the pi
+// stub listens on the garden id's control socket; the Claude Code stub commits a fresh arm binding to
+// the record and re-arms the receiver marker under ITS OWN pid — the write the Entwurf SessionStart
+// hook makes for a real `claude`. Whether a real `claude` on PATH arms with the pid of this command's
+// direct child is a LIVE fact this stub cannot settle.
+// ─────────────────────────────────────────────────────────────────────────────────────────────────
+
+async function railStubMain(kind: "pi" | "claude-code", argv: readonly string[]): Promise<never> {
+	const cellDir = process.env.RIP_CELL_DIR;
+	const gid = process.env.RIP_STUB_GID;
+	if (!cellDir || !gid) throw new Error("stub: RIP_CELL_DIR and RIP_STUB_GID are required");
+	let seq = 0;
+	const say = (event: string, extra: Record<string, unknown> = {}): void => {
+		seq += 1;
+		fs.writeFileSync(
+			path.join(cellDir, `event.${String(seq).padStart(3, "0")}.${event}.json`),
+			`${JSON.stringify({ kind: event, pid: process.pid, at: Date.now(), ...extra })}\n`,
+		);
+		if (process.stdout.isTTY) process.stdout.write(`STUB:${event}\r\n`);
+	};
+	const controlPath = path.join(cellDir, "control");
+	let consumed = 0;
+	const nextCommand = async (): Promise<string> => {
+		for (;;) {
+			let lines: string[] = [];
+			try {
+				lines = fs
+					.readFileSync(controlPath, "utf8")
+					.split("\n")
+					.filter((l) => l.length > 0);
+			} catch {}
+			if (lines.length > consumed) {
+				consumed += 1;
+				return lines[consumed - 1] as string;
+			}
+			await sleepMs(20);
+		}
+	};
+	const me = procStat(process.pid);
+	say("started", {
+		argv,
+		ppid: process.ppid,
+		cwd: process.cwd(),
+		isatty: [process.stdin.isTTY === true, process.stdout.isTTY === true, process.stderr.isTTY === true],
+		foreground: me.pgrp === me.tpgid,
+		scrubbed: { PI_SESSION_ID: process.env.PI_SESSION_ID ?? null, PI_AGENT_ID: process.env.PI_AGENT_ID ?? null },
+		profile: process.env.PI_CODING_AGENT_DIR ?? null,
+	});
+	const plan = process.env.RIP_STUB_PLAN ?? "back";
+	if (plan.startsWith("exit-early:")) {
+		say("exit-early");
+		process.exit(Number(plan.split(":")[1]));
+	}
+	if (plan === "silent") {
+		// Runs, and never does the write its rail's observation reads: the citizen is not seen coming back.
+		say("silent");
+		for (;;) {
+			const cmd = await nextCommand();
+			if (cmd === "close") process.exit(0);
+		}
+	}
+	let server: net.Server | null = null;
+	const socketPath = path.join(os.homedir(), ".pi", "entwurf-control", `${gid}.sock`);
+	if (kind === "pi") {
+		fs.mkdirSync(path.dirname(socketPath), { recursive: true });
+		server = net.createServer((c) => c.end());
+		await new Promise<void>((resolve) => (server as net.Server).listen(socketPath, resolve));
+		say("socket-up", { socketPath });
+	} else {
+		// The hook's two writes, in its order: the record's fresh binding, then the marker's copy of it.
+		const attachIncarnation = randomBytes(16).toString("hex");
+		upsertMetaSession({
+			input: { backend: "claude-code", nativeSessionId: argv[1] as string, cwd: process.cwd(), attachIncarnation },
+			expectAction: "attach",
+			expectGardenId: gid,
+		});
+		writeMetaReceiverMarker({
+			gardenId: gid,
+			backend: "claude-code",
+			nativeSessionId: argv[1] as string,
+			ownerPid: process.pid,
+			armProvenance: "session-start",
+			attachIncarnation,
+		});
+		say("armed", { attachIncarnation });
+	}
+	for (;;) {
+		const cmd = await nextCommand();
+		if (cmd === "close" || cmd.startsWith("exit:")) {
+			if (server !== null) {
+				await new Promise<void>((resolve) => (server as net.Server).close(() => resolve()));
+				fs.rmSync(socketPath, { force: true });
+			}
+			say("closed");
+			process.exit(cmd === "close" ? 0 : Number(cmd.split(":")[1]));
 		}
 	}
 }
@@ -470,6 +593,98 @@ async function makeCell(
 	return { dir, home, metaRoot, roots, cwd, profile, S, R, gid, donor, bin };
 }
 
+const RAIL_NATIVE = "0b5e2a4c-1f3d-4e8a-9c7b-2d6f8e1a3c5b";
+
+/**
+ * A pi or Claude Code cell: the same sandbox HOME, store and PATH as `makeCell`, with a real record of
+ * that backend and the dormant rail fact its proof reads. pi: a transcript whose header names a cwd
+ * that is NOT the record's (the launch must use the header's) and no control socket. Claude Code: a
+ * record carrying an arm binding and a receiver marker copying it, armed by a process that is then
+ * killed. `stub` chooses what `pi` / `claude` on the sandbox PATH is.
+ */
+async function makeRailCell(
+	receipts: string,
+	name: string,
+	backend: "pi" | "claude-code",
+	stub: "node" | "none" = "node",
+	projectRoot?: string,
+): Promise<Cell & { headerCwd: string }> {
+	const dir = path.join(receipts, name);
+	fs.mkdirSync(dir, { recursive: true });
+	const home = path.join(dir, "home");
+	fs.mkdirSync(path.join(home, ".pi"), { recursive: true });
+	const metaRoot = path.join(dir, "meta");
+	const roots = {
+		sessionsDir: path.join(metaRoot, "meta-sessions"),
+		mailboxDir: path.join(metaRoot, "meta-mailbox"),
+		sendersDir: path.join(metaRoot, "meta-senders"),
+		receiversDir: path.join(metaRoot, "meta-receivers"),
+	};
+	const cwd = path.join(fs.realpathSync(projectRoot ?? dir), "project");
+	fs.mkdirSync(cwd);
+	const headerCwd = path.join(fs.realpathSync(dir), "header-project");
+	fs.mkdirSync(headerCwd);
+	const transcript = path.join(dir, "session.jsonl");
+	let gid: string;
+	let donor = { pid: 0, startKey: "", hostname: os.hostname() };
+	if (backend === "pi") {
+		fs.writeFileSync(
+			transcript,
+			`${JSON.stringify({ type: "session", id: RAIL_NATIVE, cwd: headerCwd })}\n` +
+				`${JSON.stringify({ type: "model_change", provider: "openai-codex", modelId: "gpt-5.4" })}\n`,
+		);
+		gid = upsertMetaSession({
+			input: { backend: "pi", nativeSessionId: RAIL_NATIVE, cwd, model: "gpt-5.4", transcriptPath: transcript },
+			dir: roots.sessionsDir,
+		}).record.gardenId;
+	} else {
+		fs.writeFileSync(transcript, "{}\n");
+		const attachIncarnation = "b".repeat(32);
+		gid = upsertMetaSession({
+			input: {
+				backend: "claude-code",
+				nativeSessionId: RAIL_NATIVE,
+				cwd,
+				transcriptPath: transcript,
+				attachIncarnation,
+			},
+			dir: roots.sessionsDir,
+		}).record.gardenId;
+		// The last owner the hook armed: a real process, then killed — proven dead by pid and start key.
+		const child = await liveChild();
+		try {
+			writeMetaReceiverMarker({
+				gardenId: gid,
+				backend: "claude-code",
+				nativeSessionId: RAIL_NATIVE,
+				ownerPid: child.owner.pid,
+				armProvenance: "session-start",
+				attachIncarnation,
+				receiversDir: roots.receiversDir,
+			});
+		} finally {
+			await child.end();
+		}
+		donor = child.owner;
+	}
+	const bin = path.join(dir, "bin");
+	fs.mkdirSync(bin);
+	if (stub === "node") {
+		const runtime = backend === "pi" ? "pi" : "claude";
+		// `exec`, so the stub IS this command's direct child — the pid the Claude Code observation joins on.
+		fs.writeFileSync(
+			path.join(bin, runtime),
+			`#!/bin/sh\nexec ${JSON.stringify(process.execPath)} --experimental-strip-types ${JSON.stringify(THIS_FILE)} ${backend === "pi" ? "--stub-pi" : "--stub-claude"} "$@"\n`,
+			{ mode: 0o755 },
+		);
+	}
+	return { dir, home, metaRoot, roots, cwd, profile: "", S: "", R: "", gid, donor, bin, headerCwd };
+}
+const receiverMarker = (cell: Cell): any =>
+	JSON.parse(fs.readFileSync(path.join(cell.roots.receiversDir, `${cell.gid}.json`), "utf8"));
+const recordOf = (cell: Cell): any =>
+	JSON.parse(fs.readFileSync(path.join(cell.roots.sessionsDir, `${cell.gid}.meta.json`), "utf8"));
+
 /** The environment one run of the command gets; `run` names its events directory under the cell. */
 function runEnv(cell: Cell, run: string, plan: string, extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
 	const runDir = path.join(cell.dir, run);
@@ -495,6 +710,7 @@ function runEnv(cell: Cell, run: string, plan: string, extra: NodeJS.ProcessEnv 
 		RIP_CELL_DIR: runDir,
 		RIP_STUB_N: N,
 		RIP_STUB_PLAN: plan,
+		RIP_STUB_GID: cell.gid,
 		...extra,
 	};
 }
@@ -1157,6 +1373,265 @@ async function gateMain(argv: readonly string[]): Promise<void> {
 		fs.rmSync(listed, { recursive: true, force: true });
 	}
 
+	// ── M9 (a pi citizen here: the record's transcript, the header's cwd, the socket observed) ────
+	{
+		const cell = await makeRailCell(receipts, "M9", "pi");
+		const env = runEnv(cell, "p1", "back");
+		const bash = await underBash(cell, env);
+		const started = await waitEvent(env, "started");
+		await waitEvent(env, "socket-up");
+		ok(
+			"M9 the pi child is the foreground job on three terminals, in the transcript HEADER's cwd (not the record's, not the shell's)",
+			started.isatty.every(Boolean) &&
+				started.foreground === true &&
+				started.cwd === cell.headerCwd &&
+				cell.headerCwd !== cell.cwd,
+			JSON.stringify(started),
+		);
+		ok(
+			"M9 its argv is the placement rail's own (control flag first, the record's transcript, the resume-path provider and model) and both identity names are scrubbed, with no adopt profile",
+			JSON.stringify(started.argv) ===
+				JSON.stringify([
+					"--entwurf-control",
+					"--session",
+					path.join(cell.dir, "session.jsonl"),
+					"--provider",
+					"openai-codex",
+					"--model",
+					"gpt-5.4",
+				]) &&
+				started.scrubbed.PI_SESSION_ID === null &&
+				started.scrubbed.PI_AGENT_ID === null &&
+				started.profile === null,
+			JSON.stringify(started),
+		);
+		// The socket answered: the observation ends and the lock is released while the child lives.
+		const started2 = Date.now();
+		while (lockFiles(cell).length > 0 && Date.now() - started2 < 10_000) await sleepMs(50);
+		ok("M9 the lock is released once the socket answered, while the child still runs", lockFiles(cell).length === 0);
+		// A second resume while it lives: refused by the socket, no second child.
+		const env2 = runEnv(cell, "p2", "back");
+		const bash2 = await underBash(cell, env2);
+		const m2 = await bash2.waitFor(/RIP_EXIT=(\d+)/);
+		ok(
+			"M9 a second resume while the citizen is live: target-live, exit 4, no second child",
+			m2[1] === "4" &&
+				/entwurf resume refused: target-live — /.test(plainText(bash2.text())) &&
+				events(env2).length === 0,
+			plainText(bash2.text()),
+		);
+		ok("M9 no receipt while the child is held", receiptOf(bash.text()) === null);
+		control(env, "close");
+		const m = await bash.waitFor(/RIP_EXIT=(\d+)/);
+		const receipt = receiptOf(bash.text()) ?? "";
+		ok(
+			"M9 after the child closed: bash's status 0, one receipt naming the socket observation and that nothing was reserved, the allowlist only",
+			m[1] === "0" &&
+				/control socket socket-alive;/.test(receipt) &&
+				/nothing was reserved/.test(receipt) &&
+				receipt.includes(` opened here in ${cell.headerCwd} `) &&
+				allowlisted(sessionLines(bash.text())).length === 0,
+			`${m[0]} ${receipt} ${JSON.stringify(sessionLines(bash.text()))}`,
+		);
+		// The child ending INSIDE the observation ends it, with the child's own status.
+		const env3 = runEnv(cell, "p3", "exit-early:7");
+		const bash3 = await underBash(cell, env3);
+		const m3 = await bash3.waitFor(/RIP_EXIT=(\d+)/);
+		ok(
+			"M9 a pi child that exits before its socket is up: exit mirrors its code, the receipt says child-exited, lock released",
+			m3[1] === "7" &&
+				/control socket child-exited;/.test(receiptOf(bash3.text()) ?? "") &&
+				lockFiles(cell).length === 0,
+			`${m3[0]} ${receiptOf(bash3.text())}`,
+		);
+		for (const b of [bash, bash2, bash3]) {
+			b.send("exit\n");
+			await b.exitCode();
+			await b.quit();
+		}
+		// No `pi` on PATH: refused before the socket is asked, nothing opened.
+		const bare = await makeRailCell(receipts, "M9-nopi", "pi", "none");
+		const envBare = runEnv(bare, "p1", "back");
+		const bashBare = await underBash(bare, envBare);
+		const mBare = await bashBare.waitFor(/RIP_EXIT=(\d+)/);
+		ok(
+			"M9 no `pi` on PATH: runtime-unresolved, exit 4, no lock left",
+			mBare[1] === "4" &&
+				/entwurf resume refused: runtime-unresolved — /.test(plainText(bashBare.text())) &&
+				lockFiles(bare).length === 0,
+			plainText(bashBare.text()),
+		);
+		bashBare.send("exit\n");
+		await bashBare.exitCode();
+		await bashBare.quit();
+	}
+
+	// ── M10 (a Claude Code citizen here: dead owner bound to the record, the receiver joined on the child) ──
+	{
+		const cell = await makeRailCell(receipts, "M10", "claude-code");
+		const before = receiverMarker(cell);
+		const env = runEnv(cell, "p1", "back");
+		const bash = await underBash(cell, env);
+		const started = await waitEvent(env, "started");
+		const armed = await waitEvent(env, "armed");
+		ok(
+			"M10 the Claude Code child is the foreground job on three terminals, in the RECORD's cwd, started as `--resume <record session>` with both identity names scrubbed",
+			started.isatty.every(Boolean) &&
+				started.foreground === true &&
+				started.cwd === cell.cwd &&
+				JSON.stringify(started.argv) === JSON.stringify(["--resume", RAIL_NATIVE]) &&
+				started.scrubbed.PI_SESSION_ID === null &&
+				started.scrubbed.PI_AGENT_ID === null,
+			JSON.stringify(started),
+		);
+		const waited = Date.now();
+		while (lockFiles(cell).length > 0 && Date.now() - waited < 10_000) await sleepMs(50);
+		ok(
+			"M10 the marker is re-armed by the child itself with the binding the record now carries, and the lock is released while it runs",
+			lockFiles(cell).length === 0 &&
+				receiverMarker(cell).ownerPid === started.pid &&
+				receiverMarker(cell).ownerPid !== before.ownerPid &&
+				receiverMarker(cell).attachIncarnation === armed.attachIncarnation &&
+				recordOf(cell).attachIncarnation === armed.attachIncarnation,
+			JSON.stringify(receiverMarker(cell)),
+		);
+		const env2 = runEnv(cell, "p2", "back");
+		const bash2 = await underBash(cell, env2);
+		const m2 = await bash2.waitFor(/RIP_EXIT=(\d+)/);
+		ok(
+			"M10 a second resume while its owner is live: target-live, exit 4, no second child",
+			m2[1] === "4" &&
+				/entwurf resume refused: target-live — /.test(plainText(bash2.text())) &&
+				events(env2).length === 0,
+			plainText(bash2.text()),
+		);
+		control(env, "exit:3");
+		const m = await bash.waitFor(/RIP_EXIT=(\d+)/);
+		const receipt = receiptOf(bash.text()) ?? "";
+		ok(
+			"M10 after the child ended with 3: bash's status 3, one receipt naming receiver-armed, the allowlist only",
+			m[1] === "3" &&
+				/receiver receiver-armed;/.test(receipt) &&
+				receipt.includes(` opened here in ${cell.cwd} `) &&
+				allowlisted(sessionLines(bash.text())).length === 0,
+			`${m[0]} ${receipt} ${JSON.stringify(sessionLines(bash.text()))}`,
+		);
+		// Its owner is gone again and the binding still matches: dormant, so the next resume opens.
+		const env3 = runEnv(cell, "p3", "back");
+		const bash3 = await underBash(cell, env3);
+		await waitEvent(env3, "armed");
+		control(env3, "close");
+		const m3 = await bash3.waitFor(/RIP_EXIT=(\d+)/);
+		ok("M10 a following resume of the now-dormant citizen opens and exits 0", m3[1] === "0", m3[0]);
+		for (const b of [bash, bash2, bash3]) {
+			b.send("exit\n");
+			await b.exitCode();
+			await b.quit();
+		}
+		// A marker that was never armed proves nothing: refused, nothing opened.
+		const unarmed = await makeRailCell(receipts, "M10-absent", "claude-code");
+		fs.rmSync(path.join(unarmed.roots.receiversDir, `${unarmed.gid}.json`));
+		const envU = runEnv(unarmed, "p1", "back");
+		const bashU = await underBash(unarmed, envU);
+		const mU = await bashU.waitFor(/RIP_EXIT=(\d+)/);
+		ok(
+			"M10 no receiver marker: target-receiver-absent, exit 4, no child, no lock left",
+			mU[1] === "4" &&
+				/entwurf resume refused: target-receiver-absent — /.test(plainText(bashU.text())) &&
+				events(envU).length === 0 &&
+				lockFiles(unarmed).length === 0,
+			plainText(bashU.text()),
+		);
+		bashU.send("exit\n");
+		await bashU.exitCode();
+		await bashU.quit();
+	}
+
+	// ── M12 (a child that is never seen coming back keeps the lock until it ends) ────────────────
+	// Both backends at once, each in its own sandbox: the bound is the leaf's fixed 30s.
+	{
+		const cells = [
+			{ cell: await makeRailCell(receipts, "M12-pi", "pi"), backend: "pi" },
+			{ cell: await makeRailCell(receipts, "M12-claude", "claude-code"), backend: "claude-code" },
+		];
+		const runs = [];
+		for (const { cell, backend } of cells) {
+			const env = runEnv(cell, "p1", "silent");
+			const bash = await underBash(cell, env);
+			runs.push({ cell, backend, env, bash, first: await waitEvent(env, "silent") });
+		}
+		// Past the observation's bound: the child runs, nothing on its rail says so.
+		await sleepMs(33_000);
+		for (const { cell, backend, env, bash, first } of runs) {
+			ok(
+				`M12 ${backend}: past the bound the child still runs, the lock is still held and nothing was printed`,
+				alive(first.pid) && lockFiles(cell).length === 1 && receiptOf(bash.text()) === null,
+				`${alive(first.pid)} ${JSON.stringify(lockFiles(cell))}`,
+			);
+			const env2 = runEnv(cell, "p2", "silent");
+			const bash2 = await underBash(cell, env2);
+			const m2 = await bash2.waitFor(/RIP_EXIT=(\d+)/);
+			ok(
+				`M12 ${backend}: a second resume whose dormancy proof would still pass is refused target-locked, exit 4, no second child`,
+				m2[1] === "4" &&
+					/entwurf resume refused: target-locked — /.test(plainText(bash2.text())) &&
+					events(env2).length === 0,
+				plainText(bash2.text()),
+			);
+			control(env, "close");
+			const m = await bash.waitFor(/RIP_EXIT=(\d+)/);
+			ok(
+				`M12 ${backend}: after the child ended the receipt says resume-unobserved, bash's status is 0 and the lock is released`,
+				m[1] === "0" && / resume-unobserved;/.test(receiptOf(bash.text()) ?? "") && lockFiles(cell).length === 0,
+				`${m[0]} ${receiptOf(bash.text())} ${JSON.stringify(lockFiles(cell))}`,
+			);
+			for (const b of [bash, bash2]) {
+				b.send("exit\n");
+				await b.exitCode();
+				await b.quit();
+			}
+		}
+	}
+
+	// ── M11 (the list: a pi row and a Claude Code row both say "reopen here", and Enter opens one) ──
+	{
+		const listed = listableProjectRoot();
+		const cell = await makeRailCell(receipts, "M11", "claude-code", "node", listed);
+		const env = runEnv(cell, "p1", "back");
+		const bash = new Pty(cell.dir, "bash-p1", ["bash", "--norc", "--noprofile", "-i"], env, cell.cwd);
+		await bash.waitFor(/RIP\$ /);
+		bash.send(`bash ${JSON.stringify(RUN_SH)} resume; echo RIP_EXIT=$?\n`);
+		await bash.waitFor(/Enter: reopen here, in this terminal/);
+		ok(
+			"M11 the list drew a Claude Code row under the cursor and its Enter line says it opens here — no placement verb",
+			new RegExp(`> \\S*\\s*${cell.gid}\\s+claude-code`).test(plainText(bash.text())) &&
+				!/entwurf_resume_call/.test(plainText(bash.text())),
+			plainText(bash.text())
+				.split("\n")
+				.filter((l) => l.includes(cell.gid))
+				.join(" | "),
+		);
+		bash.send("\r");
+		const started = await waitEvent(env, "started");
+		await waitEvent(env, "armed");
+		ok(
+			"M11 Enter started the Claude Code child in this shell, in the record's cwd",
+			started.isatty.every(Boolean) && started.foreground === true && started.cwd === cell.cwd,
+			JSON.stringify(started),
+		);
+		control(env, "close");
+		const m = await bash.waitFor(/RIP_EXIT=(\d+)/);
+		ok(
+			"M11 after it closed: bash's status 0 and the same shell's prompt back",
+			m[1] === "0" && promptsAfterExit(bash.text()) === 1,
+			m[0],
+		);
+		bash.send("exit\n");
+		await bash.exitCode();
+		await bash.quit();
+		fs.rmSync(listed, { recursive: true, force: true });
+	}
+
 	fs.writeFileSync(path.join(receipts, "SUMMARY.txt"), `passed ${passed}\nfailed ${failed}\n${notes.join("\n")}\n`);
 	console.log(`\ncheck-resume-in-place-pty: ${passed} passed, ${failed} failed; receipts ${receipts}`);
 	if (failed > 0) process.exit(1);
@@ -1165,6 +1640,10 @@ async function gateMain(argv: readonly string[]): Promise<void> {
 const [, , mode, ...rest] = process.argv;
 if (mode === "--stub") {
 	await stubMain(rest);
+} else if (mode === "--stub-pi") {
+	await railStubMain("pi", rest);
+} else if (mode === "--stub-claude") {
+	await railStubMain("claude-code", rest);
 } else {
 	await gateMain(process.argv.slice(2));
 }

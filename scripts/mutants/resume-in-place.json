@@ -6,9 +6,11 @@
 			"claim": "RIP-ORDER",
 			"title": "the claim is not read again after the child ended, so a child that exited without adopting leaves its reservation standing while the result says kept",
 			"subject": "pi-extensions/lib/resume-in-place.ts",
-			"find": ["\tconst after = await disposeAfterExit(reservation as PiDurableReservation, deps);"],
+			"find": [
+				"\tconst after = opened.backend === \"pi-durable\" ? await disposeAfterExit(opened.reservation, deps) : NOTHING_RESERVED;"
+			],
 			"replace": [
-				"\tconst after = { disposition: \"kept-adopted\" as const, detail: \"\" };\n\tvoid disposeAfterExit;"
+				"\tconst after =\n\t\topened.backend === \"pi-durable\" ? { disposition: \"kept-adopted\" as const, detail: \"\" } : NOTHING_RESERVED;\n\tvoid disposeAfterExit;"
 			],
 			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
 			"timeoutSeconds": 120,
@@ -28,10 +30,10 @@
 		},
 		{
 			"claim": "RIP-BACKEND-BEFORE-PATH",
-			"title": "a pi record passes the classifying read, so a pi citizen is reserved or launched by the same-terminal mode",
+			"title": "a codex record passes the classifying read, so a backend with no same-id resume reaches the identity read, PATH and a launch",
 			"subject": "pi-extensions/lib/resume-in-place.ts",
-			"find": ["\t\tif (backend !== \"pi-durable\") {"],
-			"replace": ["\t\tif (backend !== \"pi-durable\" && backend !== \"pi\") {"],
+			"find": ["\t\tif (!isResumeBackend(backend)) {"],
+			"replace": ["\t\tif (!isResumeBackend(backend) && backend !== \"codex\") {"],
 			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
 			"timeoutSeconds": 120,
 			"signature": "[QK:RIP-BACKEND-BEFORE-PATH]",
@@ -89,8 +91,8 @@
 			"claim": "RIP-DEFERRED-UNTIL-EXIT",
 			"title": "a lock release that is not released throws while the child still owns the terminal",
 			"subject": "pi-extensions/lib/resume-in-place.ts",
-			"find": ["\t\t\tif (releaseFailure !== null) deferred.push(releaseFailure);"],
-			"replace": ["\t\t\tif (releaseFailure !== null) throw new Error(releaseFailure);"],
+			"find": ["\t\t\t\tif (releaseFailure !== null) deferred.push(releaseFailure);"],
+			"replace": ["\t\t\t\tif (releaseFailure !== null) throw new Error(releaseFailure);"],
 			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
 			"timeoutSeconds": 120,
 			"signature": "[QK:RIP-DEFERRED-UNTIL-EXIT]",
@@ -129,6 +131,80 @@
 			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
 			"timeoutSeconds": 120,
 			"signature": "[QK:RIP-RELEASE-IS-DATA]",
+			"signatureSource": "pi-extensions/lib/resume-in-place.test.ts"
+		},
+		{
+			"claim": "RIP-PI-ORDER",
+			"title": "a pi citizen reopens in the directory the command was typed in instead of its transcript header's",
+			"subject": "pi-extensions/lib/resume-in-place.ts",
+			"find": ["\t\t\t\tcwd: identity.cwd,"],
+			"replace": ["\t\t\t\tcwd: process.cwd(),"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:RIP-PI-ORDER]",
+			"signatureSource": "pi-extensions/lib/resume-in-place.test.ts"
+		},
+		{
+			"claim": "RIP-PI-NOT-DORMANT-REFUSES",
+			"title": "a pi whose control socket answers is spawned on anyway, putting two processes on one transcript",
+			"subject": "pi-extensions/lib/resume-in-place.ts",
+			"find": ["\t\tif (!dead.ok) return refused(dead.reason, dead.detail);"],
+			"replace": ["\t\tif (!dead.ok && dead.reason !== \"target-live\") return refused(dead.reason, dead.detail);"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:RIP-PI-NOT-DORMANT-REFUSES]",
+			"signatureSource": "pi-extensions/lib/resume-in-place.test.ts"
+		},
+		{
+			"claim": "RIP-CLAUDE-ORDER",
+			"title": "the receiver observation is joined on some other pid, so a marker another process armed reads as this call's citizen coming back",
+			"subject": "pi-extensions/lib/resume-in-place.ts",
+			"find": [
+				"\t\t\treturn observeReceiverReattached(targetGardenId, prepared.current, prepared.previous, String(child.pid), deps);"
+			],
+			"replace": [
+				"\t\t\treturn observeReceiverReattached(targetGardenId, prepared.current, prepared.previous, String(9999), deps);"
+			],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:RIP-CLAUDE-ORDER]",
+			"signatureSource": "pi-extensions/lib/resume-in-place.test.ts"
+		},
+		{
+			"claim": "RIP-CLAUDE-NOT-DORMANT-REFUSES",
+			"title": "a Claude Code session whose owner is still running is resumed on anyway",
+			"subject": "pi-extensions/lib/resume-in-place.ts",
+			"find": ["\t\tif (!dormant.ok) return refused(dormant.reason, dormant.detail);"],
+			"replace": [
+				"\t\tif (!dormant.ok && dormant.reason !== \"target-live\") return refused(dormant.reason, dormant.detail);"
+			],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:RIP-CLAUDE-NOT-DORMANT-REFUSES]",
+			"signatureSource": "pi-extensions/lib/resume-in-place.test.ts"
+		},
+		{
+			"claim": "RIP-NOTHING-RESERVED",
+			"title": "a failed pi or Claude Code exec reports a reservation withdrawn that never existed",
+			"subject": "pi-extensions/lib/resume-in-place.ts",
+			"find": ["\treturn { disposition: \"none\", detail: \" — nothing was reserved or written for it\" };"],
+			"replace": [
+				"\treturn { disposition: \"withdrawn-none-created\", detail: \" — nothing was reserved or written for it\" };"
+			],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:RIP-NOTHING-RESERVED]",
+			"signatureSource": "pi-extensions/lib/resume-in-place.test.ts"
+		},
+		{
+			"claim": "RIP-UNSEEN-KEEPS-LOCK",
+			"title": "a pi or Claude Code child that was not seen coming back loses the lock while it still runs, so a second resume passes the same dormancy proof and opens a second process",
+			"subject": "pi-extensions/lib/resume-in-place.ts",
+			"find": ["\t\tholdLock = created && heldUntilExit(prepared, observation);"],
+			"replace": ["\t\tholdLock = false;\n\t\tvoid heldUntilExit;"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:RIP-UNSEEN-KEEPS-LOCK]",
 			"signatureSource": "pi-extensions/lib/resume-in-place.test.ts"
 		}
 	]

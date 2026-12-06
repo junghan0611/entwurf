@@ -310,11 +310,11 @@
 		},
 		{
 			"claim": "RESUMEPICK-SCREEN-SAYS-ENTER",
-			"title": "the Enter line for a pi-durable row promises a new tmux window, which is not where the command opens it since #180",
+			"title": "the Enter line for a listed row promises a new tmux window, which is not where the command opens it since #180",
 			"subject": "pi-extensions/lib/resume-picker.ts",
-			"find": ["\tif (row.backend === \"pi-durable\") return ENTER_LINE_HERE;"],
+			"find": ["\tif (row === undefined) return ENTER_LINE_EMPTY;\n\treturn ENTER_LINE_HERE;"],
 			"replace": [
-				"\tif (row.backend === \"pi-durable\") return \"Enter: reopen in a new tmux window beside this one\";"
+				"\tif (row === undefined) return ENTER_LINE_EMPTY;\n\treturn \"Enter: reopen in a new tmux window beside this one\";"
 			],
 			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
 			"timeoutSeconds": 120,

@@ -320,8 +320,8 @@
 		// mcp/tsconfig.json through their existing ../pi-extensions/lib/**/*.ts includes; its beside
 		// test takes the existing test fence.
 		"pi-extensions/lib/resume-cli.ts",
-		// resume-in-place.ts is the #180 same-terminal pi-durable mode of `entwurf resume` — a lib→lib VALUE
-		// importer of entwurf-v2-visible-resume, mux-launch, mux-resume-call and the owner fence with explicit
+		// resume-in-place.ts is the #180 same-terminal mode of `entwurf resume` (pi, pi-durable, Claude Code) — a
+		// lib→lib VALUE importer of entwurf-v2-visible-resume, launch-runtime, resume-launch-identity and the owner fence with explicit
 		// `.ts` extensions, same fence. Received by scripts/tsconfig.json and mcp/tsconfig.json through their
 		// existing ../pi-extensions/lib/**/*.ts includes; its proof gate is scripts/check-resume-in-place-pty.ts.
 		"pi-extensions/lib/resume-in-place.ts",

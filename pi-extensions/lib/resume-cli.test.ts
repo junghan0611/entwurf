@@ -63,8 +63,9 @@ function ok(label: string, cond: boolean): void {
 const GID = "20261124T120000-abc123";
 const RESERVATION = { generation: "g1", resource: "/d/N", ownerPid: 4301 };
 
-const OPENED_OK: ResumeInPlaceResult = {
+const OPENED_OK: Extract<ResumeInPlaceResult, { backend: "pi-durable" }> = {
 	ok: true,
+	backend: "pi-durable",
 	targetGardenId: GID,
 	cwd: "/project",
 	reservation: RESERVATION,
@@ -87,6 +88,28 @@ const OPENED_SIGINT: ResumeInPlaceResult = {
 	exit: { code: null, signal: "SIGINT" },
 	exitCode: 130,
 };
+const OPENED_PI: ResumeInPlaceResult = {
+	ok: true,
+	backend: "pi",
+	targetGardenId: GID,
+	cwd: "/project",
+	sessionFile: "/sessions/s.jsonl",
+	observation: { kind: "socket-alive", socketPath: "/sock/x.sock", waitedMs: 1500 },
+	detail: "nothing was reserved for it — its own process held the session",
+	exit: { code: 0, signal: null },
+	exitCode: 0,
+};
+const OPENED_CLAUDE: ResumeInPlaceResult = {
+	ok: true,
+	backend: "claude-code",
+	targetGardenId: GID,
+	cwd: "/project",
+	nativeSessionId: "0b0b0b0b-0000-4000-8000-000000000001",
+	observation: { kind: "resume-unobserved", waitedMs: 30000 },
+	detail: "nothing was reserved for it — its own process held the session",
+	exit: { code: 2, signal: null },
+	exitCode: 2,
+};
 const REFUSED_LIVE: ResumeInPlaceResult = {
 	ok: false,
 	reason: "target-live",
@@ -96,7 +119,7 @@ const REFUSED_LIVE: ResumeInPlaceResult = {
 const REFUSED_BACKEND: ResumeInPlaceResult = {
 	ok: false,
 	reason: "resume-same-terminal-unsupported-backend",
-	detail: `${GID} is a pi citizen; only a pi-durable citizen opens in the calling terminal`,
+	detail: `${GID} is a codex citizen; it has no same-id resume on any surface`,
 	reservation: "none",
 };
 const REFUSED_NO_TTY: ResumeInPlaceResult = {
@@ -247,6 +270,21 @@ describe("entwurf resume <garden-id>", () => {
 				back.stdout.includes("adoption adopted") &&
 				code3.stdout.includes("exit code 3") &&
 				code3.stdout.includes("adoption child-exited"),
+		);
+		// A pi and a Claude Code citizen opened here: the receipt names the rail the observation read,
+		// and the exit code is the child's own for every backend.
+		const pi = await runResumeCli([GID], recording(OPENED_PI).deps);
+		const claude = await runResumeCli([GID], recording(OPENED_CLAUDE).deps);
+		ok(
+			"pi and Claude Code receipts name their own observation and mirror the child",
+			pi.exitCode === 0 &&
+				pi.stderr === "" &&
+				pi.stdout.includes("control socket socket-alive") &&
+				!pi.stdout.includes("adoption") &&
+				claude.exitCode === 2 &&
+				claude.stderr === "" &&
+				claude.stdout.includes("receiver resume-unobserved") &&
+				claude.stdout.includes("exit code 2"),
 		);
 		ok(
 			"the refusal names its reason on stderr",

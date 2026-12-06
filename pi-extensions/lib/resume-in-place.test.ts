@@ -1,5 +1,6 @@
 /**
- * resume-in-place — the same-terminal pi-durable resume (#180), proven beside the module with fakes.
+ * resume-in-place — the same-terminal resume of a pi, pi-durable or Claude Code citizen (#180), proven
+ * beside the module with fakes.
  *
  * What a kernel decides (a foreground child inheriting the terminal, job control, an orphan's fate) is
  * `scripts/check-resume-in-place-pty.ts`'s, with real processes on a private PTY. What THIS file proves
@@ -10,10 +11,26 @@
  *                                  unlock → wait → one more read; each seam exactly once, the record read
  *                                  once here (the reserve's own under-arm re-read is the launch's authority)
  *   RIP-NO-TTY-FIRST               one stream that is not a terminal refuses before any read, lock or write
- *   RIP-BACKEND-BEFORE-PATH        any non-pi-durable record is the named refusal under the lock, before the
- *                                  runtime is looked up or a transcript could be opened; nothing is reserved
- *                                  or spawned and the lock is released — PATH cannot mask the answer (D2);
- *                                  the hint names entwurf_resume_call for pi/Claude Code only, none for codex
+ *   RIP-BACKEND-BEFORE-PATH        a record outside pi, pi-durable and Claude Code is the named refusal under
+ *                                  the lock, before the runtime is looked up or a transcript could be opened;
+ *                                  nothing is reserved or spawned and the lock is released — PATH cannot mask
+ *                                  the answer (D2); it names no other verb, because none reopens that backend
+ *   RIP-PI-ORDER                   a pi record: classify → identity → `pi` on PATH → socket dead → spawn the
+ *                                  record's argv in the transcript-header cwd → socket observation under the
+ *                                  lock → unlock → wait; nothing reserved, read or withdrawn after the exit
+ *   RIP-PI-NOT-DORMANT-REFUSES     a live, inconclusive or corrupt control socket, an uncurated ACP model and a
+ *                                  record mid-/renew each refuse by name with no spawn; a record defect throws
+ *   RIP-CLAUDE-ORDER               a Claude Code record: classify → identity → `claude` on PATH → dead owner
+ *                                  and binding → spawn `--resume <record session>` in the record cwd → the
+ *                                  receiver observation joined on THIS child's pid → unlock → wait
+ *   RIP-CLAUDE-NOT-DORMANT-REFUSES an absent, corrupt, mismatched, live, inconclusive or unbound marker each
+ *                                  refuse by name with no spawn
+ *   RIP-UNSEEN-KEEPS-LOCK          a pi or Claude Code child not seen coming back and still running keeps the
+ *                                  lock until it ends, released exactly once then; a seen or ended child and
+ *                                  every pi-durable child release at the observation
+ *   RIP-NOTHING-RESERVED           for pi and Claude Code a failed exec is launch-failed with reservation
+ *                                  `none` and no withdraw; the child ending ends the observation; the child's
+ *                                  environment carries no adopt name and neither scrubbed name
  *   RIP-LISTENERS-AT-SPAWN         spawn, error and exit listeners are attached synchronously, before any
  *                                  await; creation is the `spawn` event, not a pid or a tick (B2)
  *   RIP-SPAWN-ERROR-NONE-CREATED   an `error` before `spawn` is `launch-failed` with the reservation
@@ -41,10 +58,13 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { AcpModelNotCuratedError } from "./acp/model-ids.js";
 import type { AcquireLockResult, LockClaim } from "./entwurf-v2-lock.ts";
+import type { ReceiverInspection } from "./entwurf-v2-visible-resume.ts";
 import { LaunchPreconditionError } from "./launch-runtime.ts";
 import type { PiDurableReservation, PiDurableReservationObservation } from "./pi-durable-owner-fence.ts";
 import {
+	IN_PLACE_RUNTIME,
 	mirroredExitCode,
 	RESUME_NO_TTY,
 	RESUME_SAME_TERMINAL_UNSUPPORTED_BACKEND,
@@ -53,6 +73,14 @@ import {
 	resumeInPlace,
 	type SpawnedChild,
 } from "./resume-in-place.ts";
+import {
+	type ClaudeCodeLaunchIdentity,
+	type LaunchIdentity,
+	type PiLaunchIdentity,
+	ResumeRenewInProgressError,
+} from "./resume-launch-identity.ts";
+import type { TargetSocketInspection } from "./socket-discovery.ts";
+import type { SocketLiveness } from "./socket-probe.ts";
 
 const ok = (label: string, cond: boolean): void => expect(cond, label).toBe(true);
 
@@ -75,6 +103,42 @@ const RESERVATION: PiDurableReservation = {
 	cwd: "/project",
 	owner: { pid: 4242, startKey: "linux:1", hostname: "h" },
 };
+
+const PI_IDENTITY: PiLaunchIdentity = {
+	backend: "pi",
+	sessionFile: "/sessions/s.jsonl",
+	cwd: "/header-cwd",
+	explicitExtensionArgs: ["-e", "/bridge.js"],
+	provider: "entwurf",
+	model: "m-1",
+};
+const NATIVE = "0b0b0b0b-0000-4000-8000-000000000001";
+const CLAUDE_IDENTITY: ClaudeCodeLaunchIdentity = {
+	backend: "claude-code",
+	nativeSessionId: NATIVE,
+	cwd: "/record-cwd",
+	createdAt: "2026-11-24T12:00:00.000Z",
+	attachIncarnation: "arm-1",
+};
+const SOCK = "/sock/abc123.sock";
+const marker = (
+	owner: "live" | "dead" | "uncertain",
+	over: Partial<Extract<ReceiverInspection, { kind: "marker" }>["marker"]> = {},
+): ReceiverInspection => ({
+	kind: "marker",
+	owner,
+	marker: {
+		gardenId: GID,
+		backend: "claude-code",
+		nativeSessionId: NATIVE,
+		ownerPid: 111,
+		ownerStartKey: "linux:old",
+		attachIncarnation: "arm-1",
+		ownerKind: "claude",
+		armProvenance: "hook",
+		...over,
+	},
+});
 
 class FakeChild extends EventEmitter implements SpawnedChild {
 	pid: number | undefined = undefined;
@@ -111,6 +175,14 @@ interface Script {
 	observe?: PiDurableReservationObservation[];
 	/** What `withdraw` does. */
 	withdraw?: Error;
+	/** The identity reads, in order; the last one repeats. An Error is thrown. */
+	identity?: (LaunchIdentity | Error)[];
+	/** The socket inspections, in order; the last one repeats. */
+	socket?: TargetSocketInspection[];
+	/** What the probe answers for a socket file. */
+	probe?: SocketLiveness;
+	/** The receiver marker reads, in order; the last one repeats. */
+	receiver?: ReceiverInspection[];
 }
 
 interface Rig {
@@ -130,7 +202,31 @@ function rig(script: Script = {}): Rig {
 	let pendingSleep: (() => void) | null = null;
 	let clock = 0;
 	const observe = script.observe ?? [{ class: "adopted" }];
+	const cursor = { identity: 0, socket: 0, receiver: 0 };
+	const next = <T>(list: readonly T[], key: keyof typeof cursor): T => {
+		const item = list[Math.min(cursor[key], list.length - 1)] as T;
+		cursor[key] += 1;
+		return item;
+	};
 	const deps: ResumeInPlaceDeps = {
+		resolveIdentity: (gid) => {
+			calls.push(`identity:${gid}`);
+			const seen = next(script.identity ?? [PI_IDENTITY], "identity");
+			if (seen instanceof Error) throw seen;
+			return seen;
+		},
+		inspectSocket: async (gid) => {
+			calls.push(`socket:${gid}`);
+			return next(script.socket ?? [{ kind: "absent", socketPath: SOCK }], "socket");
+		},
+		probeSocket: async (socketPath) => {
+			calls.push(`probe:${socketPath}`);
+			return script.probe ?? "alive";
+		},
+		inspectReceiver: (gid) => {
+			calls.push(`receiver:${gid}`);
+			return next(script.receiver ?? [marker("dead")], "receiver");
+		},
 		isTTY: { stdin: true, stdout: true, stderr: true, ...script.tty },
 		env: { PATH: "/bin", PI_SESSION_ID: "scrub-me", PI_AGENT_ID: "scrub-me", KEEP: "yes" },
 		acquireLock: (gid) => {
@@ -146,10 +242,10 @@ function rig(script: Script = {}): Rig {
 			calls.push(`classify:${gid}`);
 			return script.backend ?? "pi-durable";
 		},
-		resolveRuntime: () => {
-			calls.push("runtime");
+		resolveRuntime: (command) => {
+			calls.push(command === "entwurf" ? "runtime" : `runtime:${command}`);
 			if (script.runtime instanceof Error) throw script.runtime;
-			return script.runtime ?? "/bin/entwurf";
+			return script.runtime ?? `/bin/${command}`;
 		},
 		reservePiDurable: async (gid) => {
 			calls.push(`reserve:${gid}`);
@@ -230,8 +326,8 @@ describe("resume-in-place: the order", () => {
 		ok("the child's end was awaited outside the lock", r.calls.indexOf(`unlock:${GID}`) === r.calls.length - 1);
 		r.child.end(0);
 		const result = await pending;
-		ok("ok", result.ok);
-		if (!result.ok) return;
+		ok("ok", result.ok && result.backend === "pi-durable");
+		if (!result.ok || result.backend !== "pi-durable") return;
 		expect(r.calls).toEqual([
 			`lock:${GID}`,
 			`classify:${GID}`,
@@ -271,8 +367,8 @@ describe("resume-in-place: the order", () => {
 		expect(bad.calls).toEqual([]);
 	});
 
-	it("[QK:RIP-BACKEND-BEFORE-PATH] a record of any backend but pi-durable is the named refusal under the lock, before PATH is searched, a transcript could be opened or anything is reserved or spawned; the lock is released and the answer says the record was read and the lock held; the hint names entwurf_resume_call for pi and Claude Code alone, and a codex record gets the refusal with no hint and no fallback", async () => {
-		for (const backend of ["pi", "claude-code", "codex"]) {
+	it("[QK:RIP-BACKEND-BEFORE-PATH] a record of a backend outside pi, pi-durable and Claude Code is the named refusal under the lock, before PATH is searched, an identity or transcript could be read or anything is reserved or spawned; the lock is released and the answer says the record was read and the lock held; it names no other verb, because none reopens that backend, and nothing falls through", async () => {
+		for (const backend of ["codex", "antigravity", "openclaw"]) {
 			const r = rig({ backend, runtime: new LaunchPreconditionError("runtime-unresolved", "no entwurf on PATH") });
 			const result = await resumeInPlace(GID, r.deps);
 			ok(`${backend} refused by name`, !result.ok && result.reason === RESUME_SAME_TERMINAL_UNSUPPORTED_BACKEND);
@@ -284,11 +380,10 @@ describe("resume-in-place: the order", () => {
 					/; the lock was released$/.test(result.detail),
 			);
 			ok(
-				`${backend}: the hint is truthful — entwurf_resume_call for pi and Claude Code, no verb for codex`,
+				`${backend}: no verb is offered — it has no same-id resume on any surface`,
 				!result.ok &&
-					(backend === "codex"
-						? !/entwurf_resume_call/.test(result.detail) && /no same-id resume on any surface/.test(result.detail)
-						: /entwurf_resume_call reopens it beside this terminal/.test(result.detail)),
+					!/entwurf_resume_call/.test(result.detail) &&
+					/no same-id resume on any surface/.test(result.detail),
 			);
 			expect(r.calls).toEqual([`lock:${GID}`, `classify:${GID}`, `unlock:${GID}`]);
 			ok(`${backend}: no shield, no spawn, no reserve`, r.shield.up === 0 && r.child.attachedBeforeReturn.length === 0);
@@ -298,6 +393,336 @@ describe("resume-in-place: the order", () => {
 		const result = await resumeInPlace(GID, r.deps);
 		ok("runtime-unresolved", !result.ok && result.reason === "runtime-unresolved" && result.reservation === "none");
 		expect(r.calls).toEqual([`lock:${GID}`, `classify:${GID}`, "runtime", `unlock:${GID}`]);
+		// The table is the placement rails' own, plus the managed pi-durable verb.
+		expect(IN_PLACE_RUNTIME).toEqual({ pi: "pi", "claude-code": "claude", "pi-durable": "entwurf" });
+	});
+});
+
+describe("resume-in-place: pi", () => {
+	it("[QK:RIP-PI-ORDER] a pi record: classify, identity, `pi` on PATH, the socket proven dead, the record's own argv spawned in the transcript-header cwd, the socket observed under the lock until it answers, unlock, wait — nothing reserved, and nothing read or withdrawn after the exit", async () => {
+		const r = rig({
+			backend: "pi",
+			socket: [
+				{ kind: "absent", socketPath: SOCK },
+				{ kind: "absent", socketPath: SOCK },
+				{ kind: "socket-file", socketPath: SOCK },
+			],
+		});
+		const pending = resumeInPlace(GID, r.deps);
+		await tick();
+		r.child.start();
+		await tick();
+		ok("sleeping after the first observation read", r.calls.at(-1) === "sleep:500");
+		ok("still locked while the socket is not back", !r.calls.includes(`unlock:${GID}`));
+		r.wakeSleep();
+		await tick();
+		await tick();
+		ok("unlocked once the socket answered, before the child ended", r.calls.at(-1) === `unlock:${GID}`);
+		r.child.end(0);
+		const result = await pending;
+		expect(r.calls).toEqual([
+			`lock:${GID}`,
+			`classify:${GID}`,
+			`identity:${GID}`,
+			"runtime:pi",
+			`socket:${GID}`,
+			"shield",
+			"spawn:/bin/pi --entwurf-control -e /bridge.js --session /sessions/s.jsonl --provider entwurf --model m-1 @/header-cwd",
+			`socket:${GID}`,
+			"sleep:500",
+			`socket:${GID}`,
+			`probe:${SOCK}`,
+			`unlock:${GID}`,
+			"unshield",
+		]);
+		ok("a pi result", result.ok && result.backend === "pi");
+		if (!result.ok || result.backend !== "pi") return;
+		expect(result.observation).toEqual({ kind: "socket-alive", socketPath: SOCK, waitedMs: 500 });
+		expect(result.cwd).toBe("/header-cwd");
+		expect(result.sessionFile).toBe("/sessions/s.jsonl");
+		expect(result.exitCode).toBe(0);
+		ok("the receipt says nothing was reserved", /nothing was reserved/.test(result.detail));
+	});
+
+	it("[QK:RIP-PI-NOT-DORMANT-REFUSES] a pi whose control socket answers, cannot be judged or is not a socket is refused by name; so are an uncurated ACP model and a record mid-/renew; a record defect throws with the lock released — and none of them spawns, shields or reserves", async () => {
+		const cases: [string, Script, string][] = [
+			["alive", { socket: [{ kind: "socket-file", socketPath: SOCK }], probe: "alive" }, "target-live"],
+			[
+				"probe inconclusive",
+				{ socket: [{ kind: "socket-file", socketPath: SOCK }], probe: "indeterminate" },
+				"target-indeterminate",
+			],
+			[
+				"lstat inconclusive",
+				{ socket: [{ kind: "indeterminate", socketPath: SOCK, error: "EACCES" }] },
+				"target-indeterminate",
+			],
+			[
+				"symlink",
+				{ socket: [{ kind: "address-conflict", socketPath: SOCK, reason: "symlink" }] },
+				"target-address-conflict",
+			],
+			["uncurated model", { identity: [new AcpModelNotCuratedError("gpt-x")] }, "acp-model-not-curated"],
+			["mid-renew", { identity: [new ResumeRenewInProgressError(GID)] }, "target-renew-in-progress"],
+		];
+		for (const [label, script, reason] of cases) {
+			const r = rig({ backend: "pi", ...script });
+			const result = await resumeInPlace(GID, r.deps);
+			ok(`${label}: ${reason}`, !result.ok && result.reason === reason && result.reservation === "none");
+			ok(
+				`${label}: the lock was released, said after it ran`,
+				!result.ok && /; the lock was released$/.test(result.detail),
+			);
+			ok(
+				`${label}: no spawn, shield, reserve or withdraw`,
+				r.shield.up === 0 && !r.calls.some((c) => /^(spawn|reserve|withdraw|observe)/.test(c)),
+			);
+		}
+		// A dead socket file (probed dead) is dormant: the launch proceeds.
+		const dead = rig({ backend: "pi", socket: [{ kind: "socket-file", socketPath: SOCK }], probe: "dead" });
+		const pending = resumeInPlace(GID, dead.deps);
+		await tick();
+		await tick();
+		ok(
+			"a socket file probed dead is spawned on",
+			dead.calls.some((c) => c.startsWith("spawn:/bin/pi ")),
+		);
+		dead.child.start();
+		await tick();
+		dead.child.end(0);
+		await pending;
+		// A record defect is the identity leaf's own cause-rich throw, not a refusal; the lock is released.
+		const broken = rig({ backend: "pi", identity: [new Error("stale or foreign transcript")] });
+		await expect(resumeInPlace(GID, broken.deps)).rejects.toThrow("stale or foreign transcript");
+		expect(broken.calls).toEqual([`lock:${GID}`, `classify:${GID}`, `identity:${GID}`, `unlock:${GID}`]);
+		// No `pi` on PATH is asked after the identity and before the socket: nothing is probed for a launch that cannot start.
+		const noPi = rig({ backend: "pi", runtime: new LaunchPreconditionError("runtime-unresolved", "no pi on PATH") });
+		const refused = await resumeInPlace(GID, noPi.deps);
+		ok("runtime-unresolved for pi", !refused.ok && refused.reason === "runtime-unresolved");
+		expect(noPi.calls).toEqual([`lock:${GID}`, `classify:${GID}`, `identity:${GID}`, "runtime:pi", `unlock:${GID}`]);
+	});
+});
+
+describe("resume-in-place: Claude Code", () => {
+	it("[QK:RIP-CLAUDE-ORDER] a Claude Code record: classify, identity, `claude` on PATH, the dead owner bound to the re-read record, `--resume <record session>` spawned in the record's cwd, the receiver observed under the lock and joined on THIS child's pid — a marker another process armed is not the citizen coming back — then unlock and wait", async () => {
+		const rearmed = { ownerPid: 7000, ownerStartKey: "linux:new", attachIncarnation: "arm-2" };
+		const r = rig({
+			backend: "claude-code",
+			// first read, the binding re-read, then the observation's re-read of a record that carries arm-2
+			identity: [CLAUDE_IDENTITY, CLAUDE_IDENTITY, { ...CLAUDE_IDENTITY, attachIncarnation: "arm-2" }],
+			receiver: [
+				marker("dead"),
+				marker("dead"),
+				// armed by a live process that is NOT this call's child: not yet.
+				marker("live", { ...rearmed, ownerPid: 9999 }),
+				marker("live", rearmed),
+			],
+		});
+		const pending = resumeInPlace(GID, r.deps);
+		await tick();
+		r.child.start(7000);
+		await tick();
+		r.wakeSleep();
+		await tick();
+		ok("a marker armed by another pid did not end the wait", !r.calls.includes(`unlock:${GID}`));
+		r.wakeSleep();
+		await tick();
+		ok("unlocked once THIS child armed the marker", r.calls.at(-1) === `unlock:${GID}`);
+		r.child.end(0);
+		const result = await pending;
+		expect(r.calls).toEqual([
+			`lock:${GID}`,
+			`classify:${GID}`,
+			`identity:${GID}`,
+			"runtime:claude",
+			`receiver:${GID}`,
+			`identity:${GID}`,
+			"shield",
+			`spawn:/bin/claude --resume ${NATIVE} @/record-cwd`,
+			`receiver:${GID}`,
+			"sleep:500",
+			`receiver:${GID}`,
+			"sleep:500",
+			`receiver:${GID}`,
+			`identity:${GID}`,
+			`unlock:${GID}`,
+			"unshield",
+		]);
+		ok("a Claude Code result", result.ok && result.backend === "claude-code");
+		if (!result.ok || result.backend !== "claude-code") return;
+		expect(result.observation).toEqual({ kind: "receiver-armed", ownerPid: 7000, waitedMs: 1000 });
+		expect(result.nativeSessionId).toBe(NATIVE);
+		expect(result.cwd).toBe("/record-cwd");
+	});
+
+	it("[QK:RIP-CLAUDE-NOT-DORMANT-REFUSES] an absent, corrupt or mismatched marker, a live or unprovable owner, a record that moved between the reads and a binding the marker does not carry each refuse by name — no spawn, no shield, nothing reserved", async () => {
+		const cases: [string, Script, string][] = [
+			["absent", { receiver: [{ kind: "absent" }] }, "target-receiver-absent"],
+			["corrupt", { receiver: [{ kind: "corrupt" }] }, "target-receiver-corrupt"],
+			[
+				"another session",
+				{ receiver: [marker("dead", { nativeSessionId: "0b0b0b0b-0000-4000-8000-00000000ffff" })] },
+				"target-receiver-mismatch",
+			],
+			["live", { receiver: [marker("live")] }, "target-live"],
+			["uncertain", { receiver: [marker("uncertain")] }, "target-indeterminate"],
+			[
+				"record moved",
+				{ identity: [CLAUDE_IDENTITY, { ...CLAUDE_IDENTITY, createdAt: "2026-11-25T00:00:00.000Z" }] },
+				"target-receiver-unbound",
+			],
+			[
+				"later attach",
+				{ identity: [CLAUDE_IDENTITY, { ...CLAUDE_IDENTITY, attachIncarnation: "arm-2" }] },
+				"target-receiver-unbound",
+			],
+			["marker unbound", { receiver: [marker("dead", { attachIncarnation: null })] }, "target-receiver-unbound"],
+		];
+		for (const [label, script, reason] of cases) {
+			const r = rig({ backend: "claude-code", identity: [CLAUDE_IDENTITY], ...script });
+			const result = await resumeInPlace(GID, r.deps);
+			ok(`${label}: ${reason}`, !result.ok && result.reason === reason && result.reservation === "none");
+			ok(
+				`${label}: no spawn, shield, reserve or socket question`,
+				r.shield.up === 0 && !r.calls.some((c) => /^(spawn|reserve|withdraw|observe|socket)/.test(c)),
+			);
+			ok(`${label}: unlocked last`, r.calls.at(-1) === `unlock:${GID}`);
+		}
+	});
+});
+
+describe("resume-in-place: nothing reserved for pi and Claude Code", () => {
+	it("[QK:RIP-NOTHING-RESERVED] for pi and Claude Code a failed exec is launch-failed with reservation `none` and no withdraw; the child ending ends the observation as child-exited with its own status; a child with no pid is never joined; and the child's environment carries neither scrubbed name and no adopt name", async () => {
+		for (const [backend, identity] of [
+			["pi", PI_IDENTITY],
+			["claude-code", CLAUDE_IDENTITY],
+		] as const) {
+			const failed = rig({ backend, identity: [identity] });
+			const failing = resumeInPlace(GID, failed.deps);
+			await tick();
+			await tick();
+			failed.child.fail("spawn EACCES");
+			const refusedAtLaunch = await failing;
+			ok(
+				`${backend}: launch-failed, nothing reserved, nothing withdrawn`,
+				!refusedAtLaunch.ok &&
+					refusedAtLaunch.reason === "launch-failed" &&
+					refusedAtLaunch.reservation === "none" &&
+					/EACCES/.test(refusedAtLaunch.detail) &&
+					/nothing was reserved or written/.test(refusedAtLaunch.detail) &&
+					!failed.calls.some((c) => /^(withdraw|reserve)/.test(c)),
+			);
+			ok(`${backend}: shield down, lock released`, failed.shield.down === 1 && failed.calls.at(-1) === `unlock:${GID}`);
+
+			const r = rig({ backend, identity: [identity], receiver: [marker("dead")] });
+			const pending = resumeInPlace(GID, r.deps);
+			await tick();
+			await tick();
+			const input = (r.child as any).lastInput as { env: NodeJS.ProcessEnv };
+			ok(`${backend}: scrubbed`, !("PI_SESSION_ID" in input.env) && !("PI_AGENT_ID" in input.env));
+			ok(
+				`${backend}: inherited, and no adopt name`,
+				input.env.KEEP === "yes" &&
+					!Object.keys(input.env).some((k) => k === "PI_CODING_AGENT_DIR" || k.startsWith("ENTWURF_META_")),
+			);
+			r.child.start();
+			await tick();
+			ok(`${backend}: sleeping in the observation`, r.calls.at(-1) === "sleep:500");
+			r.child.end(5);
+			const result = await pending;
+			ok(
+				`${backend}: child-exited with the child's status`,
+				result.ok && result.backend === backend && result.observation.kind === "child-exited" && result.exitCode === 5,
+			);
+			ok(
+				`${backend}: nothing read or withdrawn after the exit`,
+				r.calls.at(-1) === "unshield" && !r.calls.some((c) => /^(withdraw|observe)/.test(c)),
+			);
+		}
+		// A child that reports no pid cannot be joined to a marker: no wait runs, and nothing is closed.
+		const r = rig({ backend: "claude-code", identity: [CLAUDE_IDENTITY] });
+		const pending = resumeInPlace(GID, r.deps);
+		await tick();
+		await tick();
+		r.child.emit("spawn");
+		await tick();
+		ok("no wait ran", !r.calls.some((c) => c.startsWith("sleep:")));
+		r.child.end(0);
+		const result = await pending;
+		ok(
+			"pane-process-unread",
+			result.ok && result.backend === "claude-code" && result.observation.kind === "pane-process-unread",
+		);
+	});
+});
+
+describe("resume-in-place: an unseen pi or Claude Code child keeps the lock", () => {
+	it("[QK:RIP-UNSEEN-KEEPS-LOCK] a pi or Claude Code child that was not seen coming back — the wait ran out, or it reported no pid — and is still running keeps the per-gid lock until it ends, then releases it exactly once; one that WAS seen, one that already ended, and every pi-durable child release at the observation as before", async () => {
+		// pi: the socket never answers; the wait runs out (30s of fake clock) while the child lives.
+		const pi = rig({ backend: "pi" });
+		const pending = resumeInPlace(GID, pi.deps);
+		await tick();
+		pi.child.start();
+		await tick();
+		for (let i = 0; i < 61 && !pi.calls.includes("unshield"); i += 1) {
+			pi.wakeSleep();
+			await tick();
+		}
+		ok("the wait ran out", pi.calls.filter((c) => c === "sleep:500").length === 60);
+		ok("pi: still locked after the observation ended unobserved", !pi.calls.includes(`unlock:${GID}`));
+		ok("pi: shield still up", pi.shield.down === 0);
+		pi.child.end(0);
+		const piResult = await pending;
+		ok(
+			"pi: unobserved in the receipt",
+			piResult.ok && piResult.backend === "pi" && piResult.observation.kind === "resume-unobserved",
+		);
+		ok(
+			"pi: released exactly once, after the child ended",
+			pi.calls.filter((c) => c === `unlock:${GID}`).length === 1 &&
+				pi.calls.indexOf("unshield") < pi.calls.indexOf(`unlock:${GID}`),
+		);
+		// Claude Code: a child with no pid cannot be joined; no wait runs, and the lock stays until it ends.
+		const cc = rig({ backend: "claude-code", identity: [CLAUDE_IDENTITY] });
+		const ccPending = resumeInPlace(GID, cc.deps);
+		await tick();
+		await tick();
+		cc.child.emit("spawn");
+		await tick();
+		await tick();
+		ok("claude-code: still locked while the unjoined child runs", !cc.calls.includes(`unlock:${GID}`));
+		cc.child.end(0);
+		await ccPending;
+		ok("claude-code: released once after the exit", cc.calls.filter((c) => c === `unlock:${GID}`).length === 1);
+		// A release that fails after the exit is still the deferred error, with the child's status.
+		const bad = rig({ backend: "claude-code", identity: [CLAUDE_IDENTITY], release: "not-owned" });
+		const badPending = resumeInPlace(GID, bad.deps).catch((err) => err);
+		await tick();
+		await tick();
+		bad.child.emit("spawn");
+		await tick();
+		bad.child.end(4);
+		const err = await badPending;
+		ok(
+			"a failed late release is deferred with the status",
+			err instanceof ResumeInPlaceDeferredError && err.exitCode === 4,
+		);
+		// pi-durable: not-yet-adopted at the deadline still releases at the observation (its reservation stands).
+		const pd = rig({ observe: [{ class: "not-yet-adopted" }] });
+		const pdPending = resumeInPlace(GID, pd.deps);
+		await tick();
+		pd.child.start();
+		await tick();
+		for (let i = 0; i < 61 && !pd.calls.includes(`unlock:${GID}`); i += 1) {
+			pd.wakeSleep();
+			await tick();
+		}
+		ok(
+			"pi-durable: unlocked at the observation, child still running",
+			pd.calls.includes(`unlock:${GID}`) && pd.shield.down === 0,
+		);
+		pd.child.end(0);
+		await pdPending;
 	});
 });
 
@@ -346,7 +771,10 @@ describe("resume-in-place: the child", () => {
 		expect(unhandled).toEqual([]);
 		ok(
 			"kept-adopted",
-			result?.ok === true && result.afterExit === "kept-adopted" && result.adoption.kind === "adopted",
+			result?.ok === true &&
+				result.backend === "pi-durable" &&
+				result.afterExit === "kept-adopted" &&
+				result.adoption.kind === "adopted",
 		);
 	});
 
@@ -359,8 +787,11 @@ describe("resume-in-place: the child", () => {
 		ok("sleeping after the first read", r.calls.at(-1) === "sleep:500");
 		r.child.end(3);
 		const result = await pending;
-		ok("ok with child-exited", result.ok && result.adoption.kind === "child-exited");
-		ok("withdrawn after the child ended", result.ok && result.afterExit === "withdrawn-after-child-ended");
+		ok("ok with child-exited", result.ok && result.backend === "pi-durable" && result.adoption.kind === "child-exited");
+		ok(
+			"withdrawn after the child ended",
+			result.ok && result.backend === "pi-durable" && result.afterExit === "withdrawn-after-child-ended",
+		);
 		ok("exit code 3", result.ok && result.exitCode === 3 && result.exit.code === 3);
 		ok("unlocked before the final read", r.calls.indexOf(`unlock:${GID}`) < r.calls.lastIndexOf("observe"));
 		ok("exactly one withdraw", r.calls.filter((c) => c.startsWith("withdraw:")).length === 1);
@@ -411,7 +842,7 @@ describe("resume-in-place: the child", () => {
 
 	it("[QK:RIP-RELEASE-IS-DATA] before a child exists, a release that returns not-owned or throws is a fact appended to the refusal's text after it ran — the refusal returns (no throw), nothing is reserved or spawned, and no text says `released` when it was not", async () => {
 		for (const release of ["not-owned" as const, new Error("EACCES: lock dir")]) {
-			const r = rig({ backend: "pi", release });
+			const r = rig({ backend: "codex", release });
 			const result = await resumeInPlace(GID, r.deps);
 			ok(
 				`${String(release)}: the refusal returned`,
@@ -427,7 +858,7 @@ describe("resume-in-place: the child", () => {
 			expect(r.calls).toEqual([`lock:${GID}`, `classify:${GID}`, `unlock:${GID}`]);
 		}
 		// With a good release the same refusal says so, after the fact.
-		const fine = await resumeInPlace(GID, rig({ backend: "pi" }).deps);
+		const fine = await resumeInPlace(GID, rig({ backend: "codex" }).deps);
 		ok("a release that worked is said after it ran", !fine.ok && /; the lock was released$/.test(fine.detail));
 	});
 

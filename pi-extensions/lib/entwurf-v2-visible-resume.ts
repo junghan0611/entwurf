@@ -603,36 +603,10 @@ export async function visibleResume(targetGardenId: string, deps: VisibleResumeD
 		if (identity.backend === "claude-code") return await resumeClaudeCode(targetGardenId, identity, deps);
 		if (identity.backend === "pi-durable") return await resumePiDurable(targetGardenId, deps);
 
-		// Liveness preflight, still under the lock. A live citizen is addressed with
-		// `entwurf_v2 fire-and-forget`, not reopened — and refusing here is also what stops two
-		// windows existing for one garden id.
-		const inspection = await deps.inspectSocket(targetGardenId);
-		const mapped = await mapInspectionToLiveness(inspection, deps.probeSocket);
-		if ("addressConflict" in mapped) {
-			return {
-				ok: false,
-				reason: "target-address-conflict",
-				detail:
-					`the control-socket path for ${targetGardenId} is a symlink or not a socket — that address is ` +
-					`corrupt, and resuming would stand a citizen up behind it`,
-			};
-		}
-		if (mapped.liveness === "alive") {
-			return {
-				ok: false,
-				reason: "target-live",
-				detail: `${targetGardenId} is already live at ${mapped.socketPath} — send to it with entwurf_v2 fire-and-forget instead`,
-			};
-		}
-		if (mapped.liveness === "indeterminate") {
-			return {
-				ok: false,
-				reason: "target-indeterminate",
-				detail:
-					`the control-socket probe for ${targetGardenId} was inconclusive — it is not provably dormant, ` +
-					`and resuming a citizen that is actually running would put two processes on one transcript`,
-			};
-		}
+		// Liveness preflight, still under the lock (`provePiSocketDormant`, shared with the same-terminal
+		// mode): a live citizen is addressed, not reopened.
+		const dormant = await provePiSocketDormant(targetGardenId, deps);
+		if (!dormant.ok) return dormant;
 
 		const runtimeArgs = buildResumePiArgs({
 			sessionFile: identity.sessionFile,
@@ -651,7 +625,7 @@ export async function visibleResume(targetGardenId: string, deps: VisibleResumeD
 			);
 		}
 
-		const observation = await observeSameGidSocket(targetGardenId, mapped.socketPath, deps);
+		const observation = await observeSameGidSocket(targetGardenId, dormant.socketPath, deps);
 		return {
 			ok: true,
 			launch: { backend: "pi", targetGardenId, sessionFile: identity.sessionFile, handle: launched.handle },
@@ -660,6 +634,54 @@ export async function visibleResume(targetGardenId: string, deps: VisibleResumeD
 	} finally {
 		release();
 	}
+}
+
+/** What `provePiSocketDormant` answers: the dead socket's path, or the named refusal. */
+export type PiSocketDormancy =
+	| { ok: true; socketPath: string }
+	| { ok: false; reason: "target-address-conflict" | "target-live" | "target-indeterminate"; detail: string };
+
+/**
+ * The pi dormancy proof, asked under the caller's per-target lock: the citizen's control socket must be
+ * provably dead. ONE inspection and (when a socket is there) one probe; alive, inconclusive and a
+ * corrupt address each refuse by name. Shared by the placement leaf above and the same-terminal mode
+ * (`resume-in-place.ts`) so both reopen exactly the citizens the other would.
+ */
+export async function provePiSocketDormant(
+	targetGardenId: string,
+	deps: Pick<VisibleResumeDeps, "inspectSocket" | "probeSocket">,
+): Promise<PiSocketDormancy> {
+	// A live citizen is addressed with
+	// `entwurf_v2 fire-and-forget`, not reopened — and refusing here is also what stops two
+	// windows existing for one garden id.
+	const inspection = await deps.inspectSocket(targetGardenId);
+	const mapped = await mapInspectionToLiveness(inspection, deps.probeSocket);
+	if ("addressConflict" in mapped) {
+		return {
+			ok: false,
+			reason: "target-address-conflict",
+			detail:
+				`the control-socket path for ${targetGardenId} is a symlink or not a socket — that address is ` +
+				`corrupt, and resuming would stand a citizen up behind it`,
+		};
+	}
+	if (mapped.liveness === "alive") {
+		return {
+			ok: false,
+			reason: "target-live",
+			detail: `${targetGardenId} is already live at ${mapped.socketPath} — send to it with entwurf_v2 fire-and-forget instead`,
+		};
+	}
+	if (mapped.liveness === "indeterminate") {
+		return {
+			ok: false,
+			reason: "target-indeterminate",
+			detail:
+				`the control-socket probe for ${targetGardenId} was inconclusive — it is not provably dormant, ` +
+				`and resuming a citizen that is actually running would put two processes on one transcript`,
+		};
+	}
+	return { ok: true, socketPath: mapped.socketPath };
 }
 
 /**
@@ -679,22 +701,40 @@ function launchNotLaunched(
 		: { ok: false, reason: "launch-refused", detail };
 }
 
+/** What `proveClaudeCodeDormant` answers: the re-read record and the dead owner it was bound to, or the named refusal. */
+export type ClaudeCodeDormancy =
+	| {
+			ok: true;
+			current: ClaudeCodeLaunchIdentity;
+			previous: { ownerPid: number; ownerStartKey: string; attachIncarnation: string };
+	  }
+	| {
+			ok: false;
+			reason:
+				| "target-receiver-absent"
+				| "target-receiver-corrupt"
+				| "target-receiver-mismatch"
+				| "target-receiver-unbound"
+				| "target-live"
+				| "target-indeterminate";
+			detail: string;
+	  };
+
+/** The fixed argv of a Claude Code same-id reopen, after the runtime: one source for every rail. */
+export function claudeCodeResumeArgs(nativeSessionId: string): string[] {
+	return ["--resume", nativeSessionId];
+}
+
 /**
- * The Claude Code half, still under the caller's lock. Dormancy needs a DEAD owner verdict on the
- * receiver marker AND the binding: the record re-read AFTER that verdict must still name the same
- * session and createdAt, and carry the same non-null `attachIncarnation` the marker copied. An
- * absent marker (never armed, or retired when its process switched session), an unreadable one,
- * one that names another session, a live owner, an inconclusive one and an unbound one each refuse
- * by name, with no window. The re-read catches every attach whose atomic record write committed
- * before it; a launch or attach that begins after it is not predicted. The launch uses the
- * re-read record (its cwd), never the first read. The marker and the record are never removed or
- * rewritten here — they are evidence, not something this verb may clear.
+ * The Claude Code dormancy proof (the doc above `resumeClaudeCode` states it), asked under the caller's
+ * per-target lock and BEFORE anything is opened. Shared by the placement leaf and the same-terminal mode
+ * (`resume-in-place.ts`); it reads the marker and the record and writes nothing.
  */
-async function resumeClaudeCode(
+export function proveClaudeCodeDormant(
 	targetGardenId: string,
 	identity: ClaudeCodeLaunchIdentity,
-	deps: VisibleResumeDeps,
-): Promise<VisibleResumeResult> {
+	deps: Pick<VisibleResumeDeps, "inspectReceiver" | "resolveIdentity">,
+): ClaudeCodeDormancy {
 	const before = deps.inspectReceiver(targetGardenId);
 	if (before.kind === "absent") {
 		return {
@@ -774,10 +814,41 @@ async function resumeClaudeCode(
 		};
 	}
 
+	return {
+		ok: true,
+		current,
+		previous: {
+			ownerPid: marker.ownerPid,
+			ownerStartKey: marker.ownerStartKey,
+			attachIncarnation: current.attachIncarnation,
+		},
+	};
+}
+
+/**
+ * The Claude Code half, still under the caller's lock. Dormancy needs a DEAD owner verdict on the
+ * receiver marker AND the binding: the record re-read AFTER that verdict must still name the same
+ * session and createdAt, and carry the same non-null `attachIncarnation` the marker copied. An
+ * absent marker (never armed, or retired when its process switched session), an unreadable one,
+ * one that names another session, a live owner, an inconclusive one and an unbound one each refuse
+ * by name, with no window. The re-read catches every attach whose atomic record write committed
+ * before it; a launch or attach that begins after it is not predicted. The launch uses the
+ * re-read record (its cwd), never the first read. The marker and the record are never removed or
+ * rewritten here — they are evidence, not something this verb may clear.
+ */
+async function resumeClaudeCode(
+	targetGardenId: string,
+	identity: ClaudeCodeLaunchIdentity,
+	deps: VisibleResumeDeps,
+): Promise<VisibleResumeResult> {
+	const dormant = proveClaudeCodeDormant(targetGardenId, identity, deps);
+	if (!dormant.ok) return dormant;
+	const { current, previous } = dormant;
+
 	const launched = await deps.launch({
 		backend: "claude-code",
 		cwd: current.cwd,
-		runtimeArgs: ["--resume", current.nativeSessionId],
+		runtimeArgs: claudeCodeResumeArgs(current.nativeSessionId),
 	});
 	if (!launched.ok) return launchNotLaunched(launched);
 	// The observation below joins the receiver marker's owner to the pane's DIRECT child: tmux's pane
@@ -821,13 +892,7 @@ async function resumeClaudeCode(
 			: handle.rail === "hc"
 				? (handle.pid as string)
 				: (handle.paneChild as { pid: string }).pid;
-	const observation = await observeReceiverReattached(
-		targetGardenId,
-		current,
-		{ ownerPid: marker.ownerPid, ownerStartKey: marker.ownerStartKey, attachIncarnation: current.attachIncarnation },
-		panePid,
-		deps,
-	);
+	const observation = await observeReceiverReattached(targetGardenId, current, previous, panePid, deps);
 	return { ok: true, launch, observation };
 }
 

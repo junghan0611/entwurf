@@ -419,7 +419,7 @@ describe("the entwurf resume picker", () => {
 						(frame.lines[frame.cursorLine] ?? "").includes(id) &&
 						(frame.lines[height - 4] ?? "").startsWith(`selected: ${id}  `) &&
 						namesDirectory &&
-						frame.lines[height - 2] === "Enter: refused here (pi); use entwurf_resume_call" &&
+						frame.lines[height - 2] === "Enter: reopen here, in this terminal" &&
 						frame.lines[height - 1] === keysAt(columns);
 					if (!good) broken.push(`${columns}x${height} cursor ${cursor}`);
 				}
@@ -628,7 +628,7 @@ describe("the entwurf resume picker", () => {
 						`== This directory ${"=".repeat(62)}`,
 						"selected: 20261101T000001-aaaaab  [운영코디-실무담당]  in ...repos/other-project",
 						"",
-						"Enter: refused here (claude-code); use entwurf_resume_call",
+						"Enter: reopen here, in this terminal",
 						KEYS_FULL,
 					]) &&
 				typed.kind === "continue" &&
@@ -689,7 +689,7 @@ describe("the entwurf resume picker", () => {
 		);
 	});
 
-	it("[QK:RESUMEPICK-SCREEN-SAYS-ENTER] the frame says in words what Enter will do to the row under the cursor — here, in this terminal, for a pi-durable row; refused here, naming the backend and entwurf_resume_call, for any other — there is no confirmation line and no workbench is named — and shows the directory filter with the key that lifts it, the sections, the chosen row's directory, and what is not listed", () => {
+	it("[QK:RESUMEPICK-SCREEN-SAYS-ENTER] the frame says in words what Enter will do to the row under the cursor — here, in this terminal, for a pi row and a pi-durable row alike, with no placement verb named — there is no confirmation line and no workbench is named — and shows the directory filter with the key that lifts it, the sections, the chosen row's directory, and what is not listed", () => {
 		const listing = buildResumeListing(
 			[
 				fact(1),
@@ -714,7 +714,7 @@ describe("the entwurf resume picker", () => {
 		const at = (lines: string[], fromEnd: number): string => lines[lines.length - fromEnd] ?? "";
 		ok(
 			"the action, the filter, the sections, the chosen directory and the uncounted are all on screen",
-			at(tmux, 2) === "Enter: refused here (pi); use entwurf_resume_call" &&
+			at(tmux, 2) === "Enter: reopen here, in this terminal" &&
 				at(durable, 2) === "Enter: reopen here, in this terminal" &&
 				at(tmux, 1) === KEYS_FULL &&
 				tmux[1] === `directory: ${HERE}  (Ctrl-A: all directories)` &&

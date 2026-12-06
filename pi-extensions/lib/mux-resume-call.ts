@@ -60,6 +60,8 @@ import {
 	LaunchPreconditionError,
 	type LaunchRejectReason,
 	RESUME_CALL_PI_DURABLE_RUNTIME,
+	RESUME_CALL_RUNTIME,
+	type ResumeCallBackend,
 	resolveRuntimeOnPath,
 	SCRUBBED_INHERITED_ENV,
 } from "./launch-runtime.ts";
@@ -76,11 +78,9 @@ import {
 	type WindowHandle,
 } from "./mux-placement.ts";
 
-/** The fixed runtime each resumable backend reopens with. A closed table, not a command input: the
- * backend boundary is enforced upstream by `resolveResumeLaunchIdentity`, and this is the mux half
- * of the same fact. */
-export const RESUME_CALL_RUNTIME = { pi: "pi", "claude-code": "claude" } as const;
-export type ResumeCallBackend = keyof typeof RESUME_CALL_RUNTIME;
+/** The fixed runtime each resumable backend reopens with is `launch-runtime.ts`'s closed table (shared
+ * with the same-terminal mode); re-exported so this module's callers and gates keep one import. */
+export { RESUME_CALL_RUNTIME, type ResumeCallBackend };
 
 /**
  * The pi-durable adopt launch projection (#157 B3, L3-A1 §1): EXACTLY these five names, each read by

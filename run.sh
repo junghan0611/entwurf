@@ -1485,7 +1485,7 @@ check_entwurf_v2_visible_resume() {
 }
 
 check_resume_in_place_pty() {
-  # #180 CHECKOUT-ONLY real-process proof of `entwurf resume` opening a pi-durable citizen in the
+  # #180 CHECKOUT-ONLY real-process proof of `entwurf resume` opening a pi, pi-durable or Claude Code citizen in the
   # calling terminal (pi-extensions/lib/resume-in-place.ts behind scripts/resume.ts). A private PTY
   # (python3's builtin pty), an interactive bash typing `run.sh resume <id>`, a sandbox HOME, store
   # and session directory with a real record and claim, the REAL per-gid lock and owner fence, and a

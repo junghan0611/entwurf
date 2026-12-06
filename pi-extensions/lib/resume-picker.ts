@@ -428,17 +428,17 @@ export function stepPicker(state: PickerState, key: PickerKey, listing: ResumeLi
 
 /**
  * What Enter will do to the row under the cursor — said on screen because Enter asks nothing further
- * (#180). The command opens a pi-durable sibling HERE, in the calling terminal, whatever workbench the
- * terminal is on; a sibling of any other backend is refused by name by the same-terminal leaf, and the
- * line says so, with the one verb that does reopen it (beside a caller). No workbench is named: the
- * action does not depend on it. Both sentences fit the narrowest terminal the list is drawn in.
+ * (#180). The command opens the sibling HERE, in the calling terminal, whatever workbench the terminal
+ * is on: every listed backend (pi, pi-durable, Claude Code) reopens in place, so every row says the
+ * same thing and no workbench is named. Whether the leaf then refuses (a live citizen, an unprovable
+ * dormancy) is the leaf's answer after Enter, never a promise of this line. The sentence fits the
+ * narrowest terminal the list is drawn in.
  */
 const ENTER_LINE_EMPTY = "Enter: nothing to reopen while no row is listed";
 export const ENTER_LINE_HERE = "Enter: reopen here, in this terminal";
 export function enterLine(row: ResumeRow | undefined): string {
 	if (row === undefined) return ENTER_LINE_EMPTY;
-	if (row.backend === "pi-durable") return ENTER_LINE_HERE;
-	return `Enter: refused here (${row.backend}); use entwurf_resume_call`;
+	return ENTER_LINE_HERE;
 }
 
 /** The keys that move and the key that leaves, always whole: the full line where it fits, else the

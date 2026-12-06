@@ -1,53 +1,73 @@
 /**
- * resume-in-place — `entwurf resume` for a pi-durable citizen, opened IN THE CALLING TERMINAL (#180).
+ * resume-in-place — `entwurf resume`: a dormant pi, pi-durable or Claude Code citizen opened IN THE
+ * CALLING TERMINAL (#180; pi and Claude Code since the #180 follow-up).
  *
  * The visible same-id resume (`entwurf-v2-visible-resume`) opens a citizen BESIDE the caller: a tmux
  * window, a herdr tab, an hc terminal. An operator who types `entwurf resume` wants the TUI here, on
  * the terminal the command was typed in, and their shell prompt back when it ends. This module is that
- * mode, for ONE backend: pi-durable. It is the human CLI's path only; `entwurf_resume_call` (the MCP
- * verb) keeps the placement leaf unchanged.
+ * mode. It is the human CLI's path only; `entwurf_resume_call` (the MCP verb) keeps the placement leaf
+ * unchanged.
  *
- * WHY PI-DURABLE FIRST. Its session exclusivity is a claim in the session directory D
- * (`entwurf-owner.json`, `pi-durable-owner-fence.ts`): the parent RESERVES D for one child, the
- * child ADOPTS the reservation and becomes the holder for the session's lifetime. The v2 per-target
- * lock is held only reserve → spawn → one bounded adoption observation, exactly as in the placement
- * leaf; nothing about the session's lifetime hangs on this process, so a foreground child needs no
- * lock handoff. Its send rail is the mailbox, which is lock-free.
+ * ONE DORMANCY CONTRACT PER BACKEND, SHARED WITH THE PLACEMENT LEAF — nothing is re-derived here:
+ *   pi-durable   this process RESERVES the session directory D (`pi-durable-owner-fence.ts`); the child
+ *                ADOPTS the reservation and is the holder for the session's lifetime.
+ *   pi           the citizen's control socket is provably dead (`provePiSocketDormant`); the launch is
+ *                the record's transcript, its session-header cwd and its resume-path model
+ *                (`resolveResumeLaunchIdentity`, `buildResumePiArgs`); back = that socket answers again.
+ *   claude-code  the last owner the Entwurf hook armed is proven dead AND the record still carries the
+ *                binding the marker copied (`proveClaudeCodeDormant`); the launch is
+ *                `claude --resume <record session id>` in the record's cwd; back = a NEW live owner —
+ *                THIS call's child — re-armed the marker with a fresh binding the record carries
+ *                (`observeReceiverReattached`, joined on the child's pid where the placement rails join
+ *                on the pane's direct child).
+ * The v2 per-target lock is held only prove/reserve → spawn → one bounded observation, exactly as in the
+ * placement leaf; nothing about the session's lifetime hangs on this process, so a foreground child
+ * needs no lock handoff. A citizen of any other backend is the named refusal
+ * `resume-same-terminal-unsupported-backend`: it has no same-id resume on any surface.
  *
  * ORDER (each question once, the first that applies wins):
  *   1. stdin, stdout AND stderr are terminals, else `resume-no-tty` — before any read, lock or write.
  *   2. the id's grammar (`target-invalid`), then the per-gid v2 lock (`target-locked` when held).
- *   3. under the lock, ONE classifying read of the record (the addressable read): a citizen of any
- *      backend but pi-durable is the NAMED refusal `resume-same-terminal-unsupported-backend`, taken
- *      before a transcript is opened, PATH is searched or anything is written. The lock is released
- *      and the answer says the record was read and the lock was held; it points at `entwurf_resume_call`
- *      only for pi and Claude Code, the backends that verb reopens, and at nothing for any other. No
- *      fall-through to a placement rail, ever (Astra D2: PATH and the Pi transcript must not mask this).
- *   4. the runtime `entwurf` resolves on PATH, else `runtime-unresolved` — a launch that cannot start
- *      must not reserve anything.
- *   5. reserve D (the fence's own eligibility: closed and released, or holder proven gone; a live
- *      holder — a reservation awaiting adoption included — refuses by the leaf's own classification).
- *      The reserve re-reads the record and its C4 location inside its own record-arm then S_D holds,
- *      and the launch's cwd comes from THAT pair: the classifying read above is the only other read of
- *      the record this mode makes (no transcript is opened, nothing is materialised twice).
- *   6. spawn `<PATH entwurf> pi-durable --entwurf-adopt <ctx>` with stdio INHERITED, the record's cwd,
- *      and this process's environment minus `PI_SESSION_ID`/`PI_AGENT_ID` plus the fixed five adopt
- *      names — the SAME bytes the tmux rail passes (`buildPiDurableAdoptLaunch`,
- *      `SCRUBBED_INHERITED_ENV`), rebuilt nowhere. The `spawn`, `error` and `exit` listeners are
- *      attached synchronously, inside the spawn seam's return, and the signal shield goes up at once.
- *      Whether a child was CREATED is the `spawn` event (or `error` before it), never a pid guess or a
- *      tick's wait: an exec that failed created nothing, so the reservation is withdrawn as
- *      `withdrawn-none-created`; once `spawn` fired nothing is ever withdrawn as "none created".
- *   7. observe adoption (the placement leaf's own bounded `observePiDurableAdoption`), with the one
- *      difference a foreground child makes possible: the child ENDING ends the wait (`child-exited`),
- *      because no later read can become an adoption. Then RELEASE the lock. The child's lifetime is
- *      waited for OUTSIDE the lock.
- *   8. when the child ends, read the claim ONCE MORE: `adopted` → KEPT (the child was the holder and
- *      wrote its own end); still `not-yet-adopted` at THIS generation → withdraw, reported as
- *      `withdrawn-after-child-ended` (own generation and pid are the fence's own test;
- *      `withdraw-not-own` is reported, never retried); anything else → KEPT, said so. "Exited before
- *      the observation saw it" and "exited before adopting" are different facts: this read tells them
- *      apart.
+ *   3. under the lock, ONE classifying read of the record (the addressable read): a citizen of a
+ *      backend outside pi, pi-durable and Claude Code is the NAMED refusal, taken before a transcript
+ *      is opened, PATH is searched or anything is written. No fall-through to a placement rail, ever.
+ *   4. pi and Claude Code only: the record-authoritative launch identity (`resolveResumeLaunchIdentity`).
+ *      Its cause-rich throws stay throws; an uncurated ACP model and a record mid-/renew are named
+ *      refusals, matched on the error's own field.
+ *   5. the backend's fixed runtime resolves on PATH (`entwurf`, `pi`, `claude`), else
+ *      `runtime-unresolved` — a launch that cannot start must not reserve anything, and the dormancy
+ *      answer below is then as fresh as it can be at the spawn.
+ *   6. dormancy, by the backend's own contract above. pi-durable: reserve D (a live holder — a
+ *      reservation awaiting adoption included — refuses by the leaf's own classification); the reserve
+ *      re-reads the record and its C4 location inside its own holds, and the launch's cwd comes from
+ *      THAT pair. pi: socket dead, else `target-live` / `target-indeterminate` /
+ *      `target-address-conflict`. Claude Code: the marker and binding proof, else `target-live`,
+ *      `target-indeterminate` or one of the four `target-receiver-*`. Nothing is written for pi or
+ *      Claude Code at any step.
+ *   7. spawn with stdio INHERITED, the cwd the contract names, and this process's environment minus
+ *      `PI_SESSION_ID`/`PI_AGENT_ID` (plus, for pi-durable, the fixed five adopt names) — the SAME
+ *      argv the placement rails pass (`buildPiDurableAdoptLaunch`, `buildResumePiArgs`,
+ *      `claudeCodeResumeArgs`, `SCRUBBED_INHERITED_ENV`), rebuilt nowhere. The `spawn`, `error` and
+ *      `exit` listeners are attached synchronously, inside the spawn seam's return, and the signal
+ *      shield goes up at once. Whether a child was CREATED is the `spawn` event (or `error` before
+ *      it), never a pid guess or a tick's wait: an exec that failed created nothing, so a pi-durable
+ *      reservation is withdrawn as `withdrawn-none-created`; once `spawn` fired nothing is ever
+ *      withdrawn as "none created".
+ *   8. observe, under the lock, by the backend's own bounded observation (`observePiDurableAdoption`,
+ *      `observeSameGidSocket`, `observeReceiverReattached`), with the one difference a foreground child
+ *      makes possible: the child ENDING ends the wait (`child-exited`), because no later read can
+ *      become the citizen coming back. Then RELEASE the lock; the child's lifetime is waited for
+ *      OUTSIDE it — with ONE exception: a pi or Claude Code child that was not seen coming back
+ *      (the wait ran out, the observation threw, the child reported no pid) and is still running holds
+ *      nothing of its own that a second resume's dormancy proof would see, so the lock is KEPT until
+ *      that child ends and released then, exactly once. A parent killed in that state leaves a lock a
+ *      later resume reclaims by the lock's own dead-pid rule, with the child possibly still running:
+ *      measured nowhere, promised nowhere.
+ *   9. when the child ends — pi-durable only — read the claim ONCE MORE: `adopted` → KEPT (the child
+ *      was the holder and wrote its own end); still `not-yet-adopted` at THIS generation → withdraw,
+ *      reported as `withdrawn-after-child-ended` (own generation and pid are the fence's own test;
+ *      `withdraw-not-own` is reported, never retried); anything else → KEPT, said so. pi and Claude
+ *      Code reserved nothing, so nothing is read or withdrawn for them.
  *
  * THE LOCK RELEASE IS MEASURED, NEVER ASSUMED. `releaseLock` may return `not-owned`/`absent` or THROW
  * (an unreadable lock file, an unlink that failed); both are turned into one fact and placed where it
@@ -67,35 +87,62 @@
  *
  * NOT GUARANTEED (measured, not promised — #180 M1a/M1b/M1c/M2b): what an orphaned child does on the
  * terminal after this process is killed, which of an orphan and a competing resume wins D, and whether
- * a signal's exit status survives every shell. `scripts/check-resume-in-place-pty.ts` measures these
- * with real processes on a private PTY; the beside test proves the order above with fakes; this header
+ * a signal's exit status survives every shell. For pi and Claude Code: a process that holds the session
+ * without the rail fact the proof reads (a pi with no control socket; a Claude Code with no committed
+ * hook attach) is invisible to it, exactly as on the placement rails; and whether the pid the Entwurf
+ * hook arms the marker with IS this call's direct child for a given `claude` on PATH (a wrapper that
+ * does not exec would break the join and end as `resume-unobserved`, with the TUI open) is a LIVE
+ * fact no stub settles. `scripts/check-resume-in-place-pty.ts` measures the kernel-decided part with
+ * real processes on a private PTY; the beside test proves the order above with fakes; this header
  * claims only that order.
  */
 
 import { spawn as nodeSpawn } from "node:child_process";
 import os from "node:os";
+import { ACP_MODEL_NOT_CURATED_HINT, AcpModelNotCuratedError } from "./acp/model-ids.js";
+import { buildResumePiArgs } from "./entwurf-resume-args.ts";
 import {
 	buildPiDurableAdoptLaunch,
+	claudeCodeResumeArgs,
 	observePiDurableAdoption,
+	observeReceiverReattached,
+	observeSameGidSocket,
 	type PiDurableAdoptEnv,
 	type PiDurableAdoptionObservationReceipt,
 	piDurableReserveRefusal,
+	proveClaudeCodeDormant,
+	provePiSocketDormant,
+	type ReceiverObservationReceipt,
+	type ResumeObservationReceipt,
 	type VisibleResumeDeps,
 } from "./entwurf-v2-visible-resume.ts";
 import {
 	LaunchPreconditionError,
 	RESUME_CALL_PI_DURABLE_RUNTIME,
+	RESUME_CALL_RUNTIME,
 	resolveRuntimeOnPath,
 	SCRUBBED_INHERITED_ENV,
 } from "./launch-runtime.ts";
 import { readAddressableMetaIdentity } from "./meta-session.ts";
 import { PiDurableOwnerFenceError, type PiDurableReservation } from "./pi-durable-owner-fence.ts";
+import {
+	type ClaudeCodeLaunchIdentity,
+	type PiLaunchIdentity,
+	RESUME_BACKENDS,
+	type ResumeBackend,
+	ResumeRenewInProgressError,
+} from "./resume-launch-identity.ts";
 import { isValidSessionId } from "./session-id.js";
 
 export const RESUME_NO_TTY = "resume-no-tty" as const;
-/** The backends the placement leaf reopens under the same id beside a caller (`entwurf_resume_call`); the
- * same-terminal refusal points at that verb for these alone. Not an eligibility table: a classification of the hint. */
-export const VISIBLE_RESUME_BACKENDS: ReadonlySet<string> = new Set(["pi", "claude-code"]);
+/** The fixed runtime each backend this mode opens is started with: the placement rails' own table plus
+ * the managed pi-durable verb. A closed table keyed by the resume domain, never a command input. */
+export const IN_PLACE_RUNTIME: Readonly<Record<ResumeBackend, string>> = {
+	...RESUME_CALL_RUNTIME,
+	"pi-durable": RESUME_CALL_PI_DURABLE_RUNTIME,
+};
+const isResumeBackend = (backend: string): backend is ResumeBackend =>
+	(RESUME_BACKENDS as readonly string[]).includes(backend);
 export const RESUME_SAME_TERMINAL_UNSUPPORTED_BACKEND = "resume-same-terminal-unsupported-backend" as const;
 
 /** The child as this module needs it: the three events it attaches at spawn, and a pid once started. */
@@ -116,7 +163,17 @@ export interface SpawnInPlaceInput {
 export interface ResumeInPlaceDeps
 	extends Pick<
 		VisibleResumeDeps,
-		"acquireLock" | "releaseLock" | "reservePiDurable" | "withdrawPiDurable" | "observePiDurable" | "sleep" | "now"
+		| "acquireLock"
+		| "releaseLock"
+		| "resolveIdentity"
+		| "inspectSocket"
+		| "probeSocket"
+		| "inspectReceiver"
+		| "reservePiDurable"
+		| "withdrawPiDurable"
+		| "observePiDurable"
+		| "sleep"
+		| "now"
 	> {
 	/** The three streams' terminal facts, read by the entry. */
 	readonly isTTY: { readonly stdin: boolean; readonly stdout: boolean; readonly stderr: boolean };
@@ -125,8 +182,8 @@ export interface ResumeInPlaceDeps
 	/** The classifying read: the record's backend, through the addressable read (production:
 	 * `readAddressableMetaIdentity(gid).backend`). Throws when the id has no addressable record. */
 	readonly classifyRecordBackend: (gardenId: string) => string;
-	/** Where `entwurf` is on PATH; throws `LaunchPreconditionError` when it is not. */
-	readonly resolveRuntime: (env: NodeJS.ProcessEnv) => string;
+	/** Where the backend's fixed runtime (`IN_PLACE_RUNTIME`) is on PATH; throws `LaunchPreconditionError` when it is not. */
+	readonly resolveRuntime: (command: string, env: NodeJS.ProcessEnv) => string;
 	/** The foreground spawn, stdio inherited. Production: `child_process.spawn(file, args, {stdio:"inherit", cwd, env})`. */
 	readonly spawn: (input: SpawnInPlaceInput) => SpawnedChild;
 	/** Ignore SIGINT/SIGQUIT in this process while the child lives; returns the restore. */
@@ -142,7 +199,9 @@ export type ReservationDisposition =
 	| "kept-lost"
 	| "kept-unobserved";
 
-export type InPlaceAdoptionReceipt = PiDurableAdoptionObservationReceipt | { kind: "child-exited"; waitedMs: number };
+/** The child ended inside the bounded observation: no later read can become the citizen coming back. */
+export type ChildExitedReceipt = { kind: "child-exited"; waitedMs: number };
+export type InPlaceAdoptionReceipt = PiDurableAdoptionObservationReceipt | ChildExitedReceipt;
 
 export type ResumeInPlaceRefusal =
 	| typeof RESUME_NO_TTY
@@ -152,11 +211,25 @@ export type ResumeInPlaceRefusal =
 	| "target-locked"
 	| "target-live"
 	| "target-indeterminate"
+	| "target-address-conflict"
+	| "target-receiver-absent"
+	| "target-receiver-corrupt"
+	| "target-receiver-mismatch"
+	| "target-receiver-unbound"
+	| "acp-model-not-curated"
+	| "target-renew-in-progress"
 	| "launch-failed";
 
+type ExitFacts = {
+	exit: { code: number | null; signal: NodeJS.Signals | null };
+	/** The status this process should end with: the child's code, or 128 + its signal number. */
+	exitCode: number;
+};
+
 export type ResumeInPlaceResult =
-	| {
+	| ({
 			ok: true;
+			backend: "pi-durable";
 			targetGardenId: string;
 			cwd: string;
 			reservation: { generation: string; resource: string; ownerPid: number };
@@ -166,10 +239,27 @@ export type ResumeInPlaceResult =
 			/** What the claim said once the child had ended, and what was done about it. */
 			afterExit: ReservationDisposition;
 			detail: string;
-			exit: { code: number | null; signal: NodeJS.Signals | null };
-			/** The status this process should end with: the child's code, or 128 + its signal number. */
-			exitCode: number;
-	  }
+	  } & ExitFacts)
+	| ({
+			ok: true;
+			backend: "pi";
+			targetGardenId: string;
+			cwd: string;
+			sessionFile: string;
+			/** The bounded socket observation taken under the lock; `child-exited` when the child ended inside it. */
+			observation: ResumeObservationReceipt | ChildExitedReceipt;
+			detail: string;
+	  } & ExitFacts)
+	| ({
+			ok: true;
+			backend: "claude-code";
+			targetGardenId: string;
+			cwd: string;
+			nativeSessionId: string;
+			/** The bounded receiver observation taken under the lock, joined on the child's own pid. */
+			observation: ReceiverObservationReceipt | ChildExitedReceipt;
+			detail: string;
+	  } & ExitFacts)
 	| { ok: false; reason: ResumeInPlaceRefusal; detail: string; reservation: ReservationDisposition };
 
 /**
@@ -215,8 +305,9 @@ const describeExit = (exit: { code: number | null; signal: NodeJS.Signals | null
 
 const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err));
 
-/** The child's environment: the caller's, minus the two names every rail scrubs, plus the fixed adopt five. */
-export function childEnvironment(parent: NodeJS.ProcessEnv, adoptEnv: PiDurableAdoptEnv): NodeJS.ProcessEnv {
+/** The child's environment: the caller's, minus the two names every rail scrubs, plus — for a pi-durable
+ * adoption only — the fixed adopt five. */
+export function childEnvironment(parent: NodeJS.ProcessEnv, adoptEnv?: PiDurableAdoptEnv): NodeJS.ProcessEnv {
 	const env: NodeJS.ProcessEnv = { ...parent };
 	for (const scrubbed of SCRUBBED_INHERITED_ENV) delete env[scrubbed.slice(0, -1)];
 	return { ...env, ...adoptEnv };
@@ -294,91 +385,53 @@ export async function resumeInPlace(targetGardenId: string, deps: ResumeInPlaceD
 					`the per-gid lock may still be held by this process's claim`;
 	};
 
-	let reservation: PiDurableReservation | undefined;
+	let prepared: Prepared | undefined;
 	let created = false;
 	let exited: Promise<ExitStatus> | undefined;
-	let adoption: InPlaceAdoptionReceipt | undefined;
+	let observation: InPlaceObservation | undefined;
 	let unshield: (() => void) | null = null;
 	/** Everything that went wrong after the child was created; raised only after it has ended. */
 	const deferred: string[] = [];
 	let refusal: ResumeInPlaceResult | undefined;
+	/** The lock is kept past the observation, until the child ends (see the `finally` below). */
+	let holdLock = false;
 
 	try {
 		// 3. The classifying read, before PATH, before any transcript, before any write.
 		const backend = deps.classifyRecordBackend(targetGardenId);
-		if (backend !== "pi-durable") {
-			// The hint names the one verb that DOES reopen this citizen, and only where one exists: pi and
-			// Claude Code have a same-id visible resume beside a caller; any other backend has none, and the
-			// refusal says so without pointing anywhere.
-			const hint = VISIBLE_RESUME_BACKENDS.has(backend)
-				? " — entwurf_resume_call reopens it beside this terminal"
-				: "; it has no same-id resume on any surface";
+		if (!isResumeBackend(backend)) {
 			refusal = {
 				ok: false,
 				reason: RESUME_SAME_TERMINAL_UNSUPPORTED_BACKEND,
 				detail:
-					`${targetGardenId} is a ${backend} citizen; only a pi-durable citizen opens in the calling terminal. ` +
-					`Its record was read and its lock was taken; nothing was reserved, spawned or opened${hint}`,
+					`${targetGardenId} is a ${backend} citizen; only pi, pi-durable and Claude Code citizens reopen under ` +
+					`the same garden id, and it has no same-id resume on any surface. ` +
+					`Its record was read and its lock was taken; nothing was reserved, spawned or opened`,
 				reservation: "none",
 			};
 			throw REFUSED;
 		}
-		// 4. A runtime that is not here cannot be launched; ask before any write.
-		let runtime: string;
-		try {
-			runtime = deps.resolveRuntime(deps.env);
-		} catch (err) {
-			if (err instanceof LaunchPreconditionError) {
-				refusal = {
-					ok: false,
-					reason: "runtime-unresolved",
-					detail: `${err.message}. The record was read and the lock was taken; nothing was written or opened`,
-					reservation: "none",
-				};
-				throw REFUSED;
-			}
-			throw err;
+		// 4-6. Identity, runtime and dormancy, by the backend's own contract.
+		const outcome = await prepare(targetGardenId, backend, deps);
+		if ("refused" in outcome) {
+			refusal = outcome.refused;
+			throw REFUSED;
 		}
-		// 5. Reserve D for one child; its under-arm re-read of the record is the authority for the launch.
-		try {
-			reservation = await deps.reservePiDurable(targetGardenId);
-		} catch (err) {
-			if (err instanceof PiDurableOwnerFenceError) {
-				const refused = piDurableReserveRefusal(targetGardenId, err);
-				if (refused !== null && !refused.ok) {
-					refusal = {
-						ok: false,
-						reason: refused.reason as "target-live" | "target-indeterminate",
-						detail: refused.detail,
-						reservation: "none",
-					};
-					throw REFUSED;
-				}
-				if (err.written !== undefined) {
-					throw new Error(
-						`resume-in-place: ${targetGardenId}'s reservation of ${err.written.resource} was WRITTEN (generation ` +
-							`${err.written.generation}) and then releasing its transaction failed (${err.message}); nothing was ` +
-							`launched or withdrawn, and while it stays reserved under this process (pid ${process.pid}) a resume refuses`,
-					);
-				}
-			}
-			throw err;
-		}
-		// 6. Spawn, stdio inherited, the rail's own bytes; listeners and shield at once.
-		const launch = buildPiDurableAdoptLaunch(reservation);
-		const env = childEnvironment(deps.env, launch.piDurableAdoptEnv);
+		prepared = outcome;
+		// 7. Spawn, stdio inherited, the rail's own bytes; listeners and shield at once.
+		const launch = prepared.launch;
 		let child: SpawnedChild;
 		unshield = deps.shieldSignals();
 		try {
-			child = deps.spawn({ file: runtime, args: launch.runtimeArgs, cwd: launch.cwd, env });
+			child = deps.spawn(launch);
 		} catch (err) {
 			unshield();
 			unshield = null;
-			const outcome = await withdrawNoneCreated(reservation, deps);
+			const outcome = await noneCreated(prepared, deps);
 			refusal = {
 				ok: false,
 				reason: "launch-failed",
-				detail: `spawning ${runtime} threw: ${messageOf(err)}${outcome.detail}`,
+				detail: `spawning ${launch.file} threw: ${messageOf(err)}${outcome.detail}`,
 				reservation: outcome.disposition,
 			};
 			throw REFUSED;
@@ -389,46 +442,38 @@ export async function resumeInPlace(targetGardenId: string, deps: ResumeInPlaceD
 		if (!creation.created) {
 			unshield();
 			unshield = null;
-			const outcome = await withdrawNoneCreated(reservation, deps);
+			const outcome = await noneCreated(prepared, deps);
 			refusal = {
 				ok: false,
 				reason: "launch-failed",
-				detail: `${runtime} did not start (${messageOf(creation.error)})${outcome.detail}`,
+				detail: `${launch.file} did not start (${messageOf(creation.error)})${outcome.detail}`,
 				reservation: outcome.disposition,
 			};
 			throw REFUSED;
 		}
 		created = true;
-		// 7. The bounded observation, still under the lock; the child ending ends the wait. The exit
+		// 8. The bounded observation, still under the lock; the child ending ends the wait. The exit
 		// outcome never rejects (Astra B1): the sentinel is thrown by the sleep that observed it, so a
-		// first read of `adopted` leaves no stored rejection behind.
+		// first read that already answers leaves no stored rejection behind.
 		const started = deps.now();
 		const exitSeen = exited.then(() => CHILD_EXITED);
 		let childExited = false;
+		const sleep = async (ms: number): Promise<void> => {
+			if (childExited) throw CHILD_EXITED;
+			const seen = await Promise.race([deps.sleep(ms), exitSeen]);
+			if (seen === CHILD_EXITED) {
+				childExited = true;
+				throw CHILD_EXITED;
+			}
+		};
 		try {
-			adoption = await observePiDurableAdoption(reservation, {
-				observePiDurable: deps.observePiDurable,
-				now: deps.now,
-				sleep: async (ms) => {
-					if (childExited) throw CHILD_EXITED;
-					const seen = await Promise.race([deps.sleep(ms), exitSeen]);
-					if (seen === CHILD_EXITED) {
-						childExited = true;
-						throw CHILD_EXITED;
-					}
-				},
-			});
+			observation = await observe(targetGardenId, prepared, child, { ...deps, sleep });
 		} catch (err) {
 			if (err === CHILD_EXITED) {
-				adoption = { kind: "child-exited", waitedMs: deps.now() - started };
+				observation = { kind: "child-exited", waitedMs: deps.now() - started };
 			} else {
-				deferred.push(`the adoption observation threw: ${messageOf(err)}`);
-				adoption = {
-					kind: "unobserved",
-					reason: "observe-threw",
-					detail: messageOf(err),
-					waitedMs: deps.now() - started,
-				};
+				deferred.push(`the ${OBSERVED[prepared.backend]} observation threw: ${messageOf(err)}`);
+				observation = unobserved(prepared, err, deps.now() - started);
 			}
 		}
 	} catch (err) {
@@ -447,15 +492,22 @@ export async function resumeInPlace(targetGardenId: string, deps: ResumeInPlaceD
 			throw err;
 		}
 	} finally {
-		const releaseFailure = release();
-		if (created) {
-			if (releaseFailure !== null) deferred.push(releaseFailure);
-		} else if (refusal !== undefined) {
-			// The refusal says what the release did, now that it has run — never before.
-			refusal = {
-				...refusal,
-				detail: `${refusal.detail}; ${releaseFailure === null ? "the lock was released" : `and then ${releaseFailure}`}`,
-			};
+		// A pi or Claude Code child that was NOT seen coming back holds nothing of its own yet — no socket,
+		// no re-armed marker, and (unlike pi-durable) no reservation — so a second resume would pass the
+		// same dormancy proof and open a second process on one transcript. This process outlives that
+		// child, so it keeps the per-gid lock until the child ends (`heldUntilExit`).
+		holdLock = created && heldUntilExit(prepared, observation);
+		if (!holdLock) {
+			const releaseFailure = release();
+			if (created) {
+				if (releaseFailure !== null) deferred.push(releaseFailure);
+			} else if (refusal !== undefined) {
+				// The refusal says what the release did, now that it has run — never before.
+				refusal = {
+					...refusal,
+					detail: `${refusal.detail}; ${releaseFailure === null ? "the lock was released" : `and then ${releaseFailure}`}`,
+				};
+			}
 		}
 	}
 	if (!created) {
@@ -463,27 +515,279 @@ export async function resumeInPlace(targetGardenId: string, deps: ResumeInPlaceD
 		throw new Error(`resume-in-place: ${targetGardenId} reached no outcome`);
 	}
 
-	// 8. Wait outside the lock; the terminal is the child's. Then one more read of the claim.
+	// 9. Wait for the child; the terminal is its own. The lock is already released, except for a pi or Claude
+	// Code child not seen coming back (`holdLock`): that one is released just below, once the child has ended.
+	// Then, for a reservation, one more read of the claim.
 	let exit: ExitStatus;
 	try {
 		exit = await (exited as Promise<ExitStatus>);
 	} finally {
 		unshield?.();
 	}
-	const after = await disposeAfterExit(reservation as PiDurableReservation, deps);
+	if (holdLock) {
+		// The child has ended and the terminal is this process's again: release exactly once, as a fact.
+		const releaseFailure = release();
+		if (releaseFailure !== null) deferred.push(releaseFailure);
+	}
+	const opened = prepared as Prepared;
+	const after = opened.backend === "pi-durable" ? await disposeAfterExit(opened.reservation, deps) : NOTHING_RESERVED;
 	if (deferred.length > 0) throw new ResumeInPlaceDeferredError(targetGardenId, deferred, exit, after);
-	const held = reservation as PiDurableReservation;
-	return {
-		ok: true,
-		targetGardenId,
-		cwd: held.cwd,
-		reservation: { generation: held.generation, resource: held.resource, ownerPid: held.owner.pid },
-		adoption: adoption as InPlaceAdoptionReceipt,
-		afterExit: after.disposition,
-		detail: after.detail,
-		exit,
-		exitCode: mirroredExitCode(exit.code, exit.signal),
-	};
+	const ended = { exit, exitCode: mirroredExitCode(exit.code, exit.signal) };
+	switch (opened.backend) {
+		case "pi-durable": {
+			const held = opened.reservation;
+			return {
+				ok: true,
+				backend: "pi-durable",
+				targetGardenId,
+				cwd: held.cwd,
+				reservation: { generation: held.generation, resource: held.resource, ownerPid: held.owner.pid },
+				adoption: observation as InPlaceAdoptionReceipt,
+				afterExit: after.disposition,
+				detail: after.detail,
+				...ended,
+			};
+		}
+		case "pi":
+			return {
+				ok: true,
+				backend: "pi",
+				targetGardenId,
+				cwd: opened.launch.cwd,
+				sessionFile: opened.identity.sessionFile,
+				observation: observation as ResumeObservationReceipt | ChildExitedReceipt,
+				detail: after.detail,
+				...ended,
+			};
+		case "claude-code":
+			return {
+				ok: true,
+				backend: "claude-code",
+				targetGardenId,
+				cwd: opened.launch.cwd,
+				nativeSessionId: opened.current.nativeSessionId,
+				observation: observation as ReceiverObservationReceipt | ChildExitedReceipt,
+				detail: after.detail,
+				...ended,
+			};
+	}
+}
+
+/** What a prepared launch carries: the spawn input and the facts its backend's observation joins on. */
+type Prepared =
+	| { backend: "pi-durable"; launch: SpawnInPlaceInput; reservation: PiDurableReservation }
+	| { backend: "pi"; launch: SpawnInPlaceInput; identity: PiLaunchIdentity; socketPath: string }
+	| {
+			backend: "claude-code";
+			launch: SpawnInPlaceInput;
+			current: ClaudeCodeLaunchIdentity;
+			previous: { ownerPid: number; ownerStartKey: string; attachIncarnation: string };
+	  };
+
+type Refused = { refused: Extract<ResumeInPlaceResult, { ok: false }> };
+
+type InPlaceObservation =
+	| PiDurableAdoptionObservationReceipt
+	| ResumeObservationReceipt
+	| ReceiverObservationReceipt
+	| ChildExitedReceipt;
+
+/** What each backend's observation looks at, for the one sentence a deferred error needs. */
+const OBSERVED: Readonly<Record<ResumeBackend, string>> = {
+	"pi-durable": "adoption",
+	pi: "control-socket",
+	"claude-code": "receiver",
+};
+
+/** pi and Claude Code reserve nothing: their own process holds its session, so nothing is read or withdrawn. */
+const NOTHING_RESERVED: { disposition: ReservationDisposition; detail: string } = {
+	disposition: "none",
+	detail: "nothing was reserved for it — its own process held the session",
+};
+
+const refused = (reason: ResumeInPlaceRefusal, detail: string): Refused => ({
+	refused: { ok: false, reason, detail, reservation: "none" },
+});
+
+/** Step 5: the backend's fixed runtime on PATH, or the named refusal — asked before any write. */
+function runtimeOf(backend: ResumeBackend, deps: Pick<ResumeInPlaceDeps, "resolveRuntime" | "env">): string | Refused {
+	try {
+		return deps.resolveRuntime(IN_PLACE_RUNTIME[backend], deps.env);
+	} catch (err) {
+		if (err instanceof LaunchPreconditionError) {
+			return refused(
+				"runtime-unresolved",
+				`${err.message}. The record was read and the lock was taken; nothing was written or opened`,
+			);
+		}
+		throw err;
+	}
+}
+
+/** Steps 4-6 for one backend: identity, runtime, dormancy — a launch ready to spawn, or the named refusal. */
+async function prepare(
+	targetGardenId: string,
+	backend: ResumeBackend,
+	deps: ResumeInPlaceDeps,
+): Promise<Prepared | Refused> {
+	if (backend === "pi-durable") {
+		const runtime = runtimeOf(backend, deps);
+		if (typeof runtime !== "string") return runtime;
+		// Reserve D for one child; its under-arm re-read of the record is the authority for the launch.
+		let reservation: PiDurableReservation;
+		try {
+			reservation = await deps.reservePiDurable(targetGardenId);
+		} catch (err) {
+			if (err instanceof PiDurableOwnerFenceError) {
+				const reserveRefused = piDurableReserveRefusal(targetGardenId, err);
+				if (reserveRefused !== null && !reserveRefused.ok) {
+					return refused(reserveRefused.reason as "target-live" | "target-indeterminate", reserveRefused.detail);
+				}
+				if (err.written !== undefined) {
+					throw new Error(
+						`resume-in-place: ${targetGardenId}'s reservation of ${err.written.resource} was WRITTEN (generation ` +
+							`${err.written.generation}) and then releasing its transaction failed (${err.message}); nothing was ` +
+							`launched or withdrawn, and while it stays reserved under this process (pid ${process.pid}) a resume refuses`,
+					);
+				}
+			}
+			throw err;
+		}
+		const adopt = buildPiDurableAdoptLaunch(reservation);
+		return {
+			backend,
+			reservation,
+			launch: {
+				file: runtime,
+				args: adopt.runtimeArgs,
+				cwd: adopt.cwd,
+				env: childEnvironment(deps.env, adopt.piDurableAdoptEnv),
+			},
+		};
+	}
+
+	// pi and Claude Code: the record-authoritative identity, under the lock, before PATH and before the
+	// rail is asked. Its cause-rich throws stay throws; the two expected refusals are matched on a FIELD.
+	let identity: ReturnType<ResumeInPlaceDeps["resolveIdentity"]>;
+	try {
+		identity = deps.resolveIdentity(targetGardenId);
+	} catch (err) {
+		if (err instanceof AcpModelNotCuratedError) {
+			return refused(
+				err.reason,
+				`${targetGardenId} would launch model ${JSON.stringify(err.model)} under the entwurf provider (the resolved ` +
+					`launch pair, which may differ from the recorded provider). ${ACP_MODEL_NOT_CURATED_HINT}`,
+			);
+		}
+		if (err instanceof ResumeRenewInProgressError) {
+			return refused(
+				err.reason,
+				`${targetGardenId}'s record carries a renewing block; it still names the outgoing chapter. Nothing was opened`,
+			);
+		}
+		throw err;
+	}
+	if (identity.backend !== backend) {
+		throw new Error(
+			`resume-in-place: ${targetGardenId}'s record named ${backend} at the classifying read and ${identity.backend} ` +
+				`at the identity read; nothing was opened`,
+		);
+	}
+	const runtime = runtimeOf(backend, deps);
+	if (typeof runtime !== "string") return runtime;
+	const env = childEnvironment(deps.env);
+
+	if (identity.backend === "pi") {
+		const dead = await provePiSocketDormant(targetGardenId, deps);
+		if (!dead.ok) return refused(dead.reason, dead.detail);
+		return {
+			backend: "pi",
+			identity,
+			socketPath: dead.socketPath,
+			launch: {
+				file: runtime,
+				args: buildResumePiArgs({
+					sessionFile: identity.sessionFile,
+					explicitExtensionArgs: identity.explicitExtensionArgs,
+					provider: identity.provider,
+					model: identity.model,
+				}),
+				cwd: identity.cwd,
+				env,
+			},
+		};
+	}
+	if (identity.backend === "claude-code") {
+		const dormant = proveClaudeCodeDormant(targetGardenId, identity, deps);
+		if (!dormant.ok) return refused(dormant.reason, dormant.detail);
+		return {
+			backend: "claude-code",
+			current: dormant.current,
+			previous: dormant.previous,
+			launch: {
+				file: runtime,
+				args: claudeCodeResumeArgs(dormant.current.nativeSessionId),
+				cwd: dormant.current.cwd,
+				env,
+			},
+		};
+	}
+	throw new Error(`resume-in-place: ${targetGardenId} reached no launch for ${backend}`);
+}
+
+/**
+ * Whether the per-gid lock must outlive the observation. pi-durable never: its reservation (then the
+ * child's adoption) is the exclusivity, and the lock is released as before. pi and Claude Code: unless
+ * the citizen was SEEN back on its own rail (`socket-alive`, `receiver-armed`) or the child has already
+ * ended (`child-exited`), nothing but this lock stands between a second resume and a second process.
+ */
+function heldUntilExit(prepared: Prepared | undefined, observation: InPlaceObservation | undefined): boolean {
+	if (prepared === undefined || prepared.backend === "pi-durable") return false;
+	const seen = observation?.kind;
+	return !(seen === "socket-alive" || seen === "receiver-armed" || seen === "child-exited");
+}
+
+/** Nothing was created: a reservation is withdrawn and said so; pi and Claude Code wrote nothing to undo. */
+async function noneCreated(
+	prepared: Prepared,
+	deps: Pick<ResumeInPlaceDeps, "withdrawPiDurable">,
+): Promise<{ disposition: ReservationDisposition; detail: string }> {
+	if (prepared.backend === "pi-durable") return withdrawNoneCreated(prepared.reservation, deps);
+	return { disposition: "none", detail: " — nothing was reserved or written for it" };
+}
+
+/** Step 8: the backend's own bounded observation; `deps.sleep` is the one that ends when the child does. */
+async function observe(
+	targetGardenId: string,
+	prepared: Prepared,
+	child: SpawnedChild,
+	deps: ResumeInPlaceDeps,
+): Promise<InPlaceObservation> {
+	switch (prepared.backend) {
+		case "pi-durable":
+			return observePiDurableAdoption(prepared.reservation, deps);
+		case "pi":
+			return observeSameGidSocket(targetGardenId, prepared.socketPath, deps);
+		case "claude-code":
+			// The join the placement rails make on the pane's direct child is made on THIS call's child.
+			// A child with no pid cannot be joined, so no wait runs; the TUI is open and nothing is closed.
+			if (child.pid === undefined) {
+				return { kind: "pane-process-unread", cause: "the spawned child reported no pid", waitedMs: 0 };
+			}
+			return observeReceiverReattached(targetGardenId, prepared.current, prepared.previous, String(child.pid), deps);
+	}
+}
+
+/** An observation that threw is not a verdict: each backend's own "not seen", with the cause kept in the deferred error. */
+function unobserved(prepared: Prepared, err: unknown, waitedMs: number): InPlaceObservation {
+	switch (prepared.backend) {
+		case "pi-durable":
+			return { kind: "unobserved", reason: "observe-threw", detail: messageOf(err), waitedMs };
+		case "pi":
+			return { kind: "resume-unobserved", socketPath: prepared.socketPath, waitedMs };
+		case "claude-code":
+			return { kind: "resume-unobserved", waitedMs };
+	}
 }
 
 /** Nothing was created: withdraw this process's own reservation, and say what the withdrawal did. */
@@ -568,7 +872,7 @@ export function productionInPlaceSeams(): Pick<
 		},
 		env: process.env,
 		classifyRecordBackend: (gid) => readAddressableMetaIdentity(gid).backend,
-		resolveRuntime: (env) => resolveRuntimeOnPath(RESUME_CALL_PI_DURABLE_RUNTIME, env),
+		resolveRuntime: (command, env) => resolveRuntimeOnPath(command, env),
 		spawn: ({ file, args, cwd, env }) => nodeSpawn(file, [...args], { stdio: "inherit", cwd, env }),
 		shieldSignals: () => {
 			const ignore = (): void => {};
