@@ -20,9 +20,10 @@ and no terminal, multiplexer or harness. A sibling keeps one garden id: after a 
 on another workbench, you can address it by the same garden id. Recall and an actual reply are
 separate observations.
 
-That is the direction. This first cut is narrower. [Workbench rails](./docs/workbench-rails.md)
-holds the table of what is measured, what is only read from source, and what is still a gap; most
-Herdr Core cells rest on one run, on one host, on earlier candidates, and are not 0.70.0 acceptance.
+All three workbenches now support opening a new sibling and reopening a dormant one for these three
+backends. Herdr Core fresh launch shipped in 0.75.0. On the operating checkout, a separate Core
+was used to verify Pi → Claude Code → pi-durable → Pi, once per pair. The other six fresh pairs
+were not measured. [Workbench rails](./docs/workbench-rails.md) separates support from measured evidence.
 
 ```text
                       garden id: one record, the only address
@@ -31,7 +32,7 @@ Herdr Core cells rest on one run, on one host, on earlier candidates, and are no
               |                        |                        |
             tmux                   Herdr TUI               Herdr Core
           a window                   a tab            an hc terminal, Herdr App
-       open and reopen          open and reopen       reopen only (open is refused)
+       open and reopen          open and reopen          open and reopen
 
    message (entwurf_v2): the same verb and address on every seat; it starts no process
                      citizens: Pi, pi-durable, Claude Code
