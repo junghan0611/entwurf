@@ -1,18 +1,18 @@
-# NEXT — 0.71.0 출하 완료 / 0.72.0 문서 수선
+# NEXT — 0.72.0 출하 완료 / 0.75.0 준비
 
 # RAIL — 현재 좌표
 
-- [x] **1. 0.71.0 (Pi SDK 1.7.0) 출하.** 2026-12-01 tag·GitHub release·npm 게시.
-- [x] **2. Pi SDK 1.8.0을 main에 통합.** `0762d69f` + old-host fixture 수정 `8529e21a`; 미출하.
-- [ ] **3. 0.72.0 문서 sweep.** ← CURRENT: README·가이드·플러그인 문구의 출하/개발 경계를 맞추고 코디 리뷰.
-- [ ] **4. 0.72.0 prepare → make.** 문서 후보 검증 뒤 별도 승인·게이트로 진행.
-- [ ] **5. npm publish.** GLG 몫.
+- [x] **1. 0.72.0 출하.** tag `v0.72.0`(`015828df`)·GitHub release 2026-12-05; npm `latest=0.72.0`(2026-12-07 레지스트리 판독).
+- [x] **2. #181 착지.** `24791c3f`(main, exact-SHA CI [47723642672](https://github.com/junghan0611/entwurf/actions/runs/47723642672) 4/4). 운영 3셀 Pi→Claude Code→pi-durable→Pi 각 1회, 영수증 12/12([Table 1a](docs/workbench-rails.md#table-1a--181-fresh-call-and-retire-from-a-herdr-core-terminal), [receipts](docs/baseline-receipts.md#181-herdr-core-fresh-call-cycle-2026-12-07-n1-per-cell)).
+- [ ] **3. 0.75.0 prepare.** ← CURRENT: 별도 승인 뒤 `/entwurf-release prepare 0.75.0`.
+- [ ] **4. 0.75.0 make → npm publish.** make는 별도 승인, publish는 GLG 몫.
 
 # NOW
 
-- **Current:** [0.71.0](https://github.com/junghan0611/entwurf/releases/tag/v0.71.0)은 2026-12-01 tag·GitHub release(`924d51d8`); npm도 같은 날 게시(`13:17:02Z`, 2026-12-05 레지스트리 판독 `latest=0.71.0`, `repair=0.12.8-repair.1`). SDK 1.8.0은 main에만 있고 0.72.0은 미출하. Oracle에서 pi 1.8.0 전환과 durable 다섯 세션 재개는 운영 한 호스트의 기록이지 출하 수용이 아니다(`~/.local/share/entwurf-lab/sdk180-window/{host-pi-20261204T234314.log,reopen-proof-20261204T235028.txt}`).
-- **Next:** 문서 diff 리뷰 → 코디의 sandbox FULL → 0.72.0 prepare / make. [`8529e21a` exact-SHA CI](https://github.com/junghan0611/entwurf/actions/runs/47370311248)에서 old-host fixture 재측정 결과를 확인한다. 이 런이 녹색이어도 문서와 버전이 들어간 출하 SHA의 CI를 대신하지 않는다. npm publish는 GLG 몫.
-- **다른 레일:** [#179 후속 댓글](https://github.com/junghan0611/entwurf/issues/179#issuecomment-7253795398)은 첫 Core/App 지원에서 미검증인 칸의 인계다. [작업대 대칭 표](docs/workbench-rails.md)를 따른다. 현재 Herdr lock은 `herdr-checkout` 검증용이며 마지막 npm pin은 0.70.0(아래 RECENT); #181(hc fresh)은 검토만, 구현 승인 없음.
+- **Current:** main `24791c3f` 위에 0.72.0 이후 변경(#180 확장 `73ca74c5`, OpenClaw one-Home 정리, #181)이 미출하로 쌓여 있다. 운영 bridge `dist`는 2026-12-07 `24791c3f`로 다시 빌드했다. 그 전에 뜬 Pi·pi-durable 형제는 재시작 전까지 옛 bytes다(G1). 이전 `dist` 사본은 `~/.local/share/entwurf-lab/181/rollback/`에 있다.
+- **Next:** 0.75.0 prepare. #181 3셀은 checkout@`24791c3f` 증거이고 설치본 증거가 아니다. 이 영수증이 prepare SHA의 FULL·LIVE release gate·exact-SHA CI를 대신하지 않는다.
+- **#181 남은 것:** 나머지 6쌍 U, hc 안 retire는 GLG가 대상을 지명할 때만, pi-durable retire는 backend gap(Table 1a).
+- **다른 레일:** [#179 후속 댓글](https://github.com/junghan0611/entwurf/issues/179#issuecomment-7253795398)은 첫 Core/App 지원에서 미검증인 칸의 인계다. [작업대 대칭 표](docs/workbench-rails.md)를 따른다. 현재 Herdr lock은 `herdr-checkout` 검증용이며 마지막 npm pin은 0.70.0(아래 RECENT).
 - **별도 레일 / [#156](https://github.com/junghan0611/entwurf/issues/156)·[#170](https://github.com/junghan0611/entwurf/issues/170):** SDK 기준선만 공유한다. #156의 입력별 검증은 Entwurf SHA/패키지·SDK 버전 세트·carrier·OS를 고정하고 `SDK 제공 → 셸 연결 → 실제 키 조작 성공`을 구분한다. #170의 복귀 벤치마크와 순서·인수·완료 조건을 묶지 않는다.
 - **#156 휴대폰 텍스트:** GLG 보고: 휴대폰에서 여러 줄을 Oracle 세션에 붙이면 Claude Code는 한 덩어리로 받지만 일반 Pi는 줄별로 제출한다. agent-config의 `pi-extensions/raw-paste.ts`가 일반 Pi에서 명시적으로 켜는 우회이고 durable에는 없다. 그 구현에는 마커 없는 여러 줄의 버퍼링과 tmux 개행 재인코딩 처리가 있다(소스, 현 증상 재현 아님). 같은 경로에서 합성 본문으로 `Claude Code / 일반 Pi 기본·rawpaste / durable`을 비교한다. 성공은 여러 줄이 초안 하나, 명시 Enter 전 제출 0, Enter 후 정확히 한 번. 표준 paste나 확인된 셸 결함은 Entwurf; 마커 없는 기기별 입력 추정·개인 토글은 agent-config 우선. 추정기를 기본으로 켜거나 기존 prototype patch를 복제하지 않는다. 현재 seam으로 durable에 이식할 수 있는지는 별도 확인.
 - **#156 원문 회수:** 저장된 제출 원문을 사용자가 읽고 복사하는 동작도 별도로 검토. 초안 유지, 읽기만, 재제출·모델 턴 없음. SDK 소유의 정식 조회를 우선하고 외부 라이브 SQLite·새 transcript 권위는 금지. 저장 본문의 여러 줄·코드펜스 정확성, active/이전 페이지 범위, 출처 불명 항목을 구분한다. 이슈의 완료점은 세 동작 대조와 첫 leaf·완료 기준·검증/설치 게이트에 대한 GLG 합의다. `/inputs`는 후보일 뿐 확정 아님. [이월된 U4/U16](https://github.com/junghan0611/entwurf/issues/156#issuecomment-7069232824)은 일반 Pi의 ACP 별도 실측이며 durable ACP 통합은 PAUSED.
@@ -24,6 +24,7 @@
 
 # RECENT
 
+- **2026-12-07 · #181 착지와 운영 3셀:** HC 터미널 안의 `entwurf_fresh_call`이 같은 core에 새 터미널 하나를 연다(pi·pi-durable·claude-code, `hcRunOnCallerCore` 공유). 체크포인트 PARTIAL @`24791c3f`: fresh-call-provider 20/20, agent-guidance-beside 14/14(revision 28로 못 따라온 mutant 한 줄을 착지 전에 고침). 로컬 FULL 대신 branch exact-SHA CI의 `check:full`(runner FULL, 코디 승인). 운영 창: `dist` 재빌드, 별도 test core, GLG 직접 입력, 3셀 12/12, test core 정상 정지, record 4개 보존, retire 없음. 브랜치 NEXT는 `~/.local/share/entwurf-lab/181/handoff/`에 보존.
 - **2026-12-06 · `entwurf resume` 제자리 열기 확장:** 운영자 CLI가 dormant pi·Claude Code 대상도 부른 터미널에서 연다(`73ca74c5`, `pi-extensions/lib/resume-in-place.ts`). 돌아온 것이 관측되지 않은 pi/Claude 자식이 살아 있으면 per-gid 락을 그 자식 종료까지 쥔다. 후보 tree `1e894917`: PARTIAL `check-mux-resume-call` 18/18, `check-entwurf-v2-visible-resume` 277/277, frozen `check:full` 1214s exit 0(사설 디렉터리를 `/tmp`로 bind). 첫 FULL은 사설 `TMPDIR` 아래 소켓 경로 111바이트로 `check-codex-native-push` listen EINVAL이었고, 그 gate의 뿌리를 리터럴 `/tmp`로 고정했다(긴 `TMPDIR`에서 그 gate만 재실행 green). PTY 74개는 stub 증거이며 실제 pi/claude LIVE, 실제 `claude` 훅의 직접 자식 arm, 락 유지 중 부모 사망은 미측정.
 - **2026-12-05 · OpenClaw one-Home 정책 정리:** 봇마다 `agent:<agentId>:main` 하나만 Entwurf에 연결한다. 옛 GPT 주소(`agent:gpt:entwurf`)는 drain 증명 없이 정책으로 폐기했고(`c7f41799`, [절차](docs/setup-clean-host.md#register-the-bots-existing-main-session)) 운영 코디가 `oracle-native` 7 Home을 맞췄다. 다음 release의 `check-openclaw-home-receipt`는 `ENTWURF_OPENCLAW_HOME_TARGET`에 main Home을 넣는다: 0.71.0까지의 receipt 대상이던 옛 GPT 책상은 더 이상 주소가 아니다.
 - **2026-12-05 · Home permit fence 걷음:** 정책으로 폐기하므로 birth·발신·수신을 감싸던 staged Home permit(`b358fdee`·`2edddcc8`·`189bee31`)을 되돌렸다. provision된 Home도 provision 명령도 없었다. `207e0ef2`의 handoff 분류는 남는다. frozen 후보 `check:full` 1216s exit 0; qualification kill-power는 다시 재지 않았다. 같은 날 `check-meta-doctor-oracle`의 `grep -q` 프로브 일곱 곳을 끝까지 읽게 고쳤고(`f50a1ace`), 0.72.0 prepare를 가리던 `/tmp`의 떠돌이 npm root(0.64.1 사본)를 지웠다.

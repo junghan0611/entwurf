@@ -149,9 +149,10 @@ outside the experimental preview (rows below).
 | Remote pair (#107): one declared pi-durable pair, Linux server ↔ Linux notebook over operator SSH (feature branch, not a release) | one LIVE exchange recorded (L4, one pair, one run) | 2026-10-20, branch commit `e632294` (exact-SHA CI run 39202248407 green): one send over SSH, one reply, matching nonce. Full row: receipts, Superseded section. |
 | Remote pair: OFF target, negative paths over real SSH, other rails, more than one pair, non-Linux hosts, GUI rendering of the received envelope | unverified | No receipt. The deterministic and installed cells (VERIFY) do not stand for these. |
 | ACP agy hidden-turn hook, ACP agent admission and agy summary turn (#168, feature branch `168-acp-parity`, not a release) | one lab LIVE run and one operational LIVE run per rail; one lab run of the agy summary turn (n=1 per cell) | 2026-11-17: the lab runs on uncommitted candidates, the operational runs on branch commit `a1438a73`. Full row: receipts, #168 section. |
+| Herdr Core fresh call (#181): the cycle Pi → Claude Code → pi-durable → Pi on the maintainer Linux host (checkout `24791c3f`, not an installed package) | one LIVE run per cell (n=1), 12/12 receipts | 2026-12-07, a separate test core with the operator's login, each caller typed by GLG: tool call, launch, nonce-matched callback, first task. The other six pairs unmeasured. Full row: receipts, #181 section. |
 | native Windows: other harnesses, `setup` and the `.sh` bins, fresh/resume, mux/Herdr/ACP, ARM64, records over 16 MiB, reparse-backed store folders | UNSUPPORTED | Outside the preview's scope by decision; the preview loader refuses an install without the Windows addon by name. |
 
-Dated n=1 host runs (#147, #151, #157, #168), the full text of the shortened rows above and retired material are in [docs/baseline-receipts.md](./docs/baseline-receipts.md) (read it on GitHub; the file is not in the npm package).
+Dated n=1 host runs (#147, #151, #157, #168, #181), the full text of the shortened rows above and retired material are in [docs/baseline-receipts.md](./docs/baseline-receipts.md) (read it on GitHub; the file is not in the npm package).
 
 Notes on the release-host certification table above:
 
