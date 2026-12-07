@@ -1,16 +1,17 @@
-# NEXT — 0.72.0 출하 완료 / 0.75.0 준비
+# NEXT — 0.75.0 출하 완료
 
 # RAIL — 현재 좌표
 
-- [x] **1. 0.72.0 출하.** tag `v0.72.0`(`015828df`)·GitHub release 2026-12-05; npm `latest=0.72.0`(2026-12-07 레지스트리 판독).
+- [x] **1. 0.72.0 출하.** tag `v0.72.0`(`015828df`)·GitHub release 2026-12-05.
 - [x] **2. #181 착지.** `24791c3f`(main, exact-SHA CI [47723642672](https://github.com/junghan0611/entwurf/actions/runs/47723642672) 4/4). 운영 3셀 Pi→Claude Code→pi-durable→Pi 각 1회, 영수증 12/12([Table 1a](docs/workbench-rails.md#table-1a--181-fresh-call-and-retire-from-a-herdr-core-terminal), [receipts](docs/baseline-receipts.md#181-herdr-core-fresh-call-cycle-2026-12-07-n1-per-cell)).
-- [ ] **3. 0.75.0 prepare.** ← CURRENT: 별도 승인 뒤 `/entwurf-release prepare 0.75.0`.
-- [ ] **4. 0.75.0 make → npm publish.** make는 별도 승인, publish는 GLG 몫.
+- [x] **3. 0.75.0 prepare·make.** `v0.75.0` = `922d4fd4`, [GitHub Release](https://github.com/junghan0611/entwurf/releases/tag/v0.75.0).
+- [x] **4. 0.75.0 npm 게시·확인.** GLG 게시. U2: `latest=0.75.0`, `repair=0.12.8-repair.1` 보존. registry TGZ SHA-256이 수용 후보와 같다(`106e1310…`). U3: sandbox `pi install`이 registry 패키지로 resolve되고 `--list-models entwurf` 6 모델이 보이며 오류는 없다. 이미 알려진 peerDependencies 경고는 남는다.
+- [ ] **5. 다음.** ← CURRENT: 아래 NOW에서 GLG가 고른다. Herdr npm 재pin은 별도 요청이다.
 
 # NOW
 
-- **Current:** main `24791c3f` 위에 0.72.0 이후 변경(#180 확장 `73ca74c5`, OpenClaw one-Home 정리, #181)이 미출하로 쌓여 있다. 운영 bridge `dist`는 2026-12-07 `24791c3f`로 다시 빌드했다. 그 전에 뜬 Pi·pi-durable 형제는 재시작 전까지 옛 bytes다(G1). 이전 `dist` 사본은 `~/.local/share/entwurf-lab/181/rollback/`에 있다.
-- **Next:** 0.75.0 prepare. #181 3셀은 checkout@`24791c3f` 증거이고 설치본 증거가 아니다. 이 영수증이 prepare SHA의 FULL·LIVE release gate·exact-SHA CI를 대신하지 않는다.
+- **Current:** npm `latest=0.75.0`. 여기에 #180 확장, OpenClaw one-Home 정리, #181이 포함됐다. 운영 bridge `dist`는 2026-12-07 `24791c3f`로 다시 빌드했다. 그 전에 뜬 Pi·pi-durable 형제는 재시작 전까지 옛 bytes다(G1). 이전 `dist` 사본은 `~/.local/share/entwurf-lab/181/rollback/`에 있다.
+- **Next:** GLG 선택. 후보는 두 가지다. (1) Herdr npm 재pin(0.70.0 → 0.75.0, skill의 Herdr re-pin 절차, 별도 요청). (2) #181 남은 칸. 0.75.0의 #181 증거는 checkout@`24791c3f` 3셀이고 설치본 증거가 아니다. S6는 이번에 처음으로 기존 GPT main Home에서 받았다. 1턴에서 메시지에 실린 승인을 거절했고, 회신은 2턴에서 GLG가 직접 요청해 나갔다. 자동 왕복이 아니다.
 - **#181 남은 것:** 나머지 6쌍 U, hc 안 retire는 GLG가 대상을 지명할 때만, pi-durable retire는 backend gap(Table 1a).
 - **다른 레일:** [#179 후속 댓글](https://github.com/junghan0611/entwurf/issues/179#issuecomment-7253795398)은 첫 Core/App 지원에서 미검증인 칸의 인계다. [작업대 대칭 표](docs/workbench-rails.md)를 따른다. 현재 Herdr lock은 `herdr-checkout` 검증용이며 마지막 npm pin은 0.70.0(아래 RECENT).
 - **별도 레일 / [#156](https://github.com/junghan0611/entwurf/issues/156)·[#170](https://github.com/junghan0611/entwurf/issues/170):** SDK 기준선만 공유한다. #156의 입력별 검증은 Entwurf SHA/패키지·SDK 버전 세트·carrier·OS를 고정하고 `SDK 제공 → 셸 연결 → 실제 키 조작 성공`을 구분한다. #170의 복귀 벤치마크와 순서·인수·완료 조건을 묶지 않는다.
@@ -24,6 +25,15 @@
 
 # RECENT
 
+- **2026-12-07 · 0.75.0 출하:** prepare `922d4fd4`, tag·GitHub Release·npm `latest`. 각 단계 결과:
+  - P4 `check:full` 1246s exit 0
+  - P5 `--cut` MUST 23/0/0, BEHAVIOR 1/0/0
+  - M0 `check:full` 1223s
+  - M2 CI 47742021374 4/4
+  - M3w run 47743954212 3잡 green
+  - `check-install-container` PASS. 같은 TGZ를 GLG가 게시했다.
+  - 정정: Pi 1.8.0 SDK set은 0.72.0부터 출하됐다. 문서의 'unreleased' 문구는 Release 본문에서 정정했고, 출하 후 이 커밋에서 문서도 고쳤다.
+  - 증거: CHANGELOG 0.75.0, `~/.local/share/entwurf-lab/075/`. 후보와 U0 영수증은 `~/.local/state/entwurf-releases/0.75.0-922d4fd4fc20/`.
 - **2026-12-07 · #181 착지와 운영 3셀:** HC 터미널 안의 `entwurf_fresh_call`이 같은 core에 새 터미널 하나를 연다(pi·pi-durable·claude-code, `hcRunOnCallerCore` 공유). 체크포인트 PARTIAL @`24791c3f`: fresh-call-provider 20/20, agent-guidance-beside 14/14(revision 28로 못 따라온 mutant 한 줄을 착지 전에 고침). 로컬 FULL 대신 branch exact-SHA CI의 `check:full`(runner FULL, 코디 승인). 운영 창: `dist` 재빌드, 별도 test core, GLG 직접 입력, 3셀 12/12, test core 정상 정지, record 4개 보존, retire 없음. 브랜치 NEXT는 `~/.local/share/entwurf-lab/181/handoff/`에 보존.
 - **2026-12-06 · `entwurf resume` 제자리 열기 확장:** 운영자 CLI가 dormant pi·Claude Code 대상도 부른 터미널에서 연다(`73ca74c5`, `pi-extensions/lib/resume-in-place.ts`). 돌아온 것이 관측되지 않은 pi/Claude 자식이 살아 있으면 per-gid 락을 그 자식 종료까지 쥔다. 후보 tree `1e894917`: PARTIAL `check-mux-resume-call` 18/18, `check-entwurf-v2-visible-resume` 277/277, frozen `check:full` 1214s exit 0(사설 디렉터리를 `/tmp`로 bind). 첫 FULL은 사설 `TMPDIR` 아래 소켓 경로 111바이트로 `check-codex-native-push` listen EINVAL이었고, 그 gate의 뿌리를 리터럴 `/tmp`로 고정했다(긴 `TMPDIR`에서 그 gate만 재실행 green). PTY 74개는 stub 증거이며 실제 pi/claude LIVE, 실제 `claude` 훅의 직접 자식 arm, 락 유지 중 부모 사망은 미측정.
 - **2026-12-05 · OpenClaw one-Home 정책 정리:** 봇마다 `agent:<agentId>:main` 하나만 Entwurf에 연결한다. 옛 GPT 주소(`agent:gpt:entwurf`)는 drain 증명 없이 정책으로 폐기했고(`c7f41799`, [절차](docs/setup-clean-host.md#register-the-bots-existing-main-session)) 운영 코디가 `oracle-native` 7 Home을 맞췄다. 다음 release의 `check-openclaw-home-receipt`는 `ENTWURF_OPENCLAW_HOME_TARGET`에 main Home을 넣는다: 0.71.0까지의 receipt 대상이던 옛 GPT 책상은 더 이상 주소가 아니다.

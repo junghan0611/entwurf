@@ -115,11 +115,10 @@ never launches one, and its native push is paused (#152).
 
 Capabilities here describe this source and ref; an installed release can differ — see its
 [release notes](https://github.com/junghan0611/entwurf/releases) and
-[package-specific setup](./docs/setup-clean-host.md#requirements). The published 0.71.0 package
-uses the Pi 1.7.0 SDK set and supports the Pi 1.7 host line from 1.7.0; see
+[package-specific setup](./docs/setup-clean-host.md#requirements). This checkout pins the Pi 1.8.0
+SDK set (host Pi `>=1.8.0 <1.9`), first shipped in 0.72.0 and kept in 0.75.0. The earlier 0.71.0
+package uses the Pi 1.7.0 SDK set and supports the Pi 1.7 host line from 1.7.0; see
 [the 0.71.0 Pi adapter setup](https://github.com/junghan0611/entwurf/blob/v0.71.0/docs/setup-clean-host.md#2-optional-pi-adapter--acp-plugin).
-This checkout carries the unreleased 1.8.0 set (host Pi `>=1.8.0 <1.9`);
-installing from npm does not yet give you that set.
 
 ## Install
 
@@ -168,7 +167,7 @@ On a CLI reopen, name the original `--native-module <absolute file>` or
 `entwurf_resume_call` is bridge-only: it restores neither those modules nor the old seat. To retain
 them, use the explicit CLI in the terminal you choose, after confirming the old owner has exited.
 
-**In the unreleased 1.8.0 set:** the pi-durable TUI's image-paste action attaches a local clipboard
+**With the 1.8.0 set (from 0.72.0):** the pi-durable TUI's image-paste action attaches a local clipboard
 image to the draft for an image-capable model. It uses `@earendil-works/pi-images` 0.1.1, not a
 text path substituted for the image. The carrier test observes `image_url` parts alongside any
 text at a loopback provider; that is not a real clipboard or vendor-turn measurement.
