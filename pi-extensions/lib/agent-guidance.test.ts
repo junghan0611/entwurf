@@ -309,6 +309,28 @@ const R27_PARAMETER_KEYS: readonly string[] = [
 ];
 /** Revision 27's one schema leaf: the fresh_call backend enum. */
 const R27_SCHEMA_KEY = "schemas.entwurf_fresh_call.properties.backend.enum";
+// Revision 28: the Herdr Core fresh rail (#181). Five amended tool leaves — both fresh_call
+// descriptions and its backend, cwd and placement parameters — and nothing added: a call from a Herdr
+// Core terminal opens on that core instead of being refused by name. Old values are revision 27
+// exactly; the new literals were written in the same pass as the producer edit and are reviewed with
+// the commit. The README paragraph owns that provenance.
+const reviewedR28 = JSON.parse(
+	fs.readFileSync(new URL("./fixtures/agent-guidance/amendments-revision-28.json", import.meta.url), "utf8"),
+) as {
+	previousRevision: number;
+	revision: number;
+	amendments: { key: string[]; old: string; new: string }[];
+};
+const reviewedToolsR28: ReviewedAmendmentLayer = {
+	revision: reviewedR28.revision,
+	amendments: reviewedR28.amendments.filter((a): a is ToolAmendment => a.key[0] === "tools"),
+};
+/** The three fresh_call parameter leaves revision 28 amends. */
+const R28_PARAMETER_KEYS: readonly string[] = [
+	"tools.entwurf_fresh_call.parameters.backend",
+	"tools.entwurf_fresh_call.parameters.cwd",
+	"tools.entwurf_fresh_call.parameters.placement",
+];
 /** The two parameter leaves outside entwurf_v2 that a reviewed layer may amend, and only in revision 25. */
 const R25_PARAMETER_KEYS: readonly string[] = [
 	"tools.entwurf_fresh_call.parameters.placement",
@@ -602,6 +624,12 @@ function currentExpectations() {
 		"tools.entwurf_fresh_call.descriptions.mcp",
 		...R27_PARAMETER_KEYS,
 	]);
+	expect(reviewedR28.amendments).toHaveLength(reviewedToolsR28.amendments.length);
+	expect(reviewedToolsR28.amendments.map((a) => a.key.join(".")).sort()).toEqual([
+		"tools.entwurf_fresh_call.descriptions.durable",
+		"tools.entwurf_fresh_call.descriptions.mcp",
+		...R28_PARAMETER_KEYS,
+	]);
 	for (const layer of [
 		reviewedR2,
 		reviewedR3,
@@ -620,6 +648,7 @@ function currentExpectations() {
 		reviewedToolsR25,
 		reviewedToolsR26,
 		reviewedToolsR27,
+		reviewedToolsR28,
 	]) {
 		expect(new Set(layer.amendments.map((a) => a.key.join("."))).size).toBe(layer.amendments.length);
 		for (const amendment of layer.amendments) {
@@ -645,7 +674,8 @@ function currentExpectations() {
 						(layer === reviewedR16 && amendment.key.join(".") === R16_PARAMETER_KEY) ||
 						(layer === reviewedToolsR17 && amendment.key.join(".") === R17_PARAMETER_KEY) ||
 						(layer === reviewedToolsR25 && R25_PARAMETER_KEYS.includes(amendment.key.join("."))) ||
-						(layer === reviewedToolsR27 && R27_PARAMETER_KEYS.includes(amendment.key.join("."))),
+						(layer === reviewedToolsR27 && R27_PARAMETER_KEYS.includes(amendment.key.join("."))) ||
+						(layer === reviewedToolsR28 && R28_PARAMETER_KEYS.includes(amendment.key.join("."))),
 				).toBe(true);
 				for (const rail of ["mcp", "durable"] as const) {
 					const parameter = metadata[rail]
@@ -681,7 +711,7 @@ function currentExpectations() {
 	// Revision 25's intent, message and peers mcp leaves were already in the union; the durable
 	// inbox_read description and the two fresh_call placement parameters are three new keys.
 	// Revision 27's mcp description and backend parameter were already in the union; its model parameter
-	// is a new key.
+	// is a new key. Revision 28's five leaves were all already in the union, so it adds none.
 	expect(declaredKeys.size).toBe(22);
 	// Revision 27's schema leaf: the fresh_call backend enum, on the listed MCP schema and the durable
 	// copy alike. The old value must be exactly what both carried; no other schema leaf moves.
@@ -750,7 +780,9 @@ describe("root product guidance — frozen originals plus reviewed current amend
 		expect(reviewedR26.revision).toBe(26);
 		expect(reviewedR27.previousRevision).toBe(reviewedR26.revision);
 		expect(reviewedR27.revision).toBe(27);
-		expect(ENTWURF_GUIDANCE_VERSION.revision).toBe(reviewedR27.revision);
+		expect(reviewedR28.previousRevision).toBe(reviewedR27.revision);
+		expect(reviewedR28.revision).toBe(28);
+		expect(ENTWURF_GUIDANCE_VERSION.revision).toBe(reviewedR28.revision);
 	});
 
 	it("[QK:GUIDANCE-REJECT-HINTS-ORIGINAL] every static reject hint matches C0 plus the declared revision-6, revision-10 and reviewed revision-11 amendments and the reviewed revision-22 and revision-27 additions", () => {

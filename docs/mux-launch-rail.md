@@ -848,7 +848,7 @@ This section owns that contract. The herdr and Herdr Core rail documents point h
 - The Claude Code observations `record-unreadable` and `pane-process-unread`. They are also silent arms, and they are outside this note's scope.
 - Any pi-durable receipt, fresh or resume. They are outside this note's scope; that says nothing about a pi-durable first turn.
 - A Codex or Copilot launch receipt.
-- A fresh call from inside a Herdr Core terminal, which is refused by name with nothing opened.
+- A fresh call refused before any terminal exists. (A pi or Claude Code fresh call launched from inside a Herdr Core terminal does carry the note, naming `terminal X`.)
 
 **Inputs.** The seat coordinate and the requested start directory that the same receipt already prints, and nothing else. A tmux launch receipt that prints no directory names the seat alone; no directory is derived. On a Pi resume the directory is the launch receipt's requested start cwd, which is the matched transcript header's. A line break or another control character in the seat or the directory is printed as a visible escape in the note, so the note stays two lines; the receipt's own fields and the launch are unchanged.
 

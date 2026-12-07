@@ -131,7 +131,7 @@ describe("fresh-call provider contract (#76)", () => {
 });
 
 // ── #178: the Herdr Core rail at the shared root ─────────────────────────────────────────────
-describe("the resume rail table and the hc refusal of a fresh call (#178)", () => {
+describe("the resume rail table (#178) and the hc rail of a fresh call (#181)", () => {
 	const HC = { HC_TERMINAL_ID: "t7", HC_TERMINAL_SOCKET: "/nonexistent/hc-dispatch-test.sock" };
 	const INPUT = { backend: "pi", cwd: "/nonexistent/hc-dispatch-test", runtimeArgs: ["--session", "/x.jsonl"] };
 
@@ -194,29 +194,85 @@ describe("the resume rail table and the hc refusal of a fresh call (#178)", () =
 		expect(tmuxCalls).toBe(1);
 	});
 
-	it("[QK:FCD-FRESH-HC-UNSUPPORTED] a fresh call from inside an hc terminal is refused by name before any other question — no provider or model answer, nothing spawned, nothing sent to tmux or herdr", async () => {
-		for (const env of [HC, { ...HC, HERDR_ENV: "1", HERDR_BIN_PATH: "/x/herdr", HERDR_PANE_ID: "w7:p1" }]) {
-			for (const [backend, model] of [
-				["pi", "openai-codex/gpt-6.1-terra"],
-				["pi", "terra"],
-				["claude-code", "claude-sonnet-5-5"],
-				["pi-durable", "openai-codex/gpt-6.1-terra"],
-				["codex", "gpt-6.1-sol"],
-			] as const) {
-				const herdr = recordingSpawn();
-				const dispatched = await dispatchFreshCall(
-					{ backend, model, task: "do it", callerGardenId: CALLER },
-					env,
-					herdr.spawn,
-				);
-				expect(dispatched.rail, `${backend} ${model}`).toBe("hc");
-				expect(dispatched.result).toEqual({ ok: false, reason: "hc-fresh-unsupported" });
-				expect(herdr.calls.length).toBe(0);
-				const rendered = renderDispatchedFreshCall(dispatched);
-				expect(rendered.isError).toBe(true);
-				expect(rendered.text.startsWith("entwurf_fresh_call rejected: hc-fresh-unsupported — ")).toBe(true);
-				expect(rendered.text.endsWith("Nothing was opened.")).toBe(true);
-			}
+	it("[QK:FCD-FRESH-HC-ROUTED] a fresh call from inside an hc terminal is answered by the hc rail and by no other: the provider rules come first under the hc name, then the hc leaf refuses or launches, and nothing is spawned for herdr or tmux", async () => {
+		// Provider and curated-id refusals are decided at the root, and stay hc answers.
+		for (const [backend, model, reason] of [
+			["pi", "terra", "pi-model-not-provider-qualified"],
+			["pi", "OpenRouter/x", "model-openrouter-forbidden"],
+			["pi-durable", "openrouter/x", "model-openrouter-forbidden"],
+			["pi", "entwurf/claude-sonnet-5", "acp-model-not-curated"],
+		] as const) {
+			const herdr = recordingSpawn();
+			const dispatched = await dispatchFreshCall(
+				{ backend, model, task: "do it", callerGardenId: CALLER },
+				HC,
+				herdr.spawn,
+			);
+			expect(dispatched, `${backend} ${model}`).toEqual({ rail: "hc", result: { ok: false, reason } });
+			expect(herdr.calls.length).toBe(0);
+			const rendered = renderDispatchedFreshCall(dispatched);
+			expect(rendered.text.startsWith(`entwurf_fresh_call rejected: ${reason} — `)).toBe(true);
+			expect(rendered.text.endsWith("No terminal was created.")).toBe(true);
 		}
+		// Past the root the hc LEAF answers: a backend outside its set, a half context, a tmux placement
+		// and a directory that is gone. A TMUX the core inherited changes none of it.
+		const TMUX = { TMUX: "/tmp/tmux-1000/default,1,0", TMUX_PANE: "%1" };
+		for (const [request, env, reason] of [
+			[{ backend: "codex", model: "gpt-6.1-sol" }, HC, "hc-backend-unsupported"],
+			[{ backend: "copilot", model: "gpt-6.1" }, HC, "hc-backend-unsupported"],
+			[{ backend: "claude-code", model: "opus" }, { HC_TERMINAL_ID: "t7" }, "hc-context-missing"],
+			[{ backend: "claude-code", model: "opus" }, { HC_TERMINAL_SOCKET: "/s.sock" }, "hc-context-missing"],
+			[{ backend: "claude-code", model: "opus", placement: { tmuxSession: "w" } }, HC, "hc-placement-tmux-rejected"],
+			[{ backend: "claude-code", model: "opus", cwd: "/nonexistent/hc-dispatch-test" }, HC, "cwd-missing"],
+		] as const) {
+			const herdr = recordingSpawn();
+			const dispatched = await dispatchFreshCall(
+				{ task: "do it", callerGardenId: CALLER, ...request },
+				{ ...env, ...TMUX },
+				herdr.spawn,
+			);
+			expect(dispatched.rail, reason).toBe("hc");
+			expect(dispatched.result).toMatchObject({ ok: false, reason });
+			expect(herdr.calls.length).toBe(0);
+		}
+		// The Codex thread id is a tmux seat input and stops at the root: the hc leaf learns only that the
+		// caller IS a Codex citizen, and refuses to guess a directory for one whose record has none.
+		const codexCaller = await dispatchFreshCall(
+			{ backend: "claude-code", model: "opus", task: "do it", callerGardenId: CALLER, callerNativeSessionId: "th-1" },
+			HC,
+		);
+		expect(codexCaller).toEqual({ rail: "hc", result: { ok: false, reason: "codex-caller-cwd-unavailable" } });
+	});
+
+	it("[QK:FCD-FRESH-MARKERS-AMBIGUOUS] an hc marker together with HERDR_ENV=1 is refused by name before any other question — no provider answer, no rail chosen by preference, nothing spawned", async () => {
+		const BOTH = { ...HC, HERDR_ENV: "1", HERDR_BIN_PATH: "/x/herdr", HERDR_PANE_ID: "w7:p1" };
+		for (const [backend, model] of [
+			["pi", "openai-codex/gpt-6.1-terra"],
+			["pi", "terra"],
+			["pi", "entwurf/claude-sonnet-5"],
+			["claude-code", "opus"],
+			["codex", "gpt-6.1-sol"],
+		] as const) {
+			const herdr = recordingSpawn();
+			const dispatched = await dispatchFreshCall(
+				{ backend, model, task: "do it", callerGardenId: CALLER },
+				BOTH,
+				herdr.spawn,
+			);
+			expect(dispatched, `${backend} ${model}`).toEqual({
+				rail: "hc",
+				result: { ok: false, reason: "rail-markers-ambiguous" },
+			});
+			expect(herdr.calls.length).toBe(0);
+			expect(
+				renderDispatchedFreshCall(dispatched).text.startsWith("entwurf_fresh_call rejected: rail-markers-ambiguous — "),
+			).toBe(true);
+		}
+		// One marker of the pair is enough to make it a contradiction.
+		const half = await dispatchFreshCall(
+			{ backend: "claude-code", model: "opus", task: "do it", callerGardenId: CALLER },
+			{ HC_TERMINAL_ID: "t7", HERDR_ENV: "1" },
+		);
+		expect(half.result).toEqual({ ok: false, reason: "rail-markers-ambiguous" });
 	});
 });

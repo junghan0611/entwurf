@@ -1364,9 +1364,10 @@ check_fresh_call_provider() {
   # (same reasoning as check_entwurf_resume_args above): pi and pi-durable refuse a model that names
   # the openrouter provider, and pi refuses one that names no provider, at the dispatch root.
   # #178: the same coordinate carries the Herdr Core claims of that test file — the resume rail table,
-  # the ambiguous-marker refusal, the no-fallback rule and the fresh-call refusal.
+  # the ambiguous-marker refusal and the no-fallback rule. #181: and the fresh call's own hc claims —
+  # the routing at the root and the hc leaf (scripts/mutants/hc-fresh-call.json).
   section "fresh-call provider contract (mutant execution coordinate)"
-  run_vitest pi-extensions/lib/fresh-call-dispatch.test.ts
+  run_vitest pi-extensions/lib/fresh-call-dispatch.test.ts pi-extensions/lib/hc-fresh-call.test.ts
 }
 
 check_acp_set_model_readback() {

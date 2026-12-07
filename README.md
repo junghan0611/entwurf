@@ -103,7 +103,7 @@ can leave a visible terminal or tab, and says so. No workbench is a fallback for
 
 | Verb | Tool | What it does | Harnesses |
 |---|---|---|---|
-| **Open** | `entwurf_fresh_call` | Opens a new visible sibling beside the caller — a new Herdr tab, or a tmux window — and hands it a first task. The sibling's own callback supplies its garden id | tmux: pi, pi-durable, Claude Code, Copilot, Codex. Herdr: pi, pi-durable, Claude Code. Herdr Core: refused by name |
+| **Open** | `entwurf_fresh_call` | Opens a new visible sibling beside the caller — a new Herdr tab, a new Herdr Core terminal, or a tmux window — and hands it a first task. The sibling's own callback supplies its garden id | tmux: pi, pi-durable, Claude Code, Copilot, Codex. Herdr: pi, pi-durable, Claude Code. Herdr Core: pi, pi-durable, Claude Code ([proof by caller and target](./docs/workbench-rails.md#table-1a--181-fresh-call-and-retire-from-a-herdr-core-terminal)) |
 | **Reopen** | `entwurf_resume_call`; from a terminal, `entwurf resume` | Reopens a dormant sibling under the same garden id, its record selecting the native session. The terminal command opens a pi, pi-durable or Claude Code sibling here, in the calling terminal (#180); the tool opens it beside the caller, in a tmux window, a Herdr tab or a Herdr Core terminal. Submits no prompt | pi, pi-durable, Claude Code. Into Herdr Core the cells differ by caller and by the core's `PATH`: [table](./docs/workbench-rails.md#table-1--reopening-the-same-id) |
 | **Message** | `entwurf_v2` | Delivers to an existing sibling over its own rail. Starts no process | pi, pi-durable, Claude Code, Copilot, Codex |
 | **Retire** | `entwurf_retire_call` | One guarded attempt on one sibling the human operator explicitly named. The record stays for a later same-id return | pi, Claude Code |
@@ -309,7 +309,7 @@ role, caller identity or tool annotation grants it
 
 **Lifecycle launch is separate from `entwurf_v2` delivery.** Open and reopen place a sibling in the
 caller's Herdr workspace or tmux session; `placement.tmuxSession` names another existing tmux session and is refused inside Herdr.
-Inside a Herdr Core terminal only same-id resume is carried: it opens a new terminal on that core, and a fresh call is refused by name.
+Inside a Herdr Core terminal both open a new terminal on that core, for pi, pi-durable and Claude Code; `placement` is refused there too.
 Missing or ambiguous context refuses with no fallback:
 [tmux launch](./docs/mux-launch-rail.md) · [Herdr launch](./docs/herdr-launch-rail.md) · [Herdr Core resume](./docs/hc-launch-rail.md).
 Where this is heading — the same sibling at the same address on any workbench, and what is proven

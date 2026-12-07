@@ -1,10 +1,10 @@
-# Herdr Core (hc) rail — same-id resume and the placement view
+# Herdr Core (hc) rail — same-id resume, fresh call and the placement view
 
-Status: #178's first supported Herdr Core rail cut shipped in 0.70.0; workbench symmetry remains incomplete. Measured on one host (`oracle`) with Herdr Core 0.1.20, n=1 per row; not a release acceptance. Herdr Core source was read at tag `v0.1.20` only.
+Status: #178's first supported Herdr Core rail cut shipped in 0.70.0; workbench symmetry remains incomplete. Measured on one host (`oracle`) with Herdr Core 0.1.20, n=1 per row; not a release acceptance. Herdr Core source was read at tag `v0.1.20` only. The fresh call (#181, §3a) is a contract with deterministic proof and one launch measured on a private core with a stub runtime (§7, `181/live1`); the callback and first task of a real runtime are not measured.
 
 This file owns the Herdr Core mechanism only. The direction, and the table of what is proven for each backend on each workbench, live in [workbench-rails.md](./workbench-rails.md); a claim that differs from that page is repaired there.
 
-This rail is narrow on purpose. It reopens an EXISTING dormant citizen in a terminal of the Herdr Core the caller already sits in, and it lets a peers listing show where a core runs a citizen. It does not create citizens, deliver messages, start a core, or decide anything about addresses.
+This rail is narrow on purpose. It reopens an EXISTING dormant citizen in a terminal of the Herdr Core the caller already sits in, opens a NEW sibling in one (#181), and lets a peers listing show where a core runs a citizen. It does not write a record, deliver messages, start a core, or decide anything about addresses: a fresh sibling becomes a citizen through its own birth, and names itself through its own callback.
 
 ## 1. What is in and what is out
 
@@ -12,14 +12,14 @@ This rail is narrow on purpose. It reopens an EXISTING dormant citizen in a term
 |---|---|
 | in | `entwurf resume [<garden-id>]` and `entwurf_resume_call` for `pi`, `pi-durable` and `claude-code`, launched from inside a Herdr Core terminal |
 | in | a placement view: where the lister's own tmux server and one operator-named core show a Claude Code or pi-durable citizen, or a Pi whose own witness the listing accepted (§5) |
-| out | `entwurf_fresh_call` from a Herdr Core terminal: refused as `hc-fresh-unsupported`, nothing opened |
-| out | any other backend, any remote core, any delivery through hc |
+| in | `entwurf_fresh_call` for `pi`, `pi-durable` and `claude-code`, launched from inside a Herdr Core terminal (#181, §3a) |
+| out | any other backend (a Codex or Copilot fresh call is refused as `hc-backend-unsupported`), any remote core, any delivery through hc |
 
 Unchanged by this rail: the record is the sole address; `entwurf_v2` and its delivery decisions; each backend's dormancy and owner proof; the lock; the observation step of a resume.
 
-## 2. Which rail a resume takes
+## 2. Which rail a resume or a fresh call takes
 
-One table, read once at the shared dispatch root (`fresh-call-dispatch.ts` `selectResumeRail`). A marker is "present" when it is non-empty.
+One table, read once at the shared dispatch root (`fresh-call-dispatch.ts`: `selectResumeRail` for a resume, the same two predicates in `dispatchFreshCall`). A marker is "present" when it is non-empty.
 
 | `HC_TERMINAL_ID` or `HC_TERMINAL_SOCKET` | `HERDR_ENV=1` | rail |
 |---|---|---|
@@ -30,7 +30,7 @@ One table, read once at the shared dispatch root (`fresh-call-dispatch.ts` `sele
 
 No rail falls back to another. The hc rail is SELECTED by either variable and USABLE only with both (a local address such as `t7` and an absolute socket path). Half a context is refused as `hc-context-missing`: by `entwurf resume` before anything is read, locked or reserved; by `entwurf_resume_call` at its launch step, as that verb also does for a missing tmux anchor, with nothing created and a pi-durable reservation withdrawn.
 
-Consequence worth knowing: a tmux pane whose shell inherited `HC_*` from a Herdr Core terminal keeps selecting the hc rail, so a fresh call from it is refused and a resume from it needs that core's terminal to still be live. Unset the two variables in that shell to return it to tmux.
+Consequence worth knowing: a tmux pane whose shell inherited `HC_*` from a Herdr Core terminal keeps selecting the hc rail, so a fresh call or a resume from it opens on that core and needs that core's terminal to still be live. Unset the two variables in that shell to return it to tmux.
 
 The tmux resume leaf carries its own guard for a direct caller (`hc-resume-unsupported`), the twin of its herdr guard.
 
@@ -52,6 +52,24 @@ What a failed launch may claim (`recovery`):
 | `unknown` | everything else, including `unavailable` and `spawn_failed` |
 
 `unavailable` is `unknown` because the core answers it both before a terminal exists and after the program started, when saving its registry timed out. A pi-durable reservation is withdrawn only on `none`.
+
+## 3a. The fresh call (`pi-extensions/lib/hc-fresh-call.ts`, #181)
+
+The transport, the two reads, the one write and the echo are §3's, through one function (`hcRunOnCallerCore`) both verbs call. What a fresh call adds is what it adds on every rail:
+
+- Inputs: the shared contract (`normalizeFreshCallInputs`), in the shared order and words. A `placement` object is refused as `hc-placement-tmux-rejected`: the sibling opens on the caller's own core or not at all.
+- Backends: `pi`, `pi-durable` and `claude-code`. Any other is refused as `hc-backend-unsupported` before anything is read.
+- Start directory: the requested one; else a record-backed Codex caller's record cwd, refused as `codex-caller-cwd-unavailable` when it has none; else the calling process's own. Always sent, and never replaced: a path that is relative, missing or not a directory is refused by name.
+- `argv`: an absolute runtime (`pi` / `claude` from the CALLER's `PATH`, or this package's `run.sh` for pi-durable after the fresh pi-durable preflight), then the backend's shared dialect (`composeBackendArgs`) with the framed first-turn prompt as one argument. `terminal.run` is an exec, so nothing is folded onto one line.
+- Environment: §3's fixed empties plus the callback pair (`ENTWURF_CALLBACK_TARGET`, `ENTWURF_CALLBACK_NONCE`).
+- Name: `entwurf-fresh-<16 hex>`, random and unrelated to the nonce.
+- Receipt: the core, the new terminal, the pid the core reports, the runtime path, the directory and its source, and the nonce. A LAUNCH: not a started runtime, a first turn or a delivered task. The sibling's garden id arrives in its callback's sender envelope. A failure whose recovery is `left-open` or `unknown` also prints the nonce, the only way to recognise a sibling that did start; nothing is retried.
+
+An hc marker together with `HERDR_ENV=1` is refused as `rail-markers-ambiguous` before any other question, as for a resume.
+
+Who can call it: any of the three whose bridge carries this code. Each bridge inherits the terminal's `HC_TERMINAL_*` (Pi's MCP and pi-durable's contact pass their environment on; Claude Code's measured in L11), but Pi and pi-durable load the COMPILED bridge, so they carry #181 only on bytes built from the candidate (the checkout's build output read 2026-12-07 did not; a private build for a test and an operating rebuild and restart are separate steps). The caller × target table and its proof levels are [workbench-rails.md Table 1a](./workbench-rails.md#table-1a--181-fresh-call-and-retire-from-a-herdr-core-terminal).
+
+What admits a caller is what admits a resume: the marker pair §2 selects, and a `terminal.get` that finds that terminal live on the core answering that socket. It does not prove that the calling process runs in that terminal, and nothing here tries to: a valid pair inherited into a tmux pane opens on that core (§2). A contradictory, incomplete or dead pair opens nothing and falls back to nothing.
 
 ## 4. Observation is the backend's, not the core's
 
@@ -118,7 +136,7 @@ It is a same-host view input only. It is not a launch input, not an address, not
 
 ## 7. Evidence
 
-Local lab receipts on the implementing host, 2026-11-28 (paths under `~/.local/share/entwurf-lab/178/`; they do not travel with the repository):
+Local lab receipts on the implementing host — #178's from 2026-11-28 under `~/.local/share/entwurf-lab/178/`, #181's from 2026-12-07 under `181/`; they do not travel with the repository:
 
 | receipt | what it holds |
 |---|---|
@@ -138,8 +156,9 @@ Local lab receipts on the implementing host, 2026-11-28 (paths under `~/.local/s
 | `live17/` | at `4d322951` (the run began at `c67711e0`): a pi-durable that is its tmux pane's own process placed; the same citizen typed behind the pane's shell placed as the foreground job leader and `unobserved` when stopped behind a foreground program, with job control off, and as a member under `sh`; a pi-durable in a private test core `unobserved` with the opt-in unset and `hc-terminal` with it set, from a tmux shell and from a terminal of that core; the MCP view of a Claude Code started on tip source equal to the CLI for its 32 rows |
 | `live18/` | on the operating core: `entwurf_resume_call` from a Claude Code the core had started, typed by GLG, refused `hc-runtime-unresolved` for a Pi target and for a Claude Code target; nothing created |
 | `live19/` | at `4d322951`: a live Pi that is its tmux pane's own process read `unobserved` (no Pi owner pid source); in a private test core Pi reported `idle`, `working`, `done` and clear for one prompt, the screen's answer beside `done`; a Claude Code in manual permission mode asked for a tool it did not have reached no prompt and no `blocked`; started without the user settings for that launch, it showed no status at a startup dialog, `blocked` with kind `permission` at a Bash permission prompt, and `idle` after the prompt was refused |
+| `181/live1/` | #181, 2026-12-07, uncommitted candidate on `01cdd550`, isolated private core (no operator HOME, store or credential): a stand-in caller in terminal t1 called `dispatchFreshCall` for `claude-code` with a fixture caller id passed as a bare argument (no record exists for it; nothing resolved it); exactly one new terminal `entwurf-fresh-<16 hex>`; the core's pid, the echoed argv and cwd matched; a STUB `claude` recorded the framed prompt as one argument with no nonce in it, the callback pair with the receipt's nonce in its env and the identity carriers empty. Not measured: a real runtime's callback and first task, the MCP tool surface, pi and pi-durable |
 | `live11-pathB/` | `entwurf_resume_call` made by a Claude Code citizen seated in a Herdr Core terminal, on GLG's own request there, for a pi-durable target: one `terminal.run`, adopted. The caller's bridge was the source it had loaded earlier, not the candidate. App visibility, recall and the v2 round trip are separate, human-observed or relayed |
 
 Not measured: a reopening by `entwurf_resume_call` from an hc-seated citizen for any caller and target other than that one pair (the two other calls measured were refusals, `hc-runtime-unresolved`, for a Pi and a Claude Code target); a human at the App's keyboard driving the picker; a core started from a tmux or herdr seat; two cores on one host; a herdr-seated lister with the hc variable.
 
-Gates: `check-entwurf-v2-visible-resume` (beside tests `hc-launch`, `hc-placement`, `hc-placement-wiring`, `placement-compose`, `owner-foreground`, `resume-cli`), `check-fresh-call-dispatch`, `check-mux-resume-call`, `check-herdr-placement`, `check-install-surface`. Mutant manifests: `scripts/mutants/hc-launch.json`, `hc-placement.json`.
+Gates: `check-entwurf-v2-visible-resume` (beside tests `hc-launch`, `hc-placement`, `hc-placement-wiring`, `placement-compose`, `owner-foreground`, `resume-cli`), `check-fresh-call-provider` (beside tests `fresh-call-dispatch`, `hc-fresh-call`), `check-fresh-call-dispatch`, `check-mux-resume-call`, `check-herdr-placement`, `check-install-surface`. Mutant manifests: `scripts/mutants/hc-launch.json`, `hc-fresh-call.json`, `hc-placement.json`.

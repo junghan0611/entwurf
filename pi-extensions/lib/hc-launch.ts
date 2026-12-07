@@ -352,7 +352,7 @@ function describeOutcome(outcome: Exclude<HcSocketOutcome, { kind: "reply" }>): 
 	return "code" in outcome ? `${outcome.kind}: ${outcome.code}` : outcome.kind;
 }
 
-function classifyCwd(cwd: string): "cwd-not-absolute" | "cwd-missing" | "cwd-not-directory" | null {
+export function classifyCwd(cwd: string): "cwd-not-absolute" | "cwd-missing" | "cwd-not-directory" | null {
 	if (!path.isAbsolute(cwd)) return "cwd-not-absolute";
 	let st: ReturnType<typeof statSync>;
 	try {
@@ -428,60 +428,32 @@ function sameArgv(echoed: unknown, asked: readonly string[]): boolean {
 	return Array.isArray(echoed) && echoed.length === asked.length && echoed.every((value, i) => value === asked[i]);
 }
 
+/** What one launch asks the caller's own core to start: the argv vector, the start directory, the
+ * env map merged over the core's, and the name the core lists it by. */
+export interface HcRunRequest {
+	readonly argv: readonly string[];
+	readonly cwd: string;
+	readonly env: Readonly<Record<string, string>>;
+	readonly name: string;
+}
+
+/** The core, the new terminal's address and the pid the core reported for it (or null). */
+export type HcRunResult =
+	| { readonly ok: true; readonly core: HcCore; readonly terminal: string; readonly pid: string | null }
+	| Exclude<HcResumeCallResult, { readonly ok: true }>;
+
 /**
- * Open the dormant citizen's runtime in a new hc terminal on the caller's own core.
- *
- * `runtimeArgs` is the record's, built on the v2 side, and passed through untouched: this module does
- * not know what `--session`, `--resume` or `--entwurf-adopt` mean.
+ * The part of an hc launch that does not know which lifecycle verb asked: the two reads that admit
+ * the inherited context, the ONE write, and the echo. Same-id resume (below) and fresh call
+ * (`hc-fresh-call.ts`, #181) differ only in the argv, cwd, env and name they hand it.
  */
-export async function hcResumeCall(
-	params: HcResumeParams,
-	env: NodeJS.ProcessEnv,
-	deps: HcLaunchDeps = HC_LAUNCH_PRODUCTION_DEPS,
-	name: string = mintHcTerminalName(),
-): Promise<HcResumeCallResult> {
-	const resolved = resolveHcContext(env);
-	if (!resolved.ok) return { ok: false, reason: resolved.reason };
-	const { callerTerminal, socketPath } = resolved.context;
-
-	const { backend } = params;
-	if (backend !== "pi" && backend !== "claude-code" && backend !== "pi-durable") {
-		return { ok: false, reason: "hc-backend-unsupported" };
-	}
-	const badCwd = classifyCwd(params.cwd);
-	if (badCwd !== null) return { ok: false, reason: badCwd };
-
-	let runtimePath: string;
-	const launchEnv: Record<string, string> = { ...HC_SCRUBBED_ENV };
-	if (backend === "pi-durable") {
-		if (params.adoptEnv === undefined) {
-			throw new Error("hc-launch: a pi-durable resume reached the hc rail without its adopt projection");
-		}
-		const layout = deps.packageLayout();
-		if (layout === null) return { ok: false, reason: "pi-durable-package-incomplete" };
-		const runtimeRefusal = deps.runtimeVerdict(layout);
-		if (runtimeRefusal !== null) return { ok: false, reason: runtimeRefusal };
-		runtimePath = path.join(layout.root, "run.sh");
-		if (!deps.isExecutable(runtimePath)) return { ok: false, reason: "pi-durable-launcher-missing" };
-		const adopt: readonly (readonly [string, string])[] = [
-			["PI_CODING_AGENT_DIR", params.adoptEnv.PI_CODING_AGENT_DIR],
-			["ENTWURF_META_SESSIONS_DIR", params.adoptEnv.ENTWURF_META_SESSIONS_DIR],
-			["ENTWURF_META_MAILBOX_DIR", params.adoptEnv.ENTWURF_META_MAILBOX_DIR],
-			["ENTWURF_META_SENDERS_DIR", params.adoptEnv.ENTWURF_META_SENDERS_DIR],
-			["ENTWURF_META_RECEIVERS_DIR", params.adoptEnv.ENTWURF_META_RECEIVERS_DIR],
-		];
-		for (const [key, value] of adopt) {
-			if (typeof value !== "string" || !path.isAbsolute(value)) {
-				throw new Error(`hc-launch: refusing to launch with a non-absolute ${key}: ${JSON.stringify(value)}`);
-			}
-			launchEnv[key] = value;
-		}
-	} else {
-		const found = deps.resolveRuntime(HC_RESUME_RUNTIME[backend], env);
-		if (found === null) return { ok: false, reason: "hc-runtime-unresolved" };
-		runtimePath = found;
-	}
-	const argv = [runtimePath, ...params.runtimeArgs];
+export async function hcRunOnCallerCore(
+	context: HcContext,
+	params: HcRunRequest,
+	deps: Pick<HcLaunchDeps, "socket">,
+): Promise<HcRunResult> {
+	const { callerTerminal, socketPath } = context;
+	const { argv, env: launchEnv, name } = params;
 	// An exec argv or environment value cannot carry NUL; refused while it is still free.
 	if (argv.some((a) => a.includes("\0")) || Object.values(launchEnv).some((v) => v.includes("\0"))) {
 		return { ok: false, reason: "hc-argv-nul" };
@@ -608,14 +580,70 @@ export async function hcResumeCall(
 	const pid = terminal.pid;
 	return {
 		ok: true,
-		receipt: {
-			core,
-			terminal: terminal.address,
-			name,
-			pid: typeof pid === "number" && Number.isSafeInteger(pid) && pid > 1 ? String(pid) : null,
-			runtimePath,
-			cwd: params.cwd,
-		},
+		core,
+		terminal: terminal.address,
+		pid: typeof pid === "number" && Number.isSafeInteger(pid) && pid > 1 ? String(pid) : null,
+	};
+}
+
+/**
+ * Open the dormant citizen's runtime in a new hc terminal on the caller's own core.
+ *
+ * `runtimeArgs` is the record's, built on the v2 side, and passed through untouched: this module does
+ * not know what `--session`, `--resume` or `--entwurf-adopt` mean.
+ */
+export async function hcResumeCall(
+	params: HcResumeParams,
+	env: NodeJS.ProcessEnv,
+	deps: HcLaunchDeps = HC_LAUNCH_PRODUCTION_DEPS,
+	name: string = mintHcTerminalName(),
+): Promise<HcResumeCallResult> {
+	const resolved = resolveHcContext(env);
+	if (!resolved.ok) return { ok: false, reason: resolved.reason };
+
+	const { backend } = params;
+	if (backend !== "pi" && backend !== "claude-code" && backend !== "pi-durable") {
+		return { ok: false, reason: "hc-backend-unsupported" };
+	}
+	const badCwd = classifyCwd(params.cwd);
+	if (badCwd !== null) return { ok: false, reason: badCwd };
+
+	let runtimePath: string;
+	const launchEnv: Record<string, string> = { ...HC_SCRUBBED_ENV };
+	if (backend === "pi-durable") {
+		if (params.adoptEnv === undefined) {
+			throw new Error("hc-launch: a pi-durable resume reached the hc rail without its adopt projection");
+		}
+		const layout = deps.packageLayout();
+		if (layout === null) return { ok: false, reason: "pi-durable-package-incomplete" };
+		const runtimeRefusal = deps.runtimeVerdict(layout);
+		if (runtimeRefusal !== null) return { ok: false, reason: runtimeRefusal };
+		runtimePath = path.join(layout.root, "run.sh");
+		if (!deps.isExecutable(runtimePath)) return { ok: false, reason: "pi-durable-launcher-missing" };
+		const adopt: readonly (readonly [string, string])[] = [
+			["PI_CODING_AGENT_DIR", params.adoptEnv.PI_CODING_AGENT_DIR],
+			["ENTWURF_META_SESSIONS_DIR", params.adoptEnv.ENTWURF_META_SESSIONS_DIR],
+			["ENTWURF_META_MAILBOX_DIR", params.adoptEnv.ENTWURF_META_MAILBOX_DIR],
+			["ENTWURF_META_SENDERS_DIR", params.adoptEnv.ENTWURF_META_SENDERS_DIR],
+			["ENTWURF_META_RECEIVERS_DIR", params.adoptEnv.ENTWURF_META_RECEIVERS_DIR],
+		];
+		for (const [key, value] of adopt) {
+			if (typeof value !== "string" || !path.isAbsolute(value)) {
+				throw new Error(`hc-launch: refusing to launch with a non-absolute ${key}: ${JSON.stringify(value)}`);
+			}
+			launchEnv[key] = value;
+		}
+	} else {
+		const found = deps.resolveRuntime(HC_RESUME_RUNTIME[backend], env);
+		if (found === null) return { ok: false, reason: "hc-runtime-unresolved" };
+		runtimePath = found;
+	}
+	const argv = [runtimePath, ...params.runtimeArgs];
+	const ran = await hcRunOnCallerCore(resolved.context, { argv, cwd: params.cwd, env: launchEnv, name }, deps);
+	if (!ran.ok) return ran;
+	return {
+		ok: true,
+		receipt: { core: ran.core, terminal: ran.terminal, name, pid: ran.pid, runtimePath, cwd: params.cwd },
 	};
 }
 

@@ -1,7 +1,7 @@
 /**
  * fresh-call-dispatch — the ONE place that decides which rail opens a sibling, and the only module
- * allowed to know that there is more than one (tmux, herdr and, for a same-id resume, Herdr Core:
- * #178). Since #157 G1a that rail choice is shared by the two visible
+ * allowed to know that there is more than one (tmux, herdr and Herdr Core: #178 for a same-id
+ * resume, #181 for a fresh call). Since #157 G1a that rail choice is shared by the two visible
  * lifecycle verbs, fresh call and same-id visible resume, through two separate entry points; each
  * verb keeps its own lifecycle policy, and only the rail choice is common.
  *
@@ -33,6 +33,7 @@ import { spawn as spawnChildProcess } from "node:child_process";
 import { ACP_MODEL_NOT_CURATED, isCuratedAcpModelId, PROVIDER_ID } from "./acp/model-ids.js";
 import { codexCallerFreshPreflight, codexFreshPreflight } from "./codex-fresh-preflight.ts";
 import { type FreshCallProviderRejectReason, isSafeFreshCallModel, mintNonce } from "./fresh-call-composition.ts";
+import { type HcFreshCallResult, hcFreshCall, renderHcFreshCall } from "./hc-fresh-call.ts";
 import { type HcResumeLaunchOutcome, hasHcMarker, launchHcResume } from "./hc-launch.ts";
 import {
 	createHerdrRunner,
@@ -72,7 +73,8 @@ export function selectFreshCallRail(env: NodeJS.ProcessEnv): FreshCallRail {
  * resolve by preference. ACCEPTED RESIDUAL: hc variables inherited into a tmux pane route that caller
  * to hc while their source terminal is live — the receipt then truthfully names an hc terminal.
  *
- * A FRESH call does not use this table: inside hc it is refused as `hc-fresh-unsupported` (below).
+ * A FRESH call reads the same table (#181): inside hc it opens on the caller's own core, and both
+ * markers together are refused by the same name before any rail is asked.
  */
 export type ResumeRail = "hc" | "herdr" | "tmux";
 
@@ -85,13 +87,6 @@ export function selectResumeRail(env: NodeJS.ProcessEnv): ResumeRail | "ambiguou
 export const RAIL_MARKERS_AMBIGUOUS = "rail-markers-ambiguous";
 export const RAIL_MARKERS_AMBIGUOUS_HINT =
 	"this process carries both a Herdr Core marker (HC_TERMINAL_ID / HC_TERMINAL_SOCKET) and HERDR_ENV=1, so where it actually runs cannot be told from its environment, and no rail is chosen by preference";
-
-/** #178: a fresh call from inside an hc terminal is refused by name. The hc rail reopens existing
- * citizens only; opening a NEW sibling there is outside this rail, and falling through to tmux would
- * open a window the caller in hc cannot see. */
-export const HC_FRESH_UNSUPPORTED = "hc-fresh-unsupported";
-export const HC_FRESH_UNSUPPORTED_HINT =
-	"this process runs in a Herdr Core terminal (HC_TERMINAL_ID / HC_TERMINAL_SOCKET), where entwurf opens no NEW sibling: the hc rail only reopens a dormant citizen under its own garden id (entwurf_resume_call). Nothing was sent to tmux or herdr instead";
 
 export interface FreshCallRequest {
 	readonly backend: string;
@@ -116,7 +111,7 @@ export interface FreshCallRequest {
 export type DispatchedFreshCall =
 	| { readonly rail: "tmux"; readonly result: FreshCallResult }
 	| { readonly rail: "herdr"; readonly result: HerdrFreshCallResult }
-	| { readonly rail: "hc"; readonly result: { readonly ok: false; readonly reason: typeof HC_FRESH_UNSUPPORTED } };
+	| { readonly rail: "hc"; readonly result: HcFreshCallResult };
 
 /**
  * #76: the provider a Pi-dialect model string NAMES. pi passes the string to `--model` and Pi
@@ -189,21 +184,43 @@ export async function dispatchFreshCall(
 	spawn?: SpawnFn,
 	nonce: string = mintNonce(),
 ): Promise<DispatchedFreshCall> {
-	// #178: asked before anything else — no model, provider or capability question matters for a call
-	// this rail does not make.
-	if (hasHcMarker(env)) return { rail: "hc", result: { ok: false, reason: HC_FRESH_UNSUPPORTED } };
-	// Before either rail is asked anything: both would open a pane on a provider nobody chose.
+	// #181: one rail table for both verbs. Contradictory markers are refused before any other question:
+	// no model or provider answer matters for a call whose rail cannot be told.
+	const hc = hasHcMarker(env);
+	if (hc && selectFreshCallRail(env) === "herdr") {
+		return { rail: "hc", result: { ok: false, reason: RAIL_MARKERS_AMBIGUOUS } };
+	}
+	// Before any rail is asked anything: each would open a seat on a provider nobody chose.
 	const providerRefusal = freshCallProviderRefusal(request.backend, request.model);
 	if (providerRefusal !== null) {
+		if (hc) return { rail: "hc", result: { ok: false, reason: providerRefusal } };
 		return selectFreshCallRail(env) === "herdr"
 			? { rail: "herdr", result: { ok: false, reason: providerRefusal } }
 			: { rail: "tmux", result: { ok: false, reason: providerRefusal } };
 	}
 	// Before either rail is asked anything: both would open a pane on the wrong row.
 	if (isUncuratedEntwurfPiModel(request.backend, request.model)) {
+		if (hc) return { rail: "hc", result: { ok: false, reason: ACP_MODEL_NOT_CURATED } };
 		return selectFreshCallRail(env) === "herdr"
 			? { rail: "herdr", result: { ok: false, reason: ACP_MODEL_NOT_CURATED } }
 			: { rail: "tmux", result: { ok: false, reason: ACP_MODEL_NOT_CURATED } };
+	}
+	if (hc) {
+		// #181: an explicit field list, as for herdr below — the Codex thread id is a tmux seat input and
+		// stops here. Selected hc, unusable hc: the refusal names the hc fact; no other rail is asked.
+		const { backend, model, task, cwd, placement, callerGardenId, callerCwd } = request;
+		const callerIsCodex = request.callerNativeSessionId !== undefined;
+		const hcRequest = {
+			backend,
+			model,
+			task,
+			...(cwd === undefined ? {} : { cwd }),
+			...(placement === undefined ? {} : { placement }),
+			callerGardenId,
+			...(callerCwd === undefined ? {} : { callerCwd }),
+			callerIsCodex,
+		};
+		return { rail: "hc", result: await hcFreshCall(hcRequest, env, nonce) };
 	}
 	if (selectFreshCallRail(env) === "herdr") {
 		const context = resolveHerdrContext(env);
@@ -268,12 +285,7 @@ export async function dispatchFreshCall(
  * "universal" renderer would have to speak about panes and windows at once, which is how prose
  * starts claiming every call uses tmux. */
 export function renderDispatchedFreshCall(dispatched: DispatchedFreshCall): { text: string; isError: boolean } {
-	if (dispatched.rail === "hc") {
-		return {
-			text: `entwurf_fresh_call rejected: ${dispatched.result.reason} — ${HC_FRESH_UNSUPPORTED_HINT}. Nothing was opened.`,
-			isError: true,
-		};
-	}
+	if (dispatched.rail === "hc") return renderHcFreshCall(dispatched.result);
 	return dispatched.rail === "herdr" ? renderHerdrFreshCall(dispatched.result) : renderFreshCall(dispatched.result);
 }
 

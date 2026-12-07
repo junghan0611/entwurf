@@ -1,0 +1,146 @@
+{
+	"schemaVersion": 1,
+	"lane": "hc-fresh-call",
+	"mutants": [
+		{
+			"claim": "HCF-CONTEXT-NO-FALLBACK",
+			"title": "the context refusal is skipped, so a process with half an hc context goes on to launch",
+			"subject": "pi-extensions/lib/hc-fresh-call.ts",
+			"find": ["\tif (!resolved.ok) return { ok: false, reason: resolved.reason };"],
+			"replace": ["\tif (!resolved.ok && nonce === \"\") return { ok: false, reason: resolved.reason };"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCF-CONTEXT-NO-FALLBACK]",
+			"signatureSource": "pi-extensions/lib/hc-fresh-call.test.ts"
+		},
+		{
+			"claim": "HCF-PLACEMENT-REJECTED",
+			"title": "only a named tmux session is refused, so an empty placement object is dropped and the sibling opens where nobody asked",
+			"subject": "pi-extensions/lib/hc-fresh-call.ts",
+			"find": ["\tif (params.placement !== undefined) return { ok: false, reason: \"hc-placement-tmux-rejected\" };"],
+			"replace": ["\tif (params.placement?.tmuxSession) return { ok: false, reason: \"hc-placement-tmux-rejected\" };"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCF-PLACEMENT-REJECTED]",
+			"signatureSource": "pi-extensions/lib/hc-fresh-call.test.ts"
+		},
+		{
+			"claim": "HCF-BACKEND-CLOSED",
+			"title": "the backend refusal narrows to one name, so a backend outside this rail reaches the runtime lookup",
+			"subject": "pi-extensions/lib/hc-fresh-call.ts",
+			"find": ["\tif (!(HC_FRESH_CALL_BACKENDS as readonly string[]).includes(params.backend)) {"],
+			"replace": ["\tif (params.backend === \"codex\") {"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCF-BACKEND-CLOSED]",
+			"signatureSource": "pi-extensions/lib/hc-fresh-call.test.ts"
+		},
+		{
+			"claim": "HCF-INPUTS-SHARED",
+			"title": "the shared input refusal answers one reason only, so the other four go on past it",
+			"subject": "pi-extensions/lib/hc-fresh-call.ts",
+			"find": ["\tif (!normalized.ok) return { ok: false, reason: normalized.reason };"],
+			"replace": [
+				"\tif (!normalized.ok && normalized.reason === \"task-empty\") return { ok: false, reason: normalized.reason };"
+			],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCF-INPUTS-SHARED]",
+			"signatureSource": "pi-extensions/lib/hc-fresh-call.test.ts"
+		},
+		{
+			"claim": "HCF-CWD-NEVER-SUBSTITUTED",
+			"title": "a start directory that does not exist is no longer refused, so the launch goes out with it",
+			"subject": "pi-extensions/lib/hc-fresh-call.ts",
+			"find": ["\tif (badCwd !== null) return { ok: false, reason: badCwd };"],
+			"replace": ["\tif (badCwd !== null && badCwd !== \"cwd-missing\") return { ok: false, reason: badCwd };"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCF-CWD-NEVER-SUBSTITUTED]",
+			"signatureSource": "pi-extensions/lib/hc-fresh-call.test.ts"
+		},
+		{
+			"claim": "HCF-CODEX-CWD-REQUIRED",
+			"title": "an empty record cwd counts as one, so a Codex caller with none is no longer refused by its own name",
+			"subject": "pi-extensions/lib/hc-fresh-call.ts",
+			"find": ["\t\treturn input.callerCwd === undefined || input.callerCwd === \"\""],
+			"replace": ["\t\treturn input.callerCwd === undefined"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCF-CODEX-CWD-REQUIRED]",
+			"signatureSource": "pi-extensions/lib/hc-fresh-call.test.ts"
+		},
+		{
+			"claim": "HCF-RUNTIME-ABSOLUTE",
+			"title": "an unresolved runtime is no longer refused, so a launch is composed with no absolute file to start",
+			"subject": "pi-extensions/lib/hc-fresh-call.ts",
+			"find": ["\t\tif (found === null) return { ok: false, reason: \"hc-runtime-unresolved\" };"],
+			"replace": ["\t\tif (found === null && nonce === \"\") return { ok: false, reason: \"hc-runtime-unresolved\" };"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCF-RUNTIME-ABSOLUTE]",
+			"signatureSource": "pi-extensions/lib/hc-fresh-call.test.ts"
+		},
+		{
+			"claim": "HCF-PACKET-IS-THE-SHARED-COMPOSITION",
+			"title": "the launch env drops the identity scrub, so a core's inherited seat identity reaches the new sibling",
+			"subject": "pi-extensions/lib/hc-fresh-call.ts",
+			"find": ["\tconst launchEnv: Record<string, string> = { ...HC_SCRUBBED_ENV };"],
+			"replace": ["\tconst launchEnv: Record<string, string> = {};"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCF-PACKET-IS-THE-SHARED-COMPOSITION]",
+			"signatureSource": "pi-extensions/lib/hc-fresh-call.test.ts"
+		},
+		{
+			"claim": "HCF-DURABLE-PREFLIGHT-FIRST",
+			"title": "one pi-durable preflight refusal is ignored, so the core is asked to start a package that cannot give birth",
+			"subject": "pi-extensions/lib/hc-fresh-call.ts",
+			"find": ["\t\tif (missing !== null) return { ok: false, reason: missing };"],
+			"replace": [
+				"\t\tif (missing !== null && missing !== \"pi-durable-birth-unit-missing\") return { ok: false, reason: missing };"
+			],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCF-DURABLE-PREFLIGHT-FIRST]",
+			"signatureSource": "pi-extensions/lib/hc-fresh-call.test.ts"
+		},
+		{
+			"claim": "HCF-RECEIPT-IS-A-LAUNCH",
+			"title": "the receipt calls itself a delivery, so a launch reads as an arrival",
+			"subject": "pi-extensions/lib/hc-fresh-call.ts",
+			"find": [
+				"\t\t\t`This is a LAUNCH receipt: the core created that terminal and started the argv in it, as nobody's ` +"
+			],
+			"replace": [
+				"\t\t\t`This is a DELIVERY receipt: the core created that terminal and started the argv in it, as nobody's ` +"
+			],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCF-RECEIPT-IS-A-LAUNCH]",
+			"signatureSource": "pi-extensions/lib/hc-fresh-call.test.ts"
+		},
+		{
+			"claim": "HCF-MAYBE-CREATED-CARRIES-NONCE",
+			"title": "a terminal the core created and left open no longer carries the nonce its callback would bring",
+			"subject": "pi-extensions/lib/hc-fresh-call.ts",
+			"find": ["\t\treturn \"recovery\" in ran && ran.recovery.outcome !== \"none\" ? { ...ran, nonce } : ran;"],
+			"replace": ["\t\treturn \"recovery\" in ran && ran.recovery.outcome === \"unknown\" ? { ...ran, nonce } : ran;"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCF-MAYBE-CREATED-CARRIES-NONCE]",
+			"signatureSource": "pi-extensions/lib/hc-fresh-call.test.ts"
+		},
+		{
+			"claim": "HCF-NO-OTHER-RAIL",
+			"title": "the leaf imports a process spawner, the one way an hc CLI that can start a core would be run",
+			"subject": "pi-extensions/lib/hc-fresh-call.ts",
+			"find": ["import path from \"node:path\";"],
+			"replace": ["import { spawn as _spawn } from \"node:child_process\";", "import path from \"node:path\";"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCF-NO-OTHER-RAIL]",
+			"signatureSource": "pi-extensions/lib/hc-fresh-call.test.ts"
+		}
+	]
+}
