@@ -1,18 +1,19 @@
-# NEXT — 0.75.0 출하 완료
+# NEXT — 0.76.0 출하 완료
 
 # RAIL — 현재 좌표
 
-- [x] **1. 0.72.0 출하.** tag `v0.72.0`(`015828df`)·GitHub release 2026-12-05.
-- [x] **2. #181 착지.** `24791c3f`(main, exact-SHA CI [47723642672](https://github.com/junghan0611/entwurf/actions/runs/47723642672) 4/4). 운영 3셀 Pi→Claude Code→pi-durable→Pi 각 1회, 영수증 12/12([Table 1a](docs/workbench-rails.md#table-1a--181-fresh-call-and-retire-from-a-herdr-core-terminal), [receipts](docs/baseline-receipts.md#181-herdr-core-fresh-call-cycle-2026-12-07-n1-per-cell)).
-- [x] **3. 0.75.0 prepare·make.** `v0.75.0` = `922d4fd4`, [GitHub Release](https://github.com/junghan0611/entwurf/releases/tag/v0.75.0).
-- [x] **4. 0.75.0 npm 게시·확인.** GLG 게시. U2: `latest=0.75.0`, `repair=0.12.8-repair.1` 보존. registry TGZ SHA-256이 수용 후보와 같다(`106e1310…`). U3: sandbox `pi install`이 registry 패키지로 resolve되고 `--list-models entwurf` 6 모델이 보이며 오류는 없다. 이미 알려진 peerDependencies 경고는 남는다.
-- [ ] **5. 다음.** ← CURRENT: 아래 NOW에서 GLG가 고른다. Herdr npm 재pin은 별도 요청이다.
+- [x] **1. #182 착지.** `55108544`(main, exact-SHA CI [48219726869](https://github.com/junghan0611/entwurf/actions/runs/48219726869) 4/4). opt-in `ENTWURF_HC_APP_SOCKET`: hc 터미널의 fresh call이 그 터미널을 보여주는 로컬 Herdr App에 새 탭을 caller 바로 뒤에 두라고 요청한다(`pi-extensions/lib/hc-app-placement.ts`, [rail §3b](docs/hc-launch-rail.md#3b-opt-in-herdr-app-placement-of-a-fresh-call-pi-extensionslibhc-app-placementts-182)).
+- [x] **2. #182 실제 App 셀.** 2026-12-09 checkout@`55108544`(0.76.0 bump 미커밋, compiled bridge), 시험 전용 App 0.1.21·core 0.1.23. GLG가 탭 A의 Pi caller에 입력: Claude Code(`sonnet`) `placed: adjacent`, 선택 탭 유지, App `[A,N,B,C]`, callback nonce 일치, 첫 답 TEAL-182가 같은 garden id에서 도착(n=1, rail `182R/`). 첫 호출은 cwd 공백으로 `cwd-missing` 거절, 생성 없음.
+- [x] **3. 0.76.0 prepare·make.** `v0.76.0` = `2f6914a0`, [GitHub Release](https://github.com/junghan0611/entwurf/releases/tag/v0.76.0). P5 1회차는 Codex birth 런처의 node 경로 소실로 BLOCKED, `install-codex-birth` 재설치 뒤 2회차 MUST 23/0/0.
+- [x] **4. 0.76.0 npm 게시·확인.** GLG 게시. U2: `latest=0.76.0`, `repair=0.12.8-repair.1` 보존. registry TGZ SHA-256이 수용 후보와 같다(`1ec4d9b8…`). U3: sandbox `pi install`이 registry 패키지로 resolve되고 `--list-models entwurf` 6 모델, 오류 없음. 기존 peerDependencies 경고는 남는다.
+- [ ] **5. 다음 두 레인(GLG 2026-12-09).** ← CURRENT: [#170](https://github.com/junghan0611/entwurf/issues/170) 복귀·전달, 그다음 [#156](https://github.com/junghan0611/entwurf/issues/156) 입력 UX. 두 이슈는 묶지 않는다. #182는 1–2주 실사용 기록 뒤 upstream 여부를 본다(이월). Herdr npm 재pin은 별도 요청이다.
 
 # NOW
 
-- **Current:** npm `latest=0.75.0`. 여기에 #180 확장, OpenClaw one-Home 정리, #181이 포함됐다. 운영 bridge `dist`는 2026-12-07 `24791c3f`로 다시 빌드했다. 그 전에 뜬 Pi·pi-durable 형제는 재시작 전까지 옛 bytes다(G1). 이전 `dist` 사본은 `~/.local/share/entwurf-lab/181/rollback/`에 있다.
-- **Next:** GLG 선택. 후보는 두 가지다. (1) Herdr npm 재pin(0.70.0 → 0.75.0, skill의 Herdr re-pin 절차, 별도 요청). (2) #181 남은 칸. 0.75.0의 #181 증거는 checkout@`24791c3f` 3셀이고 설치본 증거가 아니다. S6는 이번에 처음으로 기존 GPT main Home에서 받았다. 1턴에서 메시지에 실린 승인을 거절했고, 회신은 2턴에서 GLG가 직접 요청해 나갔다. 자동 왕복이 아니다.
+- **Current:** npm `latest=0.76.0`. 0.75.0 위에 #182(opt-in Herdr App 옆 탭 배치)가 더해졌다. 운영 bridge `dist`는 2026-12-09 P4에서 `55108544` 소스로 다시 빌드했다(바뀐 파일은 #182의 세 모듈뿐). 그 전에 뜬 Pi·pi-durable 형제는 재시작 전까지 옛 bytes다(G1). 이전 `dist` 사본은 `~/.local/share/entwurf-lab/076/dist-before/`에 있다.
+- **Next:** 우선순위는 GLG가 정했다(2026-12-09). (1) **#170 복귀·전달:** 아래 #170 카드대로 무재시작 대조 → idle 수신자 복귀 → nonce 한 번 왕복. (2) **#156 입력 UX:** 아래 #156 카드들(휴대폰 텍스트, 원문 회수, 로컬 이미지). 두 레인은 순서·인수·완료 조건을 공유하지 않는다(아래 '별도 레일'). 그 밖: #182 사용 기록(아래), Herdr npm 재pin(0.70.0 → 0.76.0, 별도 요청), Codex birth 런처 node 경로 관찰을 이슈로 열지(아래 열린 관찰). 0.76.0의 #182 실제 셀은 checkout@`55108544` 증거이고 설치본 증거가 아니다. S6는 이번에도 기존 GPT main Home에서 받았다: 1턴은 도구 없이 소비, 회신은 2턴에서 GLG가 직접 요청해 나갔다. 자동 왕복이 아니다.
 - **#181 남은 것:** 나머지 6쌍 U, hc 안 retire는 GLG가 대상을 지명할 때만, pi-durable retire는 backend gap(Table 1a).
+- **#182 사용 기록(1–2주, upstream 이월):** 이슈는 닫고, opt-in App 배치를 평소 일에 1–2주 써 본 뒤 upstream(Herdr 쪽) 제안 여부를 정한다. 기록할 것: 배치 결과(`placed:` 값), 탭을 건드려 어긋난 경우, 닫기·전환에서 놀란 일. 실제 셀은 Pi → Claude Code 한 쌍 n=1. 다른 caller×target, 설치본 bridge, pane·space 닫기, detach, 원격 core, App 창 둘은 미측정([workbench](docs/workbench-rails.md) #182 단락). 셀 뒤 시험 탭들은 core 기록상 `killed`(N은 exit 129, 나머지 SIGHUP)로 끝났고 App도 종료됐다. 누가 어떤 동작으로 닫았는지는 기록 밖이다. 시험 core `t182R`(herdr-core serve)은 남아 있고 정리는 GLG 몫이다.
 - **다른 레일:** [#179 후속 댓글](https://github.com/junghan0611/entwurf/issues/179#issuecomment-7253795398)은 첫 Core/App 지원에서 미검증인 칸의 인계다. [작업대 대칭 표](docs/workbench-rails.md)를 따른다. 현재 Herdr lock은 `herdr-checkout` 검증용이며 마지막 npm pin은 0.70.0(아래 RECENT).
 - **별도 레일 / [#156](https://github.com/junghan0611/entwurf/issues/156)·[#170](https://github.com/junghan0611/entwurf/issues/170):** SDK 기준선만 공유한다. #156의 입력별 검증은 Entwurf SHA/패키지·SDK 버전 세트·carrier·OS를 고정하고 `SDK 제공 → 셸 연결 → 실제 키 조작 성공`을 구분한다. #170의 복귀 벤치마크와 순서·인수·완료 조건을 묶지 않는다.
 - **#156 휴대폰 텍스트:** GLG 보고: 휴대폰에서 여러 줄을 Oracle 세션에 붙이면 Claude Code는 한 덩어리로 받지만 일반 Pi는 줄별로 제출한다. agent-config의 `pi-extensions/raw-paste.ts`가 일반 Pi에서 명시적으로 켜는 우회이고 durable에는 없다. 그 구현에는 마커 없는 여러 줄의 버퍼링과 tmux 개행 재인코딩 처리가 있다(소스, 현 증상 재현 아님). 같은 경로에서 합성 본문으로 `Claude Code / 일반 Pi 기본·rawpaste / durable`을 비교한다. 성공은 여러 줄이 초안 하나, 명시 Enter 전 제출 0, Enter 후 정확히 한 번. 표준 paste나 확인된 셸 결함은 Entwurf; 마커 없는 기기별 입력 추정·개인 토글은 agent-config 우선. 추정기를 기본으로 켜거나 기존 prototype patch를 복제하지 않는다. 현재 seam으로 durable에 이식할 수 있는지는 별도 확인.
@@ -25,6 +26,16 @@
 
 # RECENT
 
+- **2026-12-09 · 0.76.0 출하:** prepare `2f6914a0`, tag·GitHub Release·npm `latest`. 각 단계 결과:
+  - P4 `check:full` 1142s exit 0(seal `bc924ea5112e56dc`, P5 판정까지 불변)
+  - S6 새 측정 @`55108544`(receipt `f63f3873…`, OpenClaw 2026.12.5, compact-reset 미측정)
+  - P5 1회차 `cut: BLOCKED (MUST FAIL)`: `smoke-codex-fresh-live` callback 300s timeout. Codex birth 런처가 박아 둔 node(`/nix/store/r865…-user-environment/bin/node`)가 12-08 NixOS 세대 전환 뒤 사라져 birth가 exit 1, Codex record 없음, bridge가 sender identity로 거절. GLG 승인으로 `install-codex-birth` 재설치(hooks.json 불변, trust 유지). 2회차 MUST 23/0/0, BEHAVIOR 1/0/0. 1회차는 합산하지 않았다.
+  - M0 `check:full` 1146s
+  - M2 CI 48263224569 4/4
+  - M3w run 48265545881 3잡 green
+  - `check-install-container` PASS. 같은 TGZ를 GLG가 게시했다.
+  - 증거: CHANGELOG 0.76.0, `~/.local/share/entwurf-lab/076/`. 후보와 U0 영수증은 `~/.local/state/entwurf-releases/0.76.0-2f6914a05103/`.
+- **2026-12-09 · #182 착지와 실제 App 셀:** 단계마다 따로 기록했다. 결정적 테스트(15 HCA, HCF-APP, HCL-ADMISSION-BEFORE-WRITE), 시험 App·core에서 stub 런타임으로 한 journey(`182L/`), 착지 전 PARTIAL(visible-resume 278/278, fresh-call-provider 39/39 @`ce8be1b3` 후보), sandbox FULL, 착지 `55108544`, 실제 셀(`182R/`). 문서: [rail §3b](docs/hc-launch-rail.md#3b-opt-in-herdr-app-placement-of-a-fresh-call-pi-extensionslibhc-app-placementts-182), [workbench](docs/workbench-rails.md), `plugins/herdr-core/README.md`.
 - **2026-12-07 · 0.75.0 출하:** prepare `922d4fd4`, tag·GitHub Release·npm `latest`. 각 단계 결과:
   - P4 `check:full` 1246s exit 0
   - P5 `--cut` MUST 23/0/0, BEHAVIOR 1/0/0
@@ -64,6 +75,7 @@
 - [x] **23. 0.64.2 cut.** R25 guidance `854da09a`(exact-SHA CI run 46004078564 4/4). P3 lock 확인이 `runtime-lock-incoherent`로 멈췄고 carrier `86471960`(check-dep-versions PARTIAL 12/12, receipt `99ac2fcb22f3`)를 따로 커밋했다. prepare `700543fa`: P4 1166s exit 0, P5 MUST 25/0/0, BEHAVIOR 1/0, `cut: OK`(OpenClaw receipt `receipt-0.64.2-86471960`; Codex는 GLG 승인으로 managed daemon을 내리고 전용 tmux의 `entwurf codex-app-server` pid 34720, Codex 0.172.0). make: M0 1168s exit 0, exact-SHA CI run 46076983977 4/4, Windows preview run 46078232761, 후보 `~/.local/state/entwurf-releases/0.64.2-700543fa6dbe/candidate.VLHWza/junghanacs-entwurf-0.64.2.tgz` sha256 `27a967c6…`, tag `v0.64.2`, GitHub release. GLG publish 뒤 U2 `latest`=0.64.2, `repair` 유지; U3 sandbox registry 설치 entwurf 6행. Herdr re-pin은 CHANGELOG `v2026.11.28-herdr.0.64.2` 항목.
 # 열린 관찰 (일을 열지 않음)
 
+- **Codex birth 런처의 node 경로 (2026-12-09, 0.76.0 P5).** `install-codex-birth`는 `command -v node`를 `cd -P`로 풀어 user-environment store 경로를 런처에 박는다. NixOS 세대가 바뀌고 옛 경로가 GC되면 런처가 exit 1하고 Codex record가 태어나지 않는다. `doctor-codex-birth`는 PATH의 node만 검사하고 박힌 `nodeBin`은 INFO로만 출력해 이 상태에서도 green이다. 이번엔 재설치로 복구했다(현재 `/nix/store/00qfsbv1…-user-environment/bin/node`). 다음 세대 전환 뒤 재발할 수 있다. 롤백 사본: `~/.local/share/entwurf-lab/076/codex-birth-rollback/`.
 - **낡은 운영 writer 2개 (2026-11-25, 0.63.0 cut).** `26f14eda`(#173)가 `meta-session.ts`를 바꾼 뒤 `doctor-omp-bridge`, `doctor-copilot-receive`가 STALE writer를 보고한다. 운영 extension이라 cut에서 건드리지 않았고, GLG가 2026-11-26에 Claude Code만 올리라고 정했으므로 그대로 둔다(해결은 `install-omp-bridge`, `install-copilot-receive`). `install-omp-receive`는 P5 때문에, `install-meta-bridge`는 GLG 결정으로 올렸다(01bbe9c3 checkout, `.assembled`에서 `lib/meta-session.ts` 하나만 바뀜, `~/.claude/settings.json` 바이트 동일, `doctor-meta-bridge` FAIL→PASS; `~/.local/share/entwurf-lab/063/writers/`). **2026-11-29 갱신:** OMP 지원 제거로 `doctor-omp-bridge`·`install-omp-*`는 더 없다. 이 관찰의 omp 절반은 닫혔다: GLG 요청으로 885314가 2026-11-29 12:35 KST에 oracle에서 `entwurf uninstall-omp-*` 넷을 실행했다(885314 보고; 영수증 `~/.local/share/entwurf-lab/178/omp-removal/host-uninstall/`. 12:36 판독: `~/.local/share/entwurf/omp-*` 없음, `~/.omp/agent/extensions`에 entwurf 유닛 없음, `mcp.json` 없음). Copilot 절반은 그대로다. Claude Code writer의 이번 STALE은 착지 뒤 GLG 승인 하에 갱신해 진단 PASS로 닫았다(RECENT 참조).
 - **PARTIAL 러너 (2026-11-25, #175 인수).** 러너 self-test는 동시에 돌리면 안전하지 않다. `cloneDirs()`가 전역 tmpdir을 세므로, 두 group을 동시에 시작하면 `QK:ORACLE-RUNS-TARGET-BYTES`가 mutant 실행 전에 실패한다. bound 60s mutant의 여유는 약 1.7배다(대조 실행 36.7s, 중간 kill 34s). 부하가 쌓인 끝 구간에서는 대조 실행이 50.7s가 되고, 8개가 bound를 넘었다(`accept/run1/NOTE.md`).
 - **Pi summary 비용은 한계로만 둔다.** GLG는 pi에 PR을 하지 않는다. CHANGELOG #175 항목의 "Pi summary generation still has a cost"가 그 기록이다.
@@ -73,6 +85,8 @@
 - **team.json 이름.** GLG는 운영 `team.json`을 "entwurf.json"이라 부른다. 기술적 필요는 없고, hard cut이면 옛 이름을 읽는 경로가 사라진다(Hard Rule 1). ff08d4는 지금 이름을 유지하자고 권했다. GLG 답을 기다린다.
 - **0.62.0 뒷정리에서 넘어온 관찰.** GLG 대화 관측(2026-11-23, agy 1.5.14, n=1): pi를 다시 연 뒤 둘째 turn이 기록된 agy 세션을 resume했다. LIVE에서 잰 agy 버전은 1.5.13이다. `pi-durable-owner-fence.test.ts`는 floor를 두 번 돌리는 동안 `pdf-*` 하나를 남겼다(원인 미확인).
 - **시험 형제.** `20261125T084440-d8233a`(#173 A7 LIVE)는 dormant로 남겨 두었다. retire는 GLG가 요청할 때만 한다.
+
+**0.76.0 cut 관찰:** P5가 `/tmp/smoke-pi-durable-fresh-live-2026-12-09T07-45-12-264Z`·`…T08-18-10-976Z`(각 320K)를 남겼다. 아래 0.64.1 관찰과 같은 이름 문제로 P9 목록에 잡히지 않는다. Codex app-server(전용 tmux `release076-codex`)는 코디가 띄웠고 내리는 것도 띄운 쪽이 한다.
 
 **0.64.1 cut 관찰:** 새 P3 lock 확인은 첫 실전에서 설계대로 멈췄고, carrier 커밋과 re-pin이 스킬 문구대로 이어졌다. P5가 `/tmp/smoke-pi-durable-fresh-live-2026-11-27T02-52-28-276Z`(320K) 하나를 남겼다. 아래 0.64.0 관찰의 이름 문제와 같아 P9 목록에 잡히지 않았고, 회수하지 않았다.
 

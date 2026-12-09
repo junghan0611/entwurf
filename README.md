@@ -311,7 +311,7 @@ role, caller identity or tool annotation grants it
 **Lifecycle launch is separate from `entwurf_v2` delivery.** Open and reopen place a sibling in the
 caller's Herdr workspace or tmux session; `placement.tmuxSession` names another existing tmux session and is refused inside Herdr.
 Inside a Herdr Core terminal both open a new terminal on that core, for pi, pi-durable and Claude Code; `placement` is refused there too.
-With `ENTWURF_HC_APP_SOCKET` naming the local Herdr App's control socket (opt-in, unreleased), a fresh call there also asks that App to show it in the tab right after the caller's; only `placed: adjacent` reports that it was seen there, and no placement result undoes the launch.
+With `ENTWURF_HC_APP_SOCKET` naming the local Herdr App's control socket (opt-in, since 0.76.0), a fresh call there also asks that App to show it in the tab right after the caller's; only `placed: adjacent` reports that it was seen there, and no placement result undoes the launch.
 Missing or ambiguous context refuses with no fallback:
 [tmux launch](./docs/mux-launch-rail.md) · [Herdr launch](./docs/herdr-launch-rail.md) · [Herdr Core resume](./docs/hc-launch-rail.md).
 Where this is heading — the same sibling at the same address on any workbench, and what is proven
