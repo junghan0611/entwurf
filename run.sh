@@ -1366,9 +1366,10 @@ check_fresh_call_provider() {
   # #178: the same coordinate carries the Herdr Core claims of that test file — the resume rail table,
   # the ambiguous-marker refusal and the no-fallback rule. #181: and the fresh call's own hc claims —
   # the routing at the root and the hc leaf (scripts/mutants/hc-fresh-call.json). #182: and the opt-in
-  # Herdr App placement of that leaf (scripts/mutants/hc-app-placement.json).
+  # Herdr App placement of that leaf (scripts/mutants/hc-app-placement.json). #183: and the App
+  # connected once per core, its record and `entwurf hc-app` (scripts/mutants/hc-app-connection.json).
   section "fresh-call provider contract (mutant execution coordinate)"
-  run_vitest pi-extensions/lib/fresh-call-dispatch.test.ts pi-extensions/lib/hc-fresh-call.test.ts pi-extensions/lib/hc-app-placement.test.ts
+  run_vitest pi-extensions/lib/fresh-call-dispatch.test.ts pi-extensions/lib/hc-fresh-call.test.ts pi-extensions/lib/hc-app-placement.test.ts pi-extensions/lib/hc-app-connection.test.ts pi-extensions/lib/hc-app-cli.test.ts
 }
 
 check_acp_set_model_readback() {
@@ -9028,6 +9029,14 @@ case "$cmd" in
     # (0/3/4/5/6/7/2/1).
     shift || true
     run_ts scripts/resume.ts --caller-cwd "$PWD" "$@"
+    ;;
+  hc-app)
+    # #183: connect the Herdr App that shows this Herdr Core's terminals, once per core; choose
+    # standalone launches on this core (off); or read what a fresh call from this terminal would do
+    # (check). Run inside a Core terminal; nothing is found, started or restarted. Exit contract in
+    # pi-extensions/lib/hc-app-cli.ts (0/3/4/2/1).
+    shift || true
+    run_ts scripts/hc-app.ts "$@"
     ;;
   peer-facts)
     # #116 M2-a READ-ONLY projection of the OBSERVED peer listing: one provider

@@ -34,7 +34,10 @@
  * named Herdr App to show the sibling in the tab right after the caller's (`hc-app-placement.ts`):
  * the App seat is admitted before the write, the write carries the caller's `herdr.space`, and after
  * it this App must show THIS launch before one `tab.move`. What the App was seen to do is a separate
- * layer of the receipt: the launch stands whatever it says. Unset, nothing here changes.
+ * layer of the receipt: the launch stands whatever it says. Unset or empty, the App CONNECTED for the
+ * caller's own core decides (#183, `hc-app-connection.ts`): read only for a caller its core record seats
+ * in an App, after the two reads and before the write. A seated caller on a core nobody connected is
+ * refused (`hc-app-not-connected`); an unseated caller is the standalone launch, packet for packet.
  */
 
 import { randomBytes } from "node:crypto";
@@ -49,6 +52,12 @@ import {
 	normalizeFreshCallInputs,
 	TASK_MAX_CHARS,
 } from "./fresh-call-composition.ts";
+import {
+	decideHcAppConnected,
+	type HcAppConnectedRejectReason,
+	type HcAppConnectionDeps,
+	hcAppConnectionProductionDeps,
+} from "./hc-app-connection.ts";
 import {
 	admitHcAppCaller,
 	HC_APP_PRODUCTION_DEPS,
@@ -65,6 +74,7 @@ import {
 	HC_LAUNCH_PRODUCTION_DEPS,
 	HC_RESUME_HINT,
 	HC_SCRUBBED_ENV,
+	type HcCallerAdmission,
 	type HcCore,
 	type HcLaunchDeps,
 	type HcRecovery,
@@ -133,11 +143,15 @@ export type HcFreshCallRejectReason =
 	| "codex-caller-cwd-unavailable"
 	| PiDurablePreflightRejectReason
 	| HcResumeRejectReason
-	| HcAppRejectReason;
+	| HcAppRejectReason
+	| HcAppConnectedRejectReason;
 
 /** The App layer of a receipt: which App was asked, the caller's seat in it, and what it was seen to do. */
 export interface HcFreshAppLayer {
 	readonly socketPath: string;
+	/** How that App was named: `ENTWURF_HC_APP_SOCKET` (#182), or the record `entwurf hc-app connect`
+	 * left for this core (#183). */
+	readonly source: "env" | "connected";
 	readonly seat: HcAppSeat;
 	readonly placement: HcAppPlacement;
 }
@@ -154,13 +168,19 @@ export interface HcFreshCallReceipt {
 	readonly cwd: string;
 	readonly cwdSource: HcFreshCwdSource;
 	readonly nonce: string;
-	/** Present only when the operator named an App (#182). */
+	/** Present only when an App was asked: named by the operator (#182) or connected for this core (#183). */
 	readonly app?: HcFreshAppLayer;
 }
 
 export type HcFreshCallResult =
 	| { readonly ok: true; readonly receipt: HcFreshCallReceipt }
-	| { readonly ok: false; readonly reason: HcFreshCallRejectReason; readonly reported?: string }
+	| {
+			readonly ok: false;
+			readonly reason: HcFreshCallRejectReason;
+			readonly reported?: string;
+			/** #183: the core and the place this caller looked for its connection, on a missing or unreadable record. */
+			readonly looked?: string;
+	  }
 	| {
 			readonly ok: false;
 			readonly reason: HcResumeLaunchFailureReason;
@@ -205,6 +225,7 @@ export async function hcFreshCall(
 	deps: HcFreshCallDeps = HC_FRESH_CALL_PRODUCTION_DEPS,
 	name: string = mintHcFreshTerminalName(),
 	appDeps: HcAppDeps = HC_APP_PRODUCTION_DEPS,
+	connectionDeps?: HcAppConnectionDeps,
 ): Promise<HcFreshCallResult> {
 	const resolved = resolveHcContext(env);
 	if (!resolved.ok) return { ok: false, reason: resolved.reason };
@@ -274,48 +295,67 @@ export async function hcFreshCall(
 	}
 
 	// The last local decision: does the operator ask a named Herdr App to place this sibling (#182)?
-	// Unset is the standalone launch, unchanged; a named App that cannot be used refuses here.
+	// A named App that cannot be used refuses here. Unset or empty, the App connected for the caller's
+	// own core decides (#183), once that core has answered: an unseated caller stays the standalone
+	// launch, packet for packet, and reads no record.
 	const endpoint = resolveHcAppEndpoint(env, appDeps.probe);
 	if (endpoint.mode === "reject") return { ok: false, reason: endpoint.reason, reported: endpoint.reported };
+	const connections = connectionDeps ?? hcAppConnectionProductionDeps(env);
+	const callerTerminal = resolved.context.callerTerminal;
 	let seat: HcAppSeat | undefined;
-	const admit =
+	let asked: { readonly socketPath: string; readonly source: "env" | "connected" } | undefined;
+	let looked: string | undefined;
+	const admit: HcCallerAdmission<HcAppRejectReason | HcAppConnectedRejectReason> =
 		endpoint.mode === "app"
-			? async (callerRecord: Readonly<Record<string, unknown>>) => {
+			? async (callerRecord) => {
 					const admitted = await admitHcAppCaller(
-						{ socketPath: endpoint.socketPath, callerTerminal: resolved.context.callerTerminal, callerRecord },
+						{ socketPath: endpoint.socketPath, callerTerminal, callerRecord },
 						appDeps,
 					);
-					if (admitted.ok) seat = admitted.seat;
+					if (admitted.ok) {
+						seat = admitted.seat;
+						asked = { socketPath: endpoint.socketPath, source: "env" };
+					}
 					return admitted;
 				}
-			: undefined;
+			: async (callerRecord, core) => {
+					const decided = await decideHcAppConnected({ core, callerTerminal, callerRecord }, connections, appDeps);
+					if (decided.kind === "reject") {
+						looked = decided.looked;
+						return {
+							ok: false,
+							reason: decided.reason,
+							...(decided.reported === undefined ? {} : { reported: decided.reported }),
+						};
+					}
+					if (decided.kind === "standalone") return { ok: true };
+					seat = decided.seat;
+					asked = { socketPath: decided.socketPath, source: "connected" };
+					return { ok: true, labels: decided.labels };
+				};
 
-	const ran = await hcRunOnCallerCore<HcAppRejectReason>(
+	const ran = await hcRunOnCallerCore<HcAppRejectReason | HcAppConnectedRejectReason>(
 		resolved.context,
 		{ argv, cwd: chosen.cwd, env: launchEnv, name },
 		deps,
 		admit,
 	);
 	if (!ran.ok) {
+		// #183: a refusal before the write names where this caller looked for its core's record.
+		if (!("recovery" in ran) && looked !== undefined) return { ...ran, looked };
 		// A terminal that may exist can still call back: the tag is the only way to recognise it.
 		return "recovery" in ran && ran.recovery.outcome !== "none" ? { ...ran, nonce } : ran;
 	}
 
 	// The launch stands; what the App was seen to do with it is its own layer.
 	let app: HcFreshAppLayer | undefined;
-	if (endpoint.mode === "app") {
+	if (asked !== undefined) {
 		if (seat === undefined) throw new Error("hc-fresh-call: an App launch ran without an admitted seat");
 		const placement = await observeHcAppPlacement(
-			{
-				socketPath: endpoint.socketPath,
-				seat,
-				callerTerminal: resolved.context.callerTerminal,
-				terminal: ran.terminal,
-				name,
-			},
+			{ socketPath: asked.socketPath, seat, callerTerminal, terminal: ran.terminal, name },
 			appDeps,
 		);
-		app = { socketPath: endpoint.socketPath, seat, placement };
+		app = { socketPath: asked.socketPath, source: asked.source, seat, placement };
 	}
 	return {
 		ok: true,
@@ -368,6 +408,15 @@ export const HC_FRESH_HINT: Readonly<Record<HcFreshCallRejectReason | HcResumeLa
 		"this caller's own terminal carries no Herdr App space label, so there is no tab to open beside; a terminal the App made or adopted has one",
 	"hc-app-caller-not-shown": `the Herdr App named by ${HC_APP_SOCKET_ENV} does not show this caller's terminal in the space (and tab) its labels name, so it is not this caller's App, or not on this core`,
 	"hc-app-caller-ambiguous": `the Herdr App named by ${HC_APP_SOCKET_ENV} shows this caller's terminal in more than one tab; no tab is chosen`,
+	"hc-app-not-connected": `this caller's terminal sits in a Herdr App space (its core record carries herdr.space), but no Herdr App is connected for this core and ${HC_APP_SOCKET_ENV} is unset. A person connects it once, from a tab of that App: \`entwurf hc-app connect --socket <that App's control socket>\`; or chooses standalone launches on this core: \`entwurf hc-app off\`. Report this to the person; do not retry`,
+	"hc-app-connection-unreadable":
+		"the Herdr App connection recorded for this core cannot be read, so nothing falls back to a standalone launch; a person rewrites it with `entwurf hc-app connect --socket <path>` or `entwurf hc-app off`, and `entwurf hc-app check` shows what is there",
+	"hc-app-connected-unavailable":
+		"the Herdr App connected for this core did not answer, or its socket is gone; nothing falls back to a standalone launch — open that App, reconnect if its socket moved (`entwurf hc-app connect --socket <path>`), or choose standalone launches on this core (`entwurf hc-app off`)",
+	"hc-app-connected-not-shown":
+		"the Herdr App connected for this core does not show this caller's terminal in the space (and tab) its labels name, so it is another App, or not this terminal's — connect from a tab of the App that shows it, or choose standalone launches on this core (`entwurf hc-app off`)",
+	"hc-app-connected-ambiguous":
+		"the Herdr App connected for this core shows this caller's terminal in more than one tab; no tab is chosen",
 };
 
 /** What the App was seen to do, one line each. All of it is the App's own listing: a view. */
@@ -426,7 +475,7 @@ function renderRecovery(recovery: HcRecovery, core: HcCore, nonce: string | unde
  * write that may have left a terminal, and a launch. */
 export function renderHcFreshCall(result: HcFreshCallResult): { text: string; isError: boolean } {
 	if (!result.ok) {
-		const hint = `${HC_FRESH_HINT[result.reason]}${reportedSuffix(result.reported)}`;
+		const hint = `${HC_FRESH_HINT[result.reason]}${reportedSuffix(result.reported)}${"looked" in result && result.looked !== undefined ? ` (this caller looked for the record of ${result.looked}, as its own environment resolves it; \`entwurf hc-app check\` shows where a shell looks)` : ""}`;
 		if (!("recovery" in result)) {
 			return {
 				text: `entwurf_fresh_call rejected: ${result.reason} — ${hint}. No terminal was created.`,
@@ -446,7 +495,9 @@ export function renderHcFreshCall(result: HcFreshCallResult): { text: string; is
 		r.app === undefined
 			? ""
 			: `\n\n` +
-				`Herdr App (opt-in, ${HC_APP_SOCKET_ENV}=${r.app.socketPath}):\n` +
+				(r.app.source === "env"
+					? `Herdr App (opt-in, ${HC_APP_SOCKET_ENV}=${r.app.socketPath}):\n`
+					: `Herdr App (connected for this core by \`entwurf hc-app connect\`: ${r.app.socketPath}):\n`) +
 				`  caller:   tab ${r.app.seat.tab} in space ${r.app.seat.space} — the App's view, not an address\n` +
 				`  placed:   ${renderAppPlacement(r.app.placement)}\n` +
 				(r.app.placement.outcome === "unbound"

@@ -291,6 +291,15 @@
 		// include: scripts/tsconfig.json (`../pi-extensions/lib/**/*.ts`); its beside test takes the
 		// existing test fence.
 		"pi-extensions/lib/hc-app-placement.ts",
+		// hc-app-connection.ts is the #183 per-core Herdr App connection (the record `entwurf hc-app`
+		// writes and the decision a fresh call reads) — a lib→lib VALUE importer of hc-app-placement.ts
+		// under an explicit `.ts` extension. Receiving include: scripts/tsconfig.json
+		// (`../pi-extensions/lib/**/*.ts`); its beside test takes the existing test fence.
+		"pi-extensions/lib/hc-app-connection.ts",
+		// hc-app-cli.ts is the #183 `entwurf hc-app` argv and printout — a lib→lib VALUE importer of
+		// hc-app-connection, hc-app-placement, hc-fresh-call and hc-launch under explicit `.ts`.
+		// Receiving include: scripts/tsconfig.json (`../pi-extensions/lib/**/*.ts`).
+		"pi-extensions/lib/hc-app-cli.ts",
 		// hc-placement.ts is the #178 Herdr Core placement view — a lib→lib VALUE importer of
 		// hc-launch.ts (the socket client) and herdr-placement.ts, loaded under strip-types by
 		// entwurf-peer-observe.ts / entwurf-fact-provider.ts. Typechecked by scripts/tsconfig.json

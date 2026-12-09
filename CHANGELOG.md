@@ -4,6 +4,14 @@ All notable changes to this project will be documented here. Format follows [Kee
 
 ## Unreleased
 
+### Added
+
+- **Connect a Herdr App to a Herdr Core once (#183).** `entwurf hc-app connect --socket <path>`, run in a tab of the App, records that App for the core (keyed by the core's hello id, under `$XDG_STATE_HOME/entwurf/hc-app/`); every later fresh call from a terminal it shows is placed beside the caller as in #182, checked live each time, with nothing to restart. `entwurf hc-app off` records standalone launches, and `entwurf hc-app check` shows what a call would do. `ENTWURF_HC_APP_SOCKET` still decides first. Changed: with the variable unset, a caller an App adopted on a core with no record is now refused before anything starts (`hc-app-not-connected`), naming `connect` and `off`, instead of launched standalone.
+
+### Upgrade
+
+- **On the day you install it, a call from an App tab is refused until that core is connected (#183).** No record exists after an upgrade, so the first `entwurf_fresh_call` from a terminal a Herdr App shows, on each Herdr Core and on each host, is refused before anything is created (`hc-app-not-connected`). Once per core, from a tab of that App, run `entwurf hc-app connect --socket <path>`; or run `entwurf hc-app off` to keep launching standalone there. Callers outside an App, and callers that carry `ENTWURF_HC_APP_SOCKET`, are not affected. A caller already running on an older Entwurf keeps the old behaviour until it is started again.
+
 ## 0.76.0 — 2026-12-09
 
 ### Added

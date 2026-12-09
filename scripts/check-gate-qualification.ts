@@ -3522,6 +3522,7 @@ let manifestCount: number;
 		"hc-launch": 15,
 		"hc-fresh-call": 16,
 		"hc-app-placement": 15,
+		"hc-app-connection": 13,
 		"hc-placement": 73,
 		"herdr-supply": 11,
 		"meta-facts": 5,

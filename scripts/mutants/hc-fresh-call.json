@@ -175,8 +175,8 @@
 			"claim": "HCF-APP-ONE-LABELLED-WRITE",
 			"title": "the App is admitted and labelled but never watched, so the sibling stays at the end of the space and the receipt says nothing of it",
 			"subject": "pi-extensions/lib/hc-fresh-call.ts",
-			"find": ["\tif (endpoint.mode === \"app\") {"],
-			"replace": ["\tif (endpoint.mode === \"app\" && name === \"\") {"],
+			"find": ["\tif (asked !== undefined) {"],
+			"replace": ["\tif (asked !== undefined && name === \"\") {"],
 			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
 			"timeoutSeconds": 120,
 			"signature": "[QK:HCF-APP-ONE-LABELLED-WRITE]",
@@ -186,10 +186,10 @@
 			"claim": "HCF-APP-LAUNCH-STANDS",
 			"title": "an App that never showed the sibling turns the launch into a refusal, so a running sibling is reported as never opened",
 			"subject": "pi-extensions/lib/hc-fresh-call.ts",
-			"find": ["\t\tapp = { socketPath: endpoint.socketPath, seat, placement };"],
+			"find": ["\t\tapp = { socketPath: asked.socketPath, source: asked.source, seat, placement };"],
 			"replace": [
 				"\t\tif (placement.outcome === \"unbound\") return { ok: false, reason: \"hc-app-caller-not-shown\" };",
-				"\t\tapp = { socketPath: endpoint.socketPath, seat, placement };"
+				"\t\tapp = { socketPath: asked.socketPath, source: asked.source, seat, placement };"
 			],
 			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
 			"timeoutSeconds": 120,

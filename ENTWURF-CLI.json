@@ -97,6 +97,16 @@
 				]
 			},
 			{
+				"title": "Herdr App beside the caller (in a Herdr Core terminal):",
+				"column": 56,
+				"rows": [
+					{
+						"name": "hc-app",
+						"text": "connect once per core, or off"
+					}
+				]
+			},
+			{
 				"title": "Remove wiring:",
 				"column": 38,
 				"rows": [
@@ -1103,6 +1113,11 @@
 					"synopsis": "resume [<garden-id>]",
 					"column": 38,
 					"summary": "Reopen ONE dormant sibling under its own garden id, HERE, in the terminal the command was typed in (#180): a pi, pi-durable or Claude Code sibling's TUI opens as a foreground child of this command with this terminal's stdin, stdout and stderr, and when it ends your shell prompt is back; this command ends with the child's own status. No prompt is submitted; the record is the address, so no session name, harness or model is given. It needs a terminal on all three streams and the sibling's own runtime on PATH (`pi`, `entwurf` for pi-durable, `claude`), and works from any shell — inside tmux, herdr, a Herdr Core terminal or none of them. Each is reopened only when provably dormant by its own rail: a pi sibling's control socket is dead (it opens in its transcript header's directory, on its resume-path model), a pi-durable sibling's session can be reserved, a Claude Code sibling's last hook-armed owner is gone (it opens as claude --resume in the record's directory). A sibling of any other backend is refused by name (resume-same-terminal-unsupported-backend); the MCP tool entwurf_resume_call is the same reopen beside a caller. With a garden id it reopens that sibling. With none it shows a list: type to narrow, arrows to move, Ctrl-A for all directories (the default is the one you typed the command in), Enter reopens the row under the cursor with no confirmation — the line above the keys says it opens here, in this terminal — Esc opens nothing. Siblings in that directory's team.json (garden_id and name only) come first, whatever their age. The others are listed when active in the last 7 days, most recent first; older ones and test rooms (record cwd under the OS temp directory) are counted, not listed, and a garden id typed directly still reaches any of them. A row is recorded facts, not a promise; siblings of other backends are counted, not listed. The line under the list says where the sibling under the cursor has its terminal, in the placement word entwurf peer-facts prints (a place, none or ambiguous); where the terminal is wide enough and a sibling in the directories shown has a real place, each row says it too. It is a view, never searched, ordered or chosen by. Below 64x8 Enter does nothing; a bracketed paste is search text, never a choice. A sibling that is live, reserved by another process, of another backend or not provably dormant is refused and nothing is opened, never a message or a new session instead. While the sibling runs this command prints nothing; a one-line receipt follows on stdout when it has ended. EXIT: the child's own status (its exit code, or 128 + its signal) once it opened here / 4 refused, nothing opened (no terminal on a stream, the runtime not on PATH, a held lock, another backend, a live or not provably dormant sibling) / 5 failed at the launch step (the exec failed or the record moved; the text says what a reservation became) / 6 list shown, nothing chosen / 7 the list could not be shown (store, unreadable team.json or terminal) / 2 usage / 1 the resume threw; its message is printed as written (e.g. no record for that id), including the one error held back until the sibling ended"
+				},
+				{
+					"synopsis": "hc-app connect --socket <path> | off | check",
+					"column": 56,
+					"summary": "#183: the Herdr App placement of a fresh call, set once per Herdr Core. Run it in a Core terminal. connect --socket <path>: from a tab of that App, names the App's control socket by its absolute path; the App must answer and show this terminal in exactly one tab, by the same admission a fresh call uses, and only then is one host-local record written for this core (keyed by the core's hello id, under $XDG_STATE_HOME/entwurf/hc-app/, else ~/.local/state/entwurf/hc-app/). From then on a fresh call from a terminal that App shows on this core asks it to open the new terminal in the tab right after the caller's, and checks that on the call itself: nothing to restart, and no agent runs this first. off: records that this core launches standalone; no App is asked. check: read-only; prints the core, this terminal's App seat, ENTWURF_HC_APP_SOCKET, the record and what a fresh call from here would do. A set ENTWURF_HC_APP_SOCKET still decides first (#182). With neither, a fresh call from a terminal an App adopted is refused before anything starts (hc-app-not-connected) and names connect and off; a terminal no App adopted launches standalone as before. Nothing here finds an App, starts or restarts anything, or edits an environment. EXIT: 0 done (check: a fresh call would launch), 3 check: it would be refused, 4 refused and nothing written, 2 usage, 1 thrown."
 				},
 				{
 					"synopsis": "check-remote-pair-installed",

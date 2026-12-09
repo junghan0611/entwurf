@@ -490,16 +490,22 @@ const operatorCmds = [...targets].filter(([cmd, ts]) => !isDevGate(cmd) && ts.le
 			old: "Reopen a sibling here (pi-durable; pi and Claude Code: entwurf_resume_call):",
 			next: "Reopen a sibling here (pi, pi-durable or Claude Code):",
 		},
+		// #183 (GLG 2026-12-09, relayed by 68bd94): the once-per-core Herdr App connection gets its own
+		// section after the resume one — receipt: the run.sh `hc-app)` arm.
+		{
+			old: "  entwurf resume [<garden-id>]        reopen one dormant sibling; no id shows a list\n",
+			next: "  entwurf resume [<garden-id>]        reopen one dormant sibling; no id shows a list\n\nHerdr App beside the caller (in a Herdr Core terminal):\n  entwurf hc-app connect --socket <path> | off | check  connect once per core, or off\n",
+		},
 	];
 	let expectedCompact = compact153;
 	for (const a of ROOT_AMENDMENTS_157) {
 		if (expectedCompact.split(a.old).length !== 2) throw new Error(`S9: root amendment not exactly once: ${a.old}`);
 		expectedCompact = expectedCompact.replace(a.old, a.next);
 	}
-	// 24d41fb4… was the #157 page, 362da2c0… the #173 one, e0104cf2… the #178 one and d3fc2cd6… the #180 one; the
-	// #180 follow-up title amendment (pi and Claude Code open here too) moves it. Taken from the amended literal.
-	if (sha256(expectedCompact) !== "f98a154d4a6da38d779a4152010b9756934e8f726b8d6725302850477a77c4eb") {
-		throw new Error("S9: the amended root page is not the reviewed #157 + #173 + #178 + #180 page");
+	// 24d41fb4… was the #157 page, 362da2c0… the #173 one, e0104cf2… the #178 one, d3fc2cd6… the #180 one and
+	// f98a154d… the #180 follow-up; the #183 hc-app section moves it. Taken from the amended literal.
+	if (sha256(expectedCompact) !== "55e3e5046bc7b91698facc8656cdd120624e4309c30f34ed3e83ecea0f2db230") {
+		throw new Error("S9: the amended root page is not the reviewed #157 + #173 + #178 + #180 + #183 page");
 	}
 	// The guide topics' oracles: reviewed literals, pinned, written before the data and never
 	// generated from it. Each names the package files it sends the reader to (S9w checks they ship).
@@ -740,6 +746,14 @@ const operatorCmds = [...targets].filter(([cmd, ts]) => !isDevGate(cmd) && ts.le
 			line: "  entwurf resume [<garden-id>]        # Reopen ONE dormant sibling under its own garden id, HERE, in the terminal the command was typed in (#180): a pi, pi-durable or Claude Code sibling's TUI opens as a foreground child of this command with this terminal's stdin, stdout and stderr, and when it ends your shell prompt is back; this command ends with the child's own status. No prompt is submitted; the record is the address, so no session name, harness or model is given. It needs a terminal on all three streams and the sibling's own runtime on PATH (`pi`, `entwurf` for pi-durable, `claude`), and works from any shell — inside tmux, herdr, a Herdr Core terminal or none of them. Each is reopened only when provably dormant by its own rail: a pi sibling's control socket is dead (it opens in its transcript header's directory, on its resume-path model), a pi-durable sibling's session can be reserved, a Claude Code sibling's last hook-armed owner is gone (it opens as claude --resume in the record's directory). A sibling of any other backend is refused by name (resume-same-terminal-unsupported-backend); the MCP tool entwurf_resume_call is the same reopen beside a caller. With a garden id it reopens that sibling. With none it shows a list: type to narrow, arrows to move, Ctrl-A for all directories (the default is the one you typed the command in), Enter reopens the row under the cursor with no confirmation — the line above the keys says it opens here, in this terminal — Esc opens nothing. Siblings in that directory's team.json (garden_id and name only) come first, whatever their age. The others are listed when active in the last 7 days, most recent first; older ones and test rooms (record cwd under the OS temp directory) are counted, not listed, and a garden id typed directly still reaches any of them. A row is recorded facts, not a promise; siblings of other backends are counted, not listed. The line under the list says where the sibling under the cursor has its terminal, in the placement word entwurf peer-facts prints (a place, none or ambiguous); where the terminal is wide enough and a sibling in the directories shown has a real place, each row says it too. It is a view, never searched, ordered or chosen by. Below 64x8 Enter does nothing; a bracketed paste is search text, never a choice. A sibling that is live, reserved by another process, of another backend or not provably dormant is refused and nothing is opened, never a message or a new session instead. While the sibling runs this command prints nothing; a one-line receipt follows on stdout when it has ended. EXIT: the child's own status (its exit code, or 128 + its signal) once it opened here / 4 refused, nothing opened (no terminal on a stream, the runtime not on PATH, a held lock, another backend, a live or not provably dormant sibling) / 5 failed at the launch step (the exec failed or the record moved; the text says what a reservation became) / 6 list shown, nothing chosen / 7 the list could not be shown (store, unreadable team.json or terminal) / 2 usage / 1 the resume threw; its message is printed as written (e.g. no record for that id), including the one error held back until the sibling ended",
 			receipt:
 				"run.sh `resume)` arm -> scripts/resume.ts -> pi-extensions/lib/resume-cli.ts: runResumeCli argv shape (exit 2), resumeByGardenId -> resumeInPlace(target, shared deps + productionInPlaceSeams()) (#180: the same-terminal mode for pi, pi-durable and Claude Code, each by its own dormancy contract; any other backend refused by name) -> renderResumeInPlace; exit = the child's status / 4 / 5 / 6 / 7 / 2 / 1",
+		},
+		// #183 (GLG 2026-12-09, relayed by 68bd94): the once-per-core Herdr App connection, right after
+		// resume — receipt: the run.sh `hc-app)` arm.
+		{
+			after: "  entwurf resume [<garden-id>]        # ",
+			line: "  entwurf hc-app connect --socket <path> | off | check  # #183: the Herdr App placement of a fresh call, set once per Herdr Core. Run it in a Core terminal. connect --socket <path>: from a tab of that App, names the App's control socket by its absolute path; the App must answer and show this terminal in exactly one tab, by the same admission a fresh call uses, and only then is one host-local record written for this core (keyed by the core's hello id, under $XDG_STATE_HOME/entwurf/hc-app/, else ~/.local/state/entwurf/hc-app/). From then on a fresh call from a terminal that App shows on this core asks it to open the new terminal in the tab right after the caller's, and checks that on the call itself: nothing to restart, and no agent runs this first. off: records that this core launches standalone; no App is asked. check: read-only; prints the core, this terminal's App seat, ENTWURF_HC_APP_SOCKET, the record and what a fresh call from here would do. A set ENTWURF_HC_APP_SOCKET still decides first (#182). With neither, a fresh call from a terminal an App adopted is refused before anything starts (hc-app-not-connected) and names connect and off; a terminal no App adopted launches standalone as before. Nothing here finds an App, starts or restarts anything, or edits an environment. EXIT: 0 done (check: a fresh call would launch), 3 check: it would be refused, 4 refused and nothing written, 2 usage, 1 thrown.",
+			receipt:
+				"run.sh `hc-app)` arm -> scripts/hc-app.ts -> pi-extensions/lib/hc-app-cli.ts runHcAppCli (argv shape exit 2; connect admission and record, off, read-only check) over pi-extensions/lib/hc-app-connection.ts (#183)",
 		},
 		// #160 (relayed by 9fc008, GLG approval 2026-11-13): the OpenClaw send entry and birth verb, right after
 		// remote-pair-receive — receipts: the run.sh `openclaw-send)` / `openclaw-birth)` arms.
@@ -1227,9 +1241,12 @@ const operatorCmds = [...targets].filter(([cmd, ts]) => !isDevGate(cmd) && ts.le
 	// (138 -> 122 labels, re-reviewed: no label added; the two that were debt left the debt set).
 	// OpenClaw address lookup: one new described `openclaw-address)` arm (122 -> 123 labels).
 	// Removing that exact five-line arm recovers the previous pinned dispatch bytes.
-	const REVIEWED_CASE_SHA256 = "8b3ae4447d0e8b246326f32202542e9f48e8ad17371d3730e1ccf376f098d5c7";
+	// Moved for #183: one described `hc-app)` arm after `resume)`, nothing else changed (123 -> 124 labels,
+	// re-reviewed: a described entry and outside the debt). Removing that exact eight-line arm recovers the
+	// 8b3ae444… case.
+	const REVIEWED_CASE_SHA256 = "1f4ae5652ea8ace0a7619e7ea64f94260c767fbb566182de0b5d1fe16f08f32c";
 	ok(
-		"[QK:CLI-HELP-DISPATCH-REVIEWED] S9h the case the operator labels are read from is the reviewed ce92dc7 case plus its reviewed #153, #157, #160, #151, #173, OMP-removal and OpenClaw-address amendments, byte for byte",
+		"[QK:CLI-HELP-DISPATCH-REVIEWED] S9h the case the operator labels are read from is the reviewed ce92dc7 case plus its reviewed #153, #157, #160, #151, #173, OMP-removal, OpenClaw-address and #183 amendments, byte for byte",
 		start > 0 && caseAt > start && sha256(RUN_SH.slice(caseAt, end)) === REVIEWED_CASE_SHA256,
 		"the top-level case changed: re-review its labels against ENTWURF-CLI.json and the debt below, then move the pin",
 	);

@@ -167,6 +167,7 @@
 		"../../scripts/renew-recover.ts",
 		"../../scripts/peer-facts.ts",
 		"../../scripts/resume.ts",
+		"../../scripts/hc-app.ts",
 		"../../scripts/codex-socket-path.ts",
 		"../../scripts/codex-socket-classify.ts",
 		"../../scripts/remote-pair-receive.ts",

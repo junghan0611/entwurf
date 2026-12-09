@@ -1,0 +1,161 @@
+{
+	"schemaVersion": 1,
+	"lane": "hc-app-connection",
+	"mutants": [
+		{
+			"claim": "HCF-CONN-NOT-CONNECTED-BEFORE-WRITE",
+			"title": "a seated caller on a core nobody connected launches standalone, so the person who expected the tab beside it never learns how to connect",
+			"subject": "pi-extensions/lib/hc-app-connection.ts",
+			"find": ["\tif (connection === null) return { kind: \"reject\", reason: \"hc-app-not-connected\", looked };"],
+			"replace": ["\tif (connection === null) return { kind: \"standalone\", why: \"unseated\" };"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCF-CONN-NOT-CONNECTED-BEFORE-WRITE]",
+			"signatureSource": "pi-extensions/lib/hc-fresh-call.test.ts"
+		},
+		{
+			"claim": "HCF-CONN-DEFAULT-SEAM",
+			"title": "a caller without a seam reports a place it never looked in, so a person comparing it with `check` cannot see that the two environments differ",
+			"subject": "pi-extensions/lib/hc-app-connection.ts",
+			"find": ["\t\twhere: dir ?? HC_APP_CONNECTION_NOWHERE,"],
+			"replace": ["\t\twhere: HC_APP_CONNECTION_NOWHERE,"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCF-CONN-DEFAULT-SEAM]",
+			"signatureSource": "pi-extensions/lib/hc-fresh-call.test.ts"
+		},
+		{
+			"claim": "HCF-CONN-CHOSEN-STANDALONE",
+			"title": "a core recorded standalone with `off` still refuses its seated callers, so choosing standalone changes nothing",
+			"subject": "pi-extensions/lib/hc-app-connection.ts",
+			"find": ["\tif (connection.mode === \"standalone\") return { kind: \"standalone\", why: \"chosen\" };"],
+			"replace": [
+				"\tif (connection.mode === \"standalone\") return { kind: \"reject\", reason: \"hc-app-not-connected\" };"
+			],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCF-CONN-CHOSEN-STANDALONE]",
+			"signatureSource": "pi-extensions/lib/hc-fresh-call.test.ts"
+		},
+		{
+			"claim": "HCF-CONN-CONNECTED-PLACES",
+			"title": "a placement asked of the connected App is reported as named by ENTWURF_HC_APP_SOCKET, so the receipt points the person at a variable they never set",
+			"subject": "pi-extensions/lib/hc-fresh-call.ts",
+			"find": ["\t\t\t\t\tasked = { socketPath: decided.socketPath, source: \"connected\" };"],
+			"replace": ["\t\t\t\t\tasked = { socketPath: decided.socketPath, source: \"env\" };"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCF-CONN-CONNECTED-PLACES]",
+			"signatureSource": "pi-extensions/lib/hc-fresh-call.test.ts"
+		},
+		{
+			"claim": "HCF-CONN-CONNECTED-REFUSED",
+			"title": "a connected App whose socket is gone is asked anyway instead of refused before the write",
+			"subject": "pi-extensions/lib/hc-app-connection.ts",
+			"find": ["\tif (kind !== \"socket\") {"],
+			"replace": ["\tif (kind === \"other\") {"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCF-CONN-CONNECTED-REFUSED]",
+			"signatureSource": "pi-extensions/lib/hc-fresh-call.test.ts"
+		},
+		{
+			"claim": "HCF-CONN-ENV-FIRST",
+			"title": "a set ENTWURF_HC_APP_SOCKET is passed over for the per-core record, so #182's explicit variable stops deciding",
+			"subject": "pi-extensions/lib/hc-fresh-call.ts",
+			"find": ["\t\tendpoint.mode === \"app\""],
+			"replace": ["\t\tendpoint.mode === \"app\" && callerTerminal === \"\""],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCF-CONN-ENV-FIRST]",
+			"signatureSource": "pi-extensions/lib/hc-fresh-call.test.ts"
+		},
+		{
+			"claim": "HCAC-DECIDE",
+			"title": "the record is read for a caller no App adopted, so a plain Core launch depends on, and can be refused by, a file it never needed",
+			"subject": "pi-extensions/lib/hc-app-connection.ts",
+			"find": [
+				"\tif (readHcCallerSeat(input.callerRecord) === null) return { kind: \"standalone\", why: \"unseated\" };",
+				"\tconst read = deps.read(input.core.id);"
+			],
+			"replace": [
+				"\tconst read = deps.read(input.core.id);",
+				"\tif (readHcCallerSeat(input.callerRecord) === null) return { kind: \"standalone\", why: \"unseated\" };"
+			],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCAC-DECIDE]",
+			"signatureSource": "pi-extensions/lib/hc-app-connection.test.ts"
+		},
+		{
+			"claim": "HCAC-DECIDE-APP",
+			"title": "a connected App that does not show the caller is reported as showing it in more than one tab, so the person is sent after the wrong fault",
+			"subject": "pi-extensions/lib/hc-app-connection.ts",
+			"find": [
+				"\t\t\treturn { kind: \"reject\", reason: \"hc-app-connected-not-shown\", ...reportedOf(admitted.reported) };"
+			],
+			"replace": [
+				"\t\t\treturn { kind: \"reject\", reason: \"hc-app-connected-ambiguous\", ...reportedOf(admitted.reported) };"
+			],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCAC-DECIDE-APP]",
+			"signatureSource": "pi-extensions/lib/hc-app-connection.test.ts"
+		},
+		{
+			"claim": "HCAC-STORE-ROUNDTRIP",
+			"title": "the record is written readable by every user on the host",
+			"subject": "pi-extensions/lib/hc-app-connection.ts",
+			"find": ["\t\t0o600,"],
+			"replace": ["\t\t0o644,"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCAC-STORE-ROUNDTRIP]",
+			"signatureSource": "pi-extensions/lib/hc-app-connection.test.ts"
+		},
+		{
+			"claim": "HCAC-STORE-REFUSES",
+			"title": "a record naming another core is taken for this one, so a wiped or copied core inherits an App it never showed",
+			"subject": "pi-extensions/lib/hc-app-connection.ts",
+			"find": ["\tif (raw.coreId !== coreId) return \"it names another core\";"],
+			"replace": ["\tif (raw.coreId !== coreId && coreId === \"\") return \"it names another core\";"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCAC-STORE-REFUSES]",
+			"signatureSource": "pi-extensions/lib/hc-app-connection.test.ts"
+		},
+		{
+			"claim": "HCAC-DIR",
+			"title": "a relative XDG_STATE_HOME is used as is, so the record lands wherever the process happens to run",
+			"subject": "pi-extensions/lib/hc-app-connection.ts",
+			"find": ["\tif (xdg !== \"\" && path.isAbsolute(xdg)) return path.join(xdg, \"entwurf\", \"hc-app\");"],
+			"replace": ["\tif (xdg !== \"\") return path.join(xdg, \"entwurf\", \"hc-app\");"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCAC-DIR]",
+			"signatureSource": "pi-extensions/lib/hc-app-connection.test.ts"
+		},
+		{
+			"claim": "HCAPP-CLI-CONNECT",
+			"title": "connect records an App that did not show this terminal",
+			"subject": "pi-extensions/lib/hc-app-cli.ts",
+			"find": ["\tif (!admitted.ok) {"],
+			"replace": ["\tif (!admitted.ok && callerTerminal === \"\") {"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCAPP-CLI-CONNECT]",
+			"signatureSource": "pi-extensions/lib/hc-app-cli.test.ts"
+		},
+		{
+			"claim": "HCAPP-CLI-OFF-CHECK",
+			"title": "check says a refused fresh call would launch",
+			"subject": "pi-extensions/lib/hc-app-cli.ts",
+			"find": ["\treturn verdict.launches ? 0 : 3;"],
+			"replace": ["\treturn 0;"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCAPP-CLI-OFF-CHECK]",
+			"signatureSource": "pi-extensions/lib/hc-app-cli.test.ts"
+		}
+	]
+}

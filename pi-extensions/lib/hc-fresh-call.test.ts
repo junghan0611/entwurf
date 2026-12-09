@@ -31,6 +31,7 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { CALLBACK_NONCE_ENV, CALLBACK_TARGET_ENV } from "./callback-env.ts";
 import { composeBackendArgs, composeFreshCallPrompt } from "./fresh-call-composition.ts";
+import { type HcAppConnection, type HcAppConnectionDeps, writeHcAppConnection } from "./hc-app-connection.ts";
 import { HC_APP_SOCKET_ENV, type HcAppDeps } from "./hc-app-placement.ts";
 import {
 	chooseHcFreshCwd,
@@ -59,11 +60,14 @@ fs.mkdirSync(BIN);
 for (const name of ["pi", "claude"]) fs.writeFileSync(path.join(BIN, name), "#!/bin/sh\n", { mode: 0o755 });
 
 const SOCKET = "/run/user/1000/herdr-core/default.sock";
-const ENV: NodeJS.ProcessEnv = { HC_TERMINAL_ID: "t7", HC_TERMINAL_SOCKET: SOCKET, PATH: BIN };
+// #183: a private state root, so a call that takes the production connection seam reads this, never the
+// operator's own records; with the fake core id below no real record could match either.
+const STATE = path.join(TMP, "state");
+const ENV: NodeJS.ProcessEnv = { HC_TERMINAL_ID: "t7", HC_TERMINAL_SOCKET: SOCKET, PATH: BIN, XDG_STATE_HOME: STATE };
 const NAME = "entwurf-fresh-0123456789abcdef";
 const NONCE = "mux-fresh-call-0123456789abcdef01234567";
 const CALLER = "20261014T212756-68bd94";
-const CORE = { id: "96a4987dcca010b410faac93b2d0607c", name: "oracle" };
+const CORE = { id: "0000000000000000000000000000c183", name: "oracle" };
 const LAYOUT = { root: path.join(TMP, "pkg") } as PiDurablePackageLayout;
 const TASK = "line one\nline two — with a tab\there";
 
@@ -200,6 +204,48 @@ const NO_APP: HcAppDeps = {
 		throw new Error("App sleep reached");
 	},
 };
+
+// ── a #183 per-core connection seam ──
+/** A connection seam that must never be read. */
+const NO_CONNECTIONS: HcAppConnectionDeps = {
+	read: () => {
+		throw new Error("connection record read");
+	},
+	where: "never read",
+};
+const FIXTURE_WHERE = "/fixture/state/entwurf/hc-app";
+function connections(connection: HcAppConnection | null | { unreadable: string }): {
+	deps: HcAppConnectionDeps;
+	reads: string[];
+} {
+	const reads: string[] = [];
+	return {
+		reads,
+		deps: {
+			read: (coreId) => {
+				reads.push(coreId);
+				return connection !== null && "unreadable" in connection
+					? { ok: false, reported: connection.unreadable }
+					: { ok: true, connection };
+			},
+			where: FIXTURE_WHERE,
+		},
+	};
+}
+const CONNECTED: HcAppConnection = {
+	mode: "app",
+	appSocket: APP_SOCKET,
+	coreId: CORE.id,
+	coreName: CORE.name,
+	recordedAt: "2026-12-09T12:40:00.000Z",
+};
+const CHOSEN_STANDALONE: HcAppConnection = {
+	mode: "standalone",
+	coreId: CORE.id,
+	coreName: CORE.name,
+	recordedAt: "2026-12-09T12:40:00.000Z",
+};
+const LOOKED = `core oracle (${CORE.id}), under ${FIXTURE_WHERE}`;
 
 describe("hc-fresh-call", () => {
 	it("[QK:HCF-CONTEXT-NO-FALLBACK] a missing or malformed hc context refuses with zero requests", async () => {
@@ -526,7 +572,8 @@ describe("hc-fresh-call", () => {
 			{ ...ENV, HERDR_APP_HOME: "/home/op/.config/herdr-app" },
 		]) {
 			const core = scripted(LAUNCHES);
-			const result = await hcFreshCall(pi, env, NONCE, core.deps, NAME, NO_APP);
+			// An unseated caller reads no #183 connection record either.
+			const result = await hcFreshCall(pi, env, NONCE, core.deps, NAME, NO_APP, NO_CONNECTIONS);
 			expect(result).toEqual(base);
 			expect(core.requests).toEqual(baseline.requests);
 			expect("labels" in runParams(core.requests)).toBe(false);
@@ -595,6 +642,7 @@ describe("hc-fresh-call", () => {
 		const result = await hcFreshCall(pi, APP_ENV, NONCE, core.deps, NAME, appSide.deps);
 		expect(result.ok && result.receipt.app).toEqual({
 			socketPath: APP_SOCKET,
+			source: "env",
 			seat: { space: SP, tab: TA },
 			placement: {
 				outcome: "adjacent",
@@ -673,6 +721,144 @@ describe("hc-fresh-call", () => {
 		expect(driftApp.requests.length).toBe(1);
 	});
 
+	// ── #183: the App connected for the caller's own core, when ENTWURF_HC_APP_SOCKET is unset ──
+
+	it("[QK:HCF-CONN-NOT-CONNECTED-BEFORE-WRITE] a seated caller on a core with no connection is refused before spawn", async () => {
+		for (const env of [ENV, { ...ENV, [HC_APP_SOCKET_ENV]: "" }]) {
+			const core = scripted([HELLO, CALLER_SEATED]);
+			const records = connections(null);
+			const result = await hcFreshCall(pi, env, NONCE, core.deps, NAME, NO_APP, records.deps);
+			expect(result).toEqual({ ok: false, reason: "hc-app-not-connected", looked: LOOKED });
+			// The core's two reads only; the record is looked up by the id that core answered with.
+			expect(core.requests.map((r) => r.method)).toEqual(["hello", "terminal.get"]);
+			expect(records.reads).toEqual([CORE.id]);
+			const text = renderHcFreshCall(result).text;
+			expect(text.includes("entwurf hc-app connect --socket")).toBe(true);
+			expect(text.includes("entwurf hc-app off")).toBe(true);
+			expect(text.endsWith("No terminal was created.")).toBe(true);
+			// Where this caller looked, so a person can compare it with `entwurf hc-app check` in a shell.
+			expect(text.includes(`this caller looked for the record of ${LOOKED}`)).toBe(true);
+		}
+		// A record that cannot be read refuses too; nothing falls back.
+		const core = scripted([HELLO, CALLER_SEATED]);
+		expect(
+			await hcFreshCall(
+				pi,
+				ENV,
+				NONCE,
+				core.deps,
+				NAME,
+				NO_APP,
+				connections({ unreadable: "x.json: a symbolic link" }).deps,
+			),
+		).toEqual({
+			ok: false,
+			reason: "hc-app-connection-unreadable",
+			reported: "x.json: a symbolic link",
+			looked: LOOKED,
+		});
+		expect(core.requests.map((r) => r.method)).toEqual(["hello", "terminal.get"]);
+	});
+
+	it("[QK:HCF-CONN-DEFAULT-SEAM] without a seam the call reads the state root its own environment names, and says so", async () => {
+		// Nothing kept under the private root: refused, naming that root.
+		const empty = scripted([HELLO, CALLER_SEATED]);
+		const refused = await hcFreshCall(pi, ENV, NONCE, empty.deps, NAME, NO_APP);
+		expect(refused).toEqual({
+			ok: false,
+			reason: "hc-app-not-connected",
+			looked: `core oracle (${CORE.id}), under ${path.join(STATE, "entwurf", "hc-app")}`,
+		});
+		// `off` kept under another private root is what that environment reads: standalone, as an unseated launch.
+		const chosenRoot = path.join(TMP, "state-chosen");
+		writeHcAppConnection(path.join(chosenRoot, "entwurf", "hc-app"), CHOSEN_STANDALONE);
+		const baseline = scripted(LAUNCHES);
+		await hcFreshCall(pi, ENV, NONCE, baseline.deps, NAME, NO_APP, NO_CONNECTIONS);
+		const chosen = scripted([HELLO, CALLER_SEATED, (r) => echoOf(r)]);
+		const launched = await hcFreshCall(pi, { ...ENV, XDG_STATE_HOME: chosenRoot }, NONCE, chosen.deps, NAME, NO_APP);
+		expect(launched.ok && launched.receipt.app).toBe(undefined);
+		expect(runParams(chosen.requests)).toEqual(runParams(baseline.requests));
+	});
+
+	it("[QK:HCF-CONN-CHOSEN-STANDALONE] a core recorded standalone launches a seated caller exactly as an unseated one", async () => {
+		const baseline = scripted(LAUNCHES);
+		await hcFreshCall(pi, ENV, NONCE, baseline.deps, NAME, NO_APP, NO_CONNECTIONS);
+		const core = scripted([HELLO, CALLER_SEATED, (r) => echoOf(r)]);
+		const result = await hcFreshCall(pi, ENV, NONCE, core.deps, NAME, NO_APP, connections(CHOSEN_STANDALONE).deps);
+		expect(result.ok && result.receipt.app).toBe(undefined);
+		expect(runParams(core.requests)).toEqual(runParams(baseline.requests));
+		expect("labels" in runParams(core.requests)).toBe(false);
+		expect(renderHcFreshCall(result).text.includes("Herdr App")).toBe(false);
+	});
+
+	it("[QK:HCF-CONN-CONNECTED-PLACES] a connected core asks its App exactly as the named one, and says how it was named", async () => {
+		const run = async (env: NodeJS.ProcessEnv, records: HcAppConnectionDeps) => {
+			const core = scripted([HELLO, CALLER_SEATED, LABELLED_ECHO]);
+			const appSide = appScripted([SEATED_LS, ADOPTED_LS, MOVE_OK, MOVED_LS]);
+			const result = await hcFreshCall(pi, env, NONCE, core.deps, NAME, appSide.deps, records);
+			return { result, core: core.requests, app: appSide.requests };
+		};
+		const named = await run(APP_ENV, NO_CONNECTIONS);
+		const connected = await run(ENV, connections(CONNECTED).deps);
+		expect(connected.core).toEqual(named.core);
+		expect(connected.app).toEqual(named.app);
+		expect(runParams(connected.core).labels).toEqual({ "herdr.space": SP });
+		if (!named.result.ok || !connected.result.ok) throw new Error("both launches should stand");
+		expect(named.result.receipt.app?.source).toBe("env");
+		expect(connected.result.receipt).toEqual({
+			...named.result.receipt,
+			app: { ...named.result.receipt.app, source: "connected" },
+		});
+		expect(connected.result.receipt.app?.placement.outcome).toBe("adjacent");
+		const text = renderHcFreshCall(connected.result).text;
+		expect(text.includes(`Herdr App (connected for this core by \`entwurf hc-app connect\`: ${APP_SOCKET}):`)).toBe(
+			true,
+		);
+		expect(text.includes(HC_APP_SOCKET_ENV)).toBe(false);
+	});
+
+	it("[QK:HCF-CONN-CONNECTED-REFUSED] a connected App that is gone, silent or not the caller's refuses with no write", async () => {
+		const gone = scripted([HELLO, CALLER_SEATED]);
+		const goneApp = appScripted([], "absent");
+		expect(await hcFreshCall(pi, ENV, NONCE, gone.deps, NAME, goneApp.deps, connections(CONNECTED).deps)).toEqual({
+			ok: false,
+			reason: "hc-app-connected-unavailable",
+			reported: "no such path",
+		});
+		expect(goneApp.requests).toEqual([]);
+		for (const [appReply, expected] of [
+			[listing(tabOf(TA, [["t9", null]])), { reason: "hc-app-connected-not-shown" }],
+			[
+				{ kind: "connect-failed", code: "ECONNREFUSED" },
+				{ reason: "hc-app-connected-unavailable", reported: "connect-failed: ECONNREFUSED" },
+			],
+			[listing(tabOf(TA, [["t7", null]]), tabOf(TA, [["t7", null]])), { reason: "hc-app-connected-ambiguous" }],
+		] as [HcSocketOutcome, Record<string, string>][]) {
+			const core = scripted([HELLO, CALLER_SEATED]);
+			const appSide = appScripted([appReply]);
+			const result = await hcFreshCall(pi, ENV, NONCE, core.deps, NAME, appSide.deps, connections(CONNECTED).deps);
+			expect(result).toMatchObject({ ok: false, ...expected });
+			expect(core.requests.map((r) => r.method)).toEqual(["hello", "terminal.get"]);
+			expect(appSide.requests.length).toBe(1);
+			expect(renderHcFreshCall(result).text.endsWith("No terminal was created.")).toBe(true);
+		}
+	});
+
+	it("[QK:HCF-CONN-ENV-FIRST] a set ENTWURF_HC_APP_SOCKET decides alone; no connection record is read", async () => {
+		const core = scripted([]);
+		const appSide = appScripted([], "absent");
+		expect(await hcFreshCall(pi, APP_ENV, NONCE, core.deps, NAME, appSide.deps, NO_CONNECTIONS)).toEqual({
+			ok: false,
+			reason: "hc-app-endpoint-unavailable",
+			reported: "no such path",
+		});
+		const unseated = scripted([HELLO, CALLER_LIVE]);
+		expect(await hcFreshCall(pi, APP_ENV, NONCE, unseated.deps, NAME, appScripted([]).deps, NO_CONNECTIONS)).toEqual({
+			ok: false,
+			reason: "hc-app-caller-unseated",
+		});
+	});
+
 	it("[QK:HCF-NO-OTHER-RAIL] the module imports no mux, tmux, herdr or delivery module and runs no process", () => {
 		const src = fs.readFileSync(path.join(import.meta.dirname, "hc-fresh-call.ts"), "utf8");
 		const imports = [...src.matchAll(/^import .* from "([^"]+)";$/gm), ...src.matchAll(/^} from "([^"]+)";$/gm)].map(
@@ -682,6 +868,7 @@ describe("hc-fresh-call", () => {
 			[
 				"./callback-env.ts",
 				"./fresh-call-composition.ts",
+				"./hc-app-connection.ts",
 				"./hc-app-placement.ts",
 				"./hc-launch.ts",
 				"./pi-durable-fresh-preflight.ts",

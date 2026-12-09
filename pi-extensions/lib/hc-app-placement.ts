@@ -12,8 +12,9 @@
  * App shows THIS launch, move once, read back.
  *
  * THE OPERATOR NAMES THE APP, AND ONLY THE OPERATOR. `ENTWURF_HC_APP_SOCKET=<absolute path>` names one
- * local App control socket (`$HERDR_APP_HOME/herdr-app.sock`). Unset or empty, the fresh call is
- * byte-for-byte the standalone one. Nothing derives it: not the App's default home, not the caller's
+ * local App control socket (`$HERDR_APP_HOME/herdr-app.sock`). Unset or empty, the App a person
+ * connected to the caller's core with `entwurf hc-app connect` decides instead (#183,
+ * `hc-app-connection.ts`), and an unseated caller is byte-for-byte the standalone launch. Nothing derives it: not the App's default home, not the caller's
  * env (the App passes its terminals no home, `[herdr-app hc.rs:531]`), not cwd, not a caller argument.
  * A named path that cannot be used refuses the call; it never falls back to a standalone launch.
  *

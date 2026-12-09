@@ -451,12 +451,13 @@ export type HcRunResult =
 
 /**
  * A verb's own pre-write admission (#182: the fresh call's App seat). It runs after the core has
- * admitted the caller's terminal and before the one write, sees that terminal's record as the core
- * reported it, and either refuses — nothing has been written yet — or supplies the labels the write
+ * admitted the caller's terminal and before the one write, sees that terminal's record and the core
+ * (its hello id and name) as the core reported them, and either refuses — nothing has been written yet — or supplies the labels the write
  * carries. It is the only way labels enter a launch.
  */
 export type HcCallerAdmission<R extends string> = (
 	callerRecord: Readonly<Record<string, unknown>>,
+	core: HcCore,
 ) => Promise<
 	| { readonly ok: true; readonly labels?: Readonly<Record<string, string>> }
 	| { readonly ok: false; readonly reason: R; readonly reported?: string }
@@ -466,27 +467,22 @@ function labelsEchoed(echoed: unknown, asked: Readonly<Record<string, string>>):
 	return isRecord(echoed) && Object.entries(asked).every(([key, value]) => echoed[key] === value);
 }
 
+/** The caller's own terminal as its own core reports it, and that core. */
+export type HcCallerRead =
+	| { readonly ok: true; readonly core: HcCore; readonly callerRecord: Readonly<Record<string, unknown>> }
+	| Exclude<HcRunResult, { readonly ok: true }>;
+
 /**
- * The part of an hc launch that does not know which lifecycle verb asked: the two reads that admit
- * the inherited context, the ONE write, and the echo. Same-id resume (below) and fresh call
- * (`hc-fresh-call.ts`, #181) differ only in the argv, cwd, env and name they hand it, and in the
- * optional admission a fresh call's App placement adds (#182).
+ * The two reads that admit the inherited context, and nothing else: who answers on the caller's own
+ * socket (its generation and its core), and that core's record of the caller's terminal, which must
+ * be live at the address the context names. They write nothing. A launch makes them before its one
+ * write; `entwurf hc-app` (#183) makes them alone. `name` only prefixes the request ids.
  */
-export async function hcRunOnCallerCore<R extends string = never>(
-	context: HcContext,
-	params: HcRunRequest,
-	deps: Pick<HcLaunchDeps, "socket">,
-	admit?: HcCallerAdmission<R>,
-): Promise<HcRunResult | { readonly ok: false; readonly reason: R; readonly reported?: string }> {
-	const { callerTerminal, socketPath } = context;
-	const { argv, env: launchEnv, name } = params;
-	// An exec argv or environment value cannot carry NUL; refused while it is still free.
-	if (argv.some((a) => a.includes("\0")) || Object.values(launchEnv).some((v) => v.includes("\0"))) {
-		return { ok: false, reason: "hc-argv-nul" };
-	}
-
-	const call = deps.socket(socketPath);
-
+export async function hcReadCallerOnCore(
+	callerTerminal: string,
+	call: HcSocketCall,
+	name: string,
+): Promise<HcCallerRead> {
 	// Read 1: who answers on this socket, and does it speak the generation this rail was read against?
 	const helloId = `${name}:hello`;
 	const helloOutcome = await call(buildHcHelloPacket(helloId), HC_READ_TIMEOUT_MS);
@@ -548,11 +544,37 @@ export async function hcRunOnCallerCore<R extends string = never>(
 	}
 	if (got.result.address !== callerTerminal) return { ok: false, reason: "hc-caller-terminal-drift" };
 	if (got.result.state !== "live") return { ok: false, reason: "hc-caller-terminal-not-live" };
+	return { ok: true, core, callerRecord: got.result };
+}
+
+/**
+ * The part of an hc launch that does not know which lifecycle verb asked: the two reads that admit
+ * the inherited context, the ONE write, and the echo. Same-id resume (below) and fresh call
+ * (`hc-fresh-call.ts`, #181) differ only in the argv, cwd, env and name they hand it, and in the
+ * optional admission a fresh call's App placement adds (#182).
+ */
+export async function hcRunOnCallerCore<R extends string = never>(
+	context: HcContext,
+	params: HcRunRequest,
+	deps: Pick<HcLaunchDeps, "socket">,
+	admit?: HcCallerAdmission<R>,
+): Promise<HcRunResult | { readonly ok: false; readonly reason: R; readonly reported?: string }> {
+	const { callerTerminal, socketPath } = context;
+	const { argv, env: launchEnv, name } = params;
+	// An exec argv or environment value cannot carry NUL; refused while it is still free.
+	if (argv.some((a) => a.includes("\0")) || Object.values(launchEnv).some((v) => v.includes("\0"))) {
+		return { ok: false, reason: "hc-argv-nul" };
+	}
+
+	const call = deps.socket(socketPath);
+	const read = await hcReadCallerOnCore(callerTerminal, call, name);
+	if (!read.ok) return read;
+	const { core } = read;
 
 	// The verb's own admission, still before anything is written. Its labels are the only ones sent.
 	let labels: Readonly<Record<string, string>> | undefined;
 	if (admit !== undefined) {
-		const admitted = await admit(got.result);
+		const admitted = await admit(read.callerRecord, core);
 		if (!admitted.ok) return admitted;
 		labels = admitted.labels;
 	}
