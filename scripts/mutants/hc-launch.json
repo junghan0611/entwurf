@@ -113,8 +113,12 @@
 			"claim": "HCL-ECHO-DRIFT-LEFT-OPEN",
 			"title": "a kept terminal passes the echo check, so a launch the core will bring back as a shell after a restart is reported as the citizen's launch",
 			"subject": "pi-extensions/lib/hc-launch.ts",
-			"find": ["\t\tterminal.keep !== false ||"],
-			"replace": ["\t\tterminal.keep === undefined ||"],
+			"find": [
+				"\tconst keepDrift = labels === undefined ? terminal.keep !== false : typeof terminal.keep !== \"boolean\";"
+			],
+			"replace": [
+				"\tconst keepDrift = labels === undefined ? terminal.keep === undefined : typeof terminal.keep !== \"boolean\";"
+			],
 			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
 			"timeoutSeconds": 120,
 			"signature": "[QK:HCL-ECHO-DRIFT-LEFT-OPEN]",
@@ -164,6 +168,17 @@
 			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
 			"timeoutSeconds": 120,
 			"signature": "[QK:HCL-NO-TYPING-NO-KILL]",
+			"signatureSource": "pi-extensions/lib/hc-launch.test.ts"
+		},
+		{
+			"claim": "HCL-ADMISSION-BEFORE-WRITE",
+			"title": "the label echo is not checked, so a launch whose labels the core dropped is reported as placed in the caller's space",
+			"subject": "pi-extensions/lib/hc-launch.ts",
+			"find": ["\t\t(labels !== undefined && !labelsEchoed(terminal.labels, labels)) ||"],
+			"replace": ["\t\t(labels !== undefined && labels === null) ||"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCL-ADMISSION-BEFORE-WRITE]",
 			"signatureSource": "pi-extensions/lib/hc-launch.test.ts"
 		}
 	]

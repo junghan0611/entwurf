@@ -141,6 +141,60 @@
 			"timeoutSeconds": 120,
 			"signature": "[QK:HCF-NO-OTHER-RAIL]",
 			"signatureSource": "pi-extensions/lib/hc-fresh-call.test.ts"
+		},
+		{
+			"claim": "HCF-APP-STANDALONE-UNCHANGED",
+			"title": "the fresh call reads the App's own home as the endpoint, so a launch without the operator's variable asks an App anyway",
+			"subject": "pi-extensions/lib/hc-fresh-call.ts",
+			"find": ["\tconst endpoint = resolveHcAppEndpoint(env, appDeps.probe);"],
+			"replace": [
+				"\tconst endpoint = resolveHcAppEndpoint({ ...env, ENTWURF_HC_APP_SOCKET: env.ENTWURF_HC_APP_SOCKET || env.HERDR_APP_HOME }, appDeps.probe);"
+			],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCF-APP-STANDALONE-UNCHANGED]",
+			"signatureSource": "pi-extensions/lib/hc-fresh-call.test.ts"
+		},
+		{
+			"claim": "HCF-APP-REFUSED-BEFORE-WRITE",
+			"title": "only a malformed endpoint refuses, so a named App that is not there falls back to a standalone launch nobody asked for",
+			"subject": "pi-extensions/lib/hc-fresh-call.ts",
+			"find": [
+				"\tif (endpoint.mode === \"reject\") return { ok: false, reason: endpoint.reason, reported: endpoint.reported };"
+			],
+			"replace": [
+				"\tif (endpoint.mode === \"reject\" && endpoint.reason === \"hc-app-socket-malformed\")",
+				"\t\treturn { ok: false, reason: endpoint.reason, reported: endpoint.reported };"
+			],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCF-APP-REFUSED-BEFORE-WRITE]",
+			"signatureSource": "pi-extensions/lib/hc-fresh-call.test.ts"
+		},
+		{
+			"claim": "HCF-APP-ONE-LABELLED-WRITE",
+			"title": "the App is admitted and labelled but never watched, so the sibling stays at the end of the space and the receipt says nothing of it",
+			"subject": "pi-extensions/lib/hc-fresh-call.ts",
+			"find": ["\tif (endpoint.mode === \"app\") {"],
+			"replace": ["\tif (endpoint.mode === \"app\" && name === \"\") {"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCF-APP-ONE-LABELLED-WRITE]",
+			"signatureSource": "pi-extensions/lib/hc-fresh-call.test.ts"
+		},
+		{
+			"claim": "HCF-APP-LAUNCH-STANDS",
+			"title": "an App that never showed the sibling turns the launch into a refusal, so a running sibling is reported as never opened",
+			"subject": "pi-extensions/lib/hc-fresh-call.ts",
+			"find": ["\t\tapp = { socketPath: endpoint.socketPath, seat, placement };"],
+			"replace": [
+				"\t\tif (placement.outcome === \"unbound\") return { ok: false, reason: \"hc-app-caller-not-shown\" };",
+				"\t\tapp = { socketPath: endpoint.socketPath, seat, placement };"
+			],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCF-APP-LAUNCH-STANDS]",
+			"signatureSource": "pi-extensions/lib/hc-fresh-call.test.ts"
 		}
 	]
 }

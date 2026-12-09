@@ -1,0 +1,179 @@
+{
+	"schemaVersion": 1,
+	"lane": "hc-app-placement",
+	"mutants": [
+		{
+			"claim": "HCA-ENDPOINT-EXPLICIT",
+			"title": "an unset endpoint is derived from the App's own home, so a sibling the operator never asked to place goes to whichever App that path happens to name",
+			"subject": "pi-extensions/lib/hc-app-placement.ts",
+			"find": ["\tconst named = env[HC_APP_SOCKET_ENV] ?? \"\";"],
+			"replace": [
+				"\tconst named = env[HC_APP_SOCKET_ENV] || (env.HERDR_APP_HOME ? `${env.HERDR_APP_HOME}/herdr-app.sock` : \"\");"
+			],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCA-ENDPOINT-EXPLICIT]",
+			"signatureSource": "pi-extensions/lib/hc-app-placement.test.ts"
+		},
+		{
+			"claim": "HCA-LISTING-SHAPE",
+			"title": "a tab without a selection flag is read as a tab, so a listing of another shape is taken for the App's view",
+			"subject": "pi-extensions/lib/hc-app-placement.ts",
+			"find": [
+				"\tif (!isRecord(value) || typeof value.id !== \"string\" || typeof value.active !== \"boolean\") return null;"
+			],
+			"replace": ["\tif (!isRecord(value) || typeof value.id !== \"string\") return null;"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCA-LISTING-SHAPE]",
+			"signatureSource": "pi-extensions/lib/hc-app-placement.test.ts"
+		},
+		{
+			"claim": "HCA-CALLER-SEAT-TUPLE",
+			"title": "a remote machine's space is searched for the caller's seat, so another core's tab that carries the same ids is taken for the caller's",
+			"subject": "pi-extensions/lib/hc-app-placement.ts",
+			"find": ["\t\tif (space.machine !== null || space.id !== seat.space) continue;"],
+			"replace": ["\t\tif (space.id !== seat.space) continue;"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCA-CALLER-SEAT-TUPLE]",
+			"signatureSource": "pi-extensions/lib/hc-app-placement.test.ts"
+		},
+		{
+			"claim": "HCA-BIND-BY-THIS-LAUNCH",
+			"title": "the launch is recognised by its address alone, so any terminal that happens to be called t15 is moved as this sibling",
+			"subject": "pi-extensions/lib/hc-app-placement.ts",
+			"find": ["\t\t\tif (tab.terminals.some((t) => t.terminal === terminal && t.name === name)) {"],
+			"replace": ["\t\t\tif (tab.terminals.some((t) => t.terminal === terminal)) {"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCA-BIND-BY-THIS-LAUNCH]",
+			"signatureSource": "pi-extensions/lib/hc-app-placement.test.ts"
+		},
+		{
+			"claim": "HCA-MOVE-INDEX-ORACLE",
+			"title": "the move index ignores the App's remove-then-insert, so a tab that starts before the caller's lands one place too far",
+			"subject": "pi-extensions/lib/hc-app-placement.ts",
+			"find": ["\treturn launchedIndex < callerIndex ? callerIndex : callerIndex + 1;"],
+			"replace": ["\treturn callerIndex + 1;"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCA-MOVE-INDEX-ORACLE]",
+			"signatureSource": "pi-extensions/lib/hc-app-placement.test.ts"
+		},
+		{
+			"claim": "HCA-ADMISSION-LABELS",
+			"title": "the admission also hands the caller's tab id to the write, so the launch carries a label the App would read as a placement of its own",
+			"subject": "pi-extensions/lib/hc-app-placement.ts",
+			"find": ["\treturn { ok: true, seat, labels: { [HC_APP_SPACE_LABEL]: seat.space } };"],
+			"replace": [
+				"\treturn { ok: true, seat, labels: { [HC_APP_SPACE_LABEL]: seat.space, [HC_APP_TAB_LABEL]: seat.tab } };"
+			],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCA-ADMISSION-LABELS]",
+			"signatureSource": "pi-extensions/lib/hc-app-placement.test.ts"
+		},
+		{
+			"claim": "HCA-ONE-MOVE-AFTER-BIND",
+			"title": "a launch already right after the caller's is moved anyway, so a second App write is spent where none was needed",
+			"subject": "pi-extensions/lib/hc-app-placement.ts",
+			"find": ["\tif (view.index === view.callerIndex + 1) {"],
+			"replace": ["\tif (view.index === view.callerIndex + 1 && view.index < 0) {"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCA-ONE-MOVE-AFTER-BIND]",
+			"signatureSource": "pi-extensions/lib/hc-app-placement.test.ts"
+		},
+		{
+			"claim": "HCA-READBACK-DECIDES",
+			"title": "any read that shows the launch counts as the placement, so a move the App answered but never applied is reported as adjacent",
+			"subject": "pi-extensions/lib/hc-app-placement.ts",
+			"find": [
+				"\t\treturn now.kind === \"seen\" && now.tab === view.tab && now.index === now.callerIndex + 1 ? world : undefined;"
+			],
+			"replace": ["\t\treturn now.kind === \"seen\" ? world : undefined;"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCA-READBACK-DECIDES]",
+			"signatureSource": "pi-extensions/lib/hc-app-placement.test.ts"
+		},
+		{
+			"claim": "HCA-NO-OTHER-WRITE",
+			"title": "the read becomes a status request, a second App verb the contract never names",
+			"subject": "pi-extensions/lib/hc-app-placement.ts",
+			"find": ["export const HC_APP_LS_PACKET = `${JSON.stringify({ ls: true })}\\n`;"],
+			"replace": ["export const HC_APP_LS_PACKET = `${JSON.stringify({ status: true })}\\n`;"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCA-NO-OTHER-WRITE]",
+			"signatureSource": "pi-extensions/lib/hc-app-placement.test.ts"
+		},
+		{
+			"claim": "HCA-SHARED-TAB-NOT-MOVED",
+			"title": "a tab that holds other terminals passes as the launch's own, so moving it drags a pane the user put there along with the sibling",
+			"subject": "pi-extensions/lib/hc-app-placement.ts",
+			"find": ["\tif (own.terminals.length !== 1) {"],
+			"replace": ["\tif (own.terminals.length < 1) {"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCA-SHARED-TAB-NOT-MOVED]",
+			"signatureSource": "pi-extensions/lib/hc-app-placement.test.ts"
+		},
+		{
+			"claim": "HCA-SEAT-RECHECKED",
+			"title": "the caller's tab is found by its id alone, so a tab the caller has left still counts as the place to open beside",
+			"subject": "pi-extensions/lib/hc-app-placement.ts",
+			"find": ["\t\t(t) => t.id === input.seat.tab && t.terminals.some((x) => x.terminal === input.callerTerminal),"],
+			"replace": ["\t\t(t) => t.id === input.seat.tab,"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCA-SEAT-RECHECKED]",
+			"signatureSource": "pi-extensions/lib/hc-app-placement.test.ts"
+		},
+		{
+			"claim": "HCA-PHASE-DEADLINE",
+			"title": "a listing that arrives after its window closed is still judged, so a launch seen too late is moved anyway",
+			"subject": "pi-extensions/lib/hc-app-placement.ts",
+			"find": ["\t\telse if (deps.now() < until) {"],
+			"replace": ["\t\telse {"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCA-PHASE-DEADLINE]",
+			"signatureSource": "pi-extensions/lib/hc-app-placement.test.ts"
+		},
+		{
+			"claim": "HCA-APP-TIMEOUT-UNKNOWN",
+			"title": "the App's own window timeout reads as a refusal, so a move it queued and ran later is reported as never applied and never read back",
+			"subject": "pi-extensions/lib/hc-app-placement.ts",
+			"find": ["\tif (isRecord(parsed) && parsed.error === HC_APP_WINDOW_TIMEOUT_ERROR) {"],
+			"replace": ["\tif (isRecord(parsed) && parsed.error === `${HC_APP_WINDOW_TIMEOUT_ERROR}.`) {"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCA-APP-TIMEOUT-UNKNOWN]",
+			"signatureSource": "pi-extensions/lib/hc-app-placement.test.ts"
+		},
+		{
+			"claim": "HCA-MONOTONIC-CLOCK",
+			"title": "the windows run on the wall clock, so a clock set back while the App is read stretches the bounded wait",
+			"subject": "pi-extensions/lib/hc-app-placement.ts",
+			"find": ["\tnow: () => performance.now(),"],
+			"replace": ["\tnow: () => Date.now(),"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCA-MONOTONIC-CLOCK]",
+			"signatureSource": "pi-extensions/lib/hc-app-placement.test.ts"
+		},
+		{
+			"claim": "HCA-DUPLICATE-IDS-AMBIGUOUS",
+			"title": "a listing that repeats a space or tab id is judged anyway, so the launch is weighed against the wrong space's tabs or the call throws after a launch that stands",
+			"subject": "pi-extensions/lib/hc-app-placement.ts",
+			"find": ["\tif (spaces.length !== 1 || new Set(tabs.map((t) => t.id)).size !== tabs.length)"],
+			"replace": ["\tif (spaces.length < 1)"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCA-DUPLICATE-IDS-AMBIGUOUS]",
+			"signatureSource": "pi-extensions/lib/hc-app-placement.test.ts"
+		}
+	]
+}

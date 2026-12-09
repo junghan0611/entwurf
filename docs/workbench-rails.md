@@ -126,6 +126,8 @@ Release evidence for 0.75.0 (GLG, 2026-12-07), measured as #181 live2: the three
 
 What #181 can claim today: a shared dispatch gate (the caller backend does not enter the rail choice) and a packet gate for each of the three targets, which together support the composed contract — not nine gated pairs: `hc-fresh-call.test.ts` calls the leaf with one fixture caller and the three targets. Three real pairs are M n=1 (live2), one per caller and one per target; the other six are U. Not yet: those six pairs; the operating core's own `PATH`; retire in hc; pi-durable retire anywhere. Retire was reviewed in source only; no citizen was retired.
 
+#182 (unreleased, opt-in `ENTWURF_HC_APP_SOCKET`): a fresh call from an hc terminal that an operator-named local Herdr App shows also asks that App to put the new terminal in the tab right after the caller's; only `placed: adjacent` reports that it was seen there, and no placement result undoes the launch. It changes only the hc leaf's write (one space label) and adds the App's reads and at most one `tab.move` after it; the rows above are unchanged. R + gate (`HCA-*` in `hc-app-placement.test.ts`, `HCF-APP-*`, `HCL-ADMISSION-BEFORE-WRITE`). M n=1 ([hc-launch-rail.md](./hc-launch-rail.md) `182L/`): stand-in callers for the leaf and the dispatch root on a test-owned App and core with a stub runtime, placement, re-call from the placed sibling, and the tab-close lifecycle. A real caller's tool call, any real target runtime and the callback on this path: U.
+
 ## Table 2 — where a sibling is
 
 The question is where a sibling is, asked from each lister seat. CLI `peer-facts`, the MCP `entwurf_peers` view and the resume picker are separate surfaces.

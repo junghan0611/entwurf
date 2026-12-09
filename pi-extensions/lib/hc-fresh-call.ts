@@ -29,6 +29,12 @@
  * not the sibling's garden id (that arrives in the callback's sender envelope), not proof its first
  * turn ran, and not a delivery coordinate. Nothing here polls for the callback or retries a launch
  * whose outcome is unknown.
+ *
+ * OPT-IN HERDR APP PLACEMENT (#182). With `ENTWURF_HC_APP_SOCKET` set, the same launch also asks the
+ * named Herdr App to show the sibling in the tab right after the caller's (`hc-app-placement.ts`):
+ * the App seat is admitted before the write, the write carries the caller's `herdr.space`, and after
+ * it this App must show THIS launch before one `tab.move`. What the App was seen to do is a separate
+ * layer of the receipt: the launch stands whatever it says. Unset, nothing here changes.
  */
 
 import { randomBytes } from "node:crypto";
@@ -43,6 +49,17 @@ import {
 	normalizeFreshCallInputs,
 	TASK_MAX_CHARS,
 } from "./fresh-call-composition.ts";
+import {
+	admitHcAppCaller,
+	HC_APP_PRODUCTION_DEPS,
+	HC_APP_SOCKET_ENV,
+	type HcAppDeps,
+	type HcAppPlacement,
+	type HcAppRejectReason,
+	type HcAppSeat,
+	observeHcAppPlacement,
+	resolveHcAppEndpoint,
+} from "./hc-app-placement.ts";
 import {
 	classifyCwd,
 	HC_LAUNCH_PRODUCTION_DEPS,
@@ -115,7 +132,15 @@ export type HcFreshCallRejectReason =
 	| "hc-placement-tmux-rejected"
 	| "codex-caller-cwd-unavailable"
 	| PiDurablePreflightRejectReason
-	| HcResumeRejectReason;
+	| HcResumeRejectReason
+	| HcAppRejectReason;
+
+/** The App layer of a receipt: which App was asked, the caller's seat in it, and what it was seen to do. */
+export interface HcFreshAppLayer {
+	readonly socketPath: string;
+	readonly seat: HcAppSeat;
+	readonly placement: HcAppPlacement;
+}
 
 export interface HcFreshCallReceipt {
 	readonly backend: HcFreshCallBackend;
@@ -129,6 +154,8 @@ export interface HcFreshCallReceipt {
 	readonly cwd: string;
 	readonly cwdSource: HcFreshCwdSource;
 	readonly nonce: string;
+	/** Present only when the operator named an App (#182). */
+	readonly app?: HcFreshAppLayer;
 }
 
 export type HcFreshCallResult =
@@ -177,6 +204,7 @@ export async function hcFreshCall(
 	nonce: string,
 	deps: HcFreshCallDeps = HC_FRESH_CALL_PRODUCTION_DEPS,
 	name: string = mintHcFreshTerminalName(),
+	appDeps: HcAppDeps = HC_APP_PRODUCTION_DEPS,
 ): Promise<HcFreshCallResult> {
 	const resolved = resolveHcContext(env);
 	if (!resolved.ok) return { ok: false, reason: resolved.reason };
@@ -245,10 +273,49 @@ export async function hcFreshCall(
 		launchEnv[assignment.slice(0, at)] = assignment.slice(at + 1);
 	}
 
-	const ran = await hcRunOnCallerCore(resolved.context, { argv, cwd: chosen.cwd, env: launchEnv, name }, deps);
+	// The last local decision: does the operator ask a named Herdr App to place this sibling (#182)?
+	// Unset is the standalone launch, unchanged; a named App that cannot be used refuses here.
+	const endpoint = resolveHcAppEndpoint(env, appDeps.probe);
+	if (endpoint.mode === "reject") return { ok: false, reason: endpoint.reason, reported: endpoint.reported };
+	let seat: HcAppSeat | undefined;
+	const admit =
+		endpoint.mode === "app"
+			? async (callerRecord: Readonly<Record<string, unknown>>) => {
+					const admitted = await admitHcAppCaller(
+						{ socketPath: endpoint.socketPath, callerTerminal: resolved.context.callerTerminal, callerRecord },
+						appDeps,
+					);
+					if (admitted.ok) seat = admitted.seat;
+					return admitted;
+				}
+			: undefined;
+
+	const ran = await hcRunOnCallerCore<HcAppRejectReason>(
+		resolved.context,
+		{ argv, cwd: chosen.cwd, env: launchEnv, name },
+		deps,
+		admit,
+	);
 	if (!ran.ok) {
 		// A terminal that may exist can still call back: the tag is the only way to recognise it.
 		return "recovery" in ran && ran.recovery.outcome !== "none" ? { ...ran, nonce } : ran;
+	}
+
+	// The launch stands; what the App was seen to do with it is its own layer.
+	let app: HcFreshAppLayer | undefined;
+	if (endpoint.mode === "app") {
+		if (seat === undefined) throw new Error("hc-fresh-call: an App launch ran without an admitted seat");
+		const placement = await observeHcAppPlacement(
+			{
+				socketPath: endpoint.socketPath,
+				seat,
+				callerTerminal: resolved.context.callerTerminal,
+				terminal: ran.terminal,
+				name,
+			},
+			appDeps,
+		);
+		app = { socketPath: endpoint.socketPath, seat, placement };
 	}
 	return {
 		ok: true,
@@ -263,6 +330,7 @@ export async function hcFreshCall(
 			cwd: chosen.cwd,
 			cwdSource: chosen.source,
 			nonce,
+			...(app === undefined ? {} : { app }),
 		},
 	};
 }
@@ -294,7 +362,43 @@ export const HC_FRESH_HINT: Readonly<Record<HcFreshCallRejectReason | HcResumeLa
 	"cwd-missing": "the start directory does not exist",
 	"cwd-not-directory": "the start path is not a directory",
 	"hc-argv-nul": "the task, the model or the launch env holds a NUL byte, which no program can be started with",
+	"hc-app-socket-malformed": `${HC_APP_SOCKET_ENV} must name the Herdr App's control socket by an absolute path; unset it for a standalone Herdr Core launch`,
+	"hc-app-endpoint-unavailable": `the Herdr App named by ${HC_APP_SOCKET_ENV} did not give a listing, so it cannot place the sibling; nothing falls back to a standalone launch — open that App, fix the path, or unset it`,
+	"hc-app-caller-unseated":
+		"this caller's own terminal carries no Herdr App space label, so there is no tab to open beside; a terminal the App made or adopted has one",
+	"hc-app-caller-not-shown": `the Herdr App named by ${HC_APP_SOCKET_ENV} does not show this caller's terminal in the space (and tab) its labels name, so it is not this caller's App, or not on this core`,
+	"hc-app-caller-ambiguous": `the Herdr App named by ${HC_APP_SOCKET_ENV} shows this caller's terminal in more than one tab; no tab is chosen`,
 };
+
+/** What the App was seen to do, one line each. All of it is the App's own listing: a view. */
+function renderAppPlacement(placement: HcAppPlacement): string {
+	switch (placement.outcome) {
+		case "adjacent": {
+			const how = placement.moved
+				? "one move requested; adjacency observed"
+				: "already there when first seen; nothing moved";
+			const selection =
+				placement.selectedBefore === placement.selectedAfter
+					? `selected tab unchanged (${placement.selectedAfter ?? "none"})`
+					: `selected tab ${placement.selectedBefore ?? "none"} → ${placement.selectedAfter ?? "none"}`;
+			return `adjacent — tab ${placement.tab}, holding only this sibling, right after the caller's ${placement.callerTab} (${how}); ${selection}`;
+		}
+		case "unbound":
+			return `unbound — this App did not show this launch's terminal and name in time${placement.reported === undefined ? "" : ` (last read: ${JSON.stringify(placement.reported)})`}; nothing was moved, and nothing will be`;
+		case "elsewhere":
+			return `elsewhere — this App shows it in space ${placement.space}, tab ${placement.tab}, not the caller's; nothing was moved`;
+		case "ambiguous":
+			return "ambiguous — this App shows this launch more than once; nothing was moved";
+		case "shared-tab":
+			return `shared-tab — this App shows it in tab ${placement.tab} beside ${placement.terminals - 1} other terminal(s); nothing was moved, since moving the tab moves them`;
+		case "caller-gone":
+			return `caller-gone — this App shows it as tab ${placement.tab}, but no tab of that space by the caller's id still holds the caller; nothing was moved`;
+		case "move-not-applied":
+			return `move-not-applied — the one move of tab ${placement.tab} was refused or never reached the App (${JSON.stringify(placement.reported)}); not resent`;
+		case "move-unobserved":
+			return `move-unobserved — the one move of tab ${placement.tab} was sent (${placement.reply === "ok" ? "the App answered ok" : "no usable answer"}${placement.reported === undefined ? "" : `: ${JSON.stringify(placement.reported)}`}), and no read in the window showed it alone in its tab right after the caller's; not resent`;
+	}
+}
 
 const CWD_SOURCE_TEXT: Readonly<Record<HcFreshCwdSource, string>> = {
 	requested: "requested",
@@ -338,6 +442,21 @@ export function renderHcFreshCall(result: HcFreshCallResult): { text: string; is
 		};
 	}
 	const r = result.receipt;
+	const app =
+		r.app === undefined
+			? ""
+			: `\n\n` +
+				`Herdr App (opt-in, ${HC_APP_SOCKET_ENV}=${r.app.socketPath}):\n` +
+				`  caller:   tab ${r.app.seat.tab} in space ${r.app.seat.space} — the App's view, not an address\n` +
+				`  placed:   ${renderAppPlacement(r.app.placement)}\n` +
+				(r.app.placement.outcome === "unbound"
+					? `  closes:   not observed — this App was not seen to adopt the launch\n` +
+						`  keep:     not observed — this App was not seen to adopt the launch`
+					: `  closes:   Herdr App's policy for a terminal it adopts: closing the App tab, pane or space that ` +
+						`shows it ends it; switching tabs does not close one. Not observed by this call\n` +
+						`  keep:     Herdr App's policy for a terminal it adopts: keep on, so if its holder is lost the core ` +
+						`starts a shell in its place, in its last folder — not this sibling surviving or resuming. Not ` +
+						`observed by this call; a standalone launch has neither.`);
 	return {
 		text:
 			`[entwurf fresh call → hc]\n` +
@@ -358,6 +477,7 @@ export function renderHcFreshCall(result: HcFreshCallResult): { text: string; is
 			`env, never from this receipt. Nothing is polling for it; if it never comes — not started, stuck, or ` +
 			`held back after its check; this receipt cannot tell which — the terminal is visible and can be read ` +
 			`directly.` +
+			app +
 			(r.backend === "pi-durable" ? "" : setupNote({ seat: `terminal ${r.terminal}`, cwd: r.cwd })),
 		isError: false,
 	};

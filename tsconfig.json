@@ -286,6 +286,11 @@
 		// hc-launch, fresh-call-composition, callback-env and the pi-durable preflight under explicit
 		// `.ts`. Receiving include: scripts/tsconfig.json (`../pi-extensions/lib/**/*.ts`).
 		"pi-extensions/lib/hc-fresh-call.ts",
+		// hc-app-placement.ts is the #182 opt-in Herdr App placement of an hc fresh call — a lib→lib
+		// VALUE importer of hc-launch.ts (the socket client) under an explicit `.ts` extension. Receiving
+		// include: scripts/tsconfig.json (`../pi-extensions/lib/**/*.ts`); its beside test takes the
+		// existing test fence.
+		"pi-extensions/lib/hc-app-placement.ts",
 		// hc-placement.ts is the #178 Herdr Core placement view — a lib→lib VALUE importer of
 		// hc-launch.ts (the socket client) and herdr-placement.ts, loaded under strip-types by
 		// entwurf-peer-observe.ts / entwurf-fact-provider.ts. Typechecked by scripts/tsconfig.json

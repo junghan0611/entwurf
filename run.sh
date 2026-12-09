@@ -1365,9 +1365,10 @@ check_fresh_call_provider() {
   # the openrouter provider, and pi refuses one that names no provider, at the dispatch root.
   # #178: the same coordinate carries the Herdr Core claims of that test file — the resume rail table,
   # the ambiguous-marker refusal and the no-fallback rule. #181: and the fresh call's own hc claims —
-  # the routing at the root and the hc leaf (scripts/mutants/hc-fresh-call.json).
+  # the routing at the root and the hc leaf (scripts/mutants/hc-fresh-call.json). #182: and the opt-in
+  # Herdr App placement of that leaf (scripts/mutants/hc-app-placement.json).
   section "fresh-call provider contract (mutant execution coordinate)"
-  run_vitest pi-extensions/lib/fresh-call-dispatch.test.ts pi-extensions/lib/hc-fresh-call.test.ts
+  run_vitest pi-extensions/lib/fresh-call-dispatch.test.ts pi-extensions/lib/hc-fresh-call.test.ts pi-extensions/lib/hc-app-placement.test.ts
 }
 
 check_acp_set_model_readback() {

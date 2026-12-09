@@ -79,7 +79,8 @@ can leave a visible terminal or tab, and says so. No workbench is a fallback for
   `npm install` and `setup` do not set, so a core's programs do not have it unless the operator puts
   it in the core's own environment (unmeasured). A lister still running earlier bytes needs a
   restart before it reads these places.
-- A new sibling cannot be opened from a Herdr Core terminal; that call is refused by name.
+- From a Herdr Core terminal, a fresh call opens Pi, pi-durable or Claude Code on that core; three of
+  the nine caller × target pairs were measured once each, the other six are not.
 - Orca has an [install path](#orca-workbench) but no column in the table; that is follow-up scope
   ([#179](https://github.com/junghan0611/entwurf/issues/179)), not part of 0.70.0.
 
@@ -95,8 +96,8 @@ can leave a visible terminal or tab, and says so. No workbench is a fallback for
 - **One address.** A garden id names a record-backed citizen. A pane, socket, native session id or
   model is a carrier or an observation, never a second address.
 - **The rail follows the caller.** In an ordinary tmux session or inside a Herdr workspace, a
-  sibling opens and reopens beside you through the same tools; inside a Herdr Core terminal it only
-  reopens. There is no fallback from one to another.
+  sibling opens and reopens beside you through the same tools; inside a Herdr Core terminal it opens
+  and reopens a terminal on that core. There is no fallback from one to another.
 
 [Short answers: FAQ](./FAQ.md).
 
@@ -310,6 +311,7 @@ role, caller identity or tool annotation grants it
 **Lifecycle launch is separate from `entwurf_v2` delivery.** Open and reopen place a sibling in the
 caller's Herdr workspace or tmux session; `placement.tmuxSession` names another existing tmux session and is refused inside Herdr.
 Inside a Herdr Core terminal both open a new terminal on that core, for pi, pi-durable and Claude Code; `placement` is refused there too.
+With `ENTWURF_HC_APP_SOCKET` naming the local Herdr App's control socket (opt-in, unreleased), a fresh call there also asks that App to show it in the tab right after the caller's; only `placed: adjacent` reports that it was seen there, and no placement result undoes the launch.
 Missing or ambiguous context refuses with no fallback:
 [tmux launch](./docs/mux-launch-rail.md) · [Herdr launch](./docs/herdr-launch-rail.md) · [Herdr Core resume](./docs/hc-launch-rail.md).
 Where this is heading — the same sibling at the same address on any workbench, and what is proven

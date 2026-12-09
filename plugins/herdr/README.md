@@ -58,7 +58,8 @@ Neither route installs a harness, a subscription, or a login (AGENTS.md Hard Rul
 owned by this plugin. `entwurf_fresh_call` is an Entwurf lifecycle surface that picks its rail from
 the **calling process's own context** — inside Herdr (`HERDR_ENV=1`) it opens a new tab in the
 caller's workspace; outside, it opens a visible tmux window, except in a Herdr Core terminal, where
-it is refused by name. A pi wired by the direct route, running
+it opens a new terminal on that core (optional Herdr App placement is in the
+[Herdr Core rail](../../docs/hc-launch-rail.md)). A pi wired by the direct route, running
 in a Herdr pane, selects the Herdr rail exactly the same way. This plugin makes that capability easy
 to *reach*; it does not own it and does not gate it.
 

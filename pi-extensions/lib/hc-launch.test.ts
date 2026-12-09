@@ -22,7 +22,10 @@
  *   HCL-RECOVERY-CLASSIFIED      none only when unwritten or declined before a record; else unknown
  *                                (`unavailable` is raised on both sides of the creation: unknown)
  *   HCL-ECHO-DRIFT-LEFT-OPEN     a drifted echo is a named failure naming the terminal, never killed
- *   HCL-RECEIPT-IS-A-VIEW        the receipt carries core, terminal, name, pid — and no garden id
+ *   HCL-ADMISSION-BEFORE-WRITE   a verb's admission runs after the reads and before the write; a refusal
+ *                                writes nothing; its labels are the only labels sent and must echo; only a
+ *                                LABELLED launch may echo keep true (an App adopted it, #182)
+ *   HCL-RECEIPT-IS-A-VIEW       the receipt carries core, terminal, name, pid — and no garden id
  *   HCL-OUTCOME-MAPPING          the v2 seam gets an hc handle, a refusal, or a failure with recovery
  *   HCL-SOCKET-NO-AUTOSTART      the production client connects or fails; one request, one reply line
  *   HCL-NO-TYPING-NO-KILL        the module names no typing or kill method and imports no other rail
@@ -44,6 +47,7 @@ import {
 	hasHcMarker,
 	hcResumeCall,
 	hcResumeLaunchOutcome,
+	hcRunOnCallerCore,
 	launchHcResume,
 	mintHcTerminalName,
 	resolveHcContext,
@@ -428,6 +432,80 @@ describe("hc-launch", () => {
 			);
 			ok("three requests: nothing was killed or removed", core.requests.length === 3);
 		}
+	});
+
+	it("[QK:HCL-ADMISSION-BEFORE-WRITE] an admission runs between the reads and the write; its labels alone are sent and echoed", async () => {
+		const context = { callerTerminal: "t7", socketPath: SOCKET };
+		const request = { argv: ["/bin/pi"], cwd: CWD, env: { ...HC_SCRUBBED_ENV }, name: NAME };
+		const CALLER_SEATED: Reply = (r) =>
+			reply(String(r.id), {
+				address: "t7",
+				state: "live",
+				pid: 100,
+				labels: { "herdr.space": "sp1", "herdr.tab": "tb1" },
+			});
+
+		// A refusal: two reads, no write, and the admission saw the caller's record as the core sent it.
+		const refusing = scripted([HELLO, CALLER_SEATED]);
+		const seen: Record<string, unknown>[] = [];
+		const refused = await hcRunOnCallerCore(context, request, refusing.deps, async (record) => {
+			seen.push({ ...record });
+			return { ok: false, reason: "app-says-no", reported: "r" };
+		});
+		expect(refused).toEqual({ ok: false, reason: "app-says-no", reported: "r" });
+		expect(refusing.requests.map((r) => r.method)).toEqual(["hello", "terminal.get"]);
+		expect(seen).toEqual([
+			{ address: "t7", state: "live", pid: 100, labels: { "herdr.space": "sp1", "herdr.tab": "tb1" } },
+		]);
+
+		// No admission and an admission with no labels write the same bytes: no `labels` key at all.
+		const bare = scripted([HELLO, CALLER_LIVE, (r) => echoOf(r)]);
+		await hcRunOnCallerCore(context, request, bare.deps);
+		const quiet = scripted([HELLO, CALLER_LIVE, (r) => echoOf(r)]);
+		await hcRunOnCallerCore(context, request, quiet.deps, async () => ({ ok: true }));
+		expect(quiet.requests[2]).toEqual(bare.requests[2]);
+		ok("an unlabelled write carries no labels key", !("labels" in (bare.requests[2].params as object)));
+
+		// Labels: exactly the admission's, in the one write, after the two reads.
+		const labelled = scripted([HELLO, CALLER_SEATED, (r) => echoOf(r, { labels: { "herdr.space": "sp1" } })]);
+		const ranLabelled = await hcRunOnCallerCore(context, request, labelled.deps, async () => ({
+			ok: true,
+			labels: { "herdr.space": "sp1" },
+		}));
+		expect(ranLabelled).toEqual({ ok: true, core: CORE, terminal: "t15", pid: "4242" });
+		expect(labelled.requests[2].params).toEqual({
+			...(bare.requests[2].params as object),
+			labels: { "herdr.space": "sp1" },
+		});
+
+		// The echo of a labelled launch: keep may read either way (an App adopted it before the core
+		// answered); anything but a boolean, or a label that did not come back as asked, is drift.
+		const space = { labels: { "herdr.space": "sp1" } };
+		for (const [over, drifted] of [
+			[{ ...space, keep: true }, false],
+			[{ ...space, keep: false }, false],
+			[{ labels: { "herdr.space": "sp1", where: "x / 2" }, keep: true }, false],
+			[{ ...space, keep: "yes" }, true],
+			[{ labels: {}, keep: false }, true],
+			[{ labels: { "herdr.space": "sp2" }, keep: false }, true],
+			[{ labels: null, keep: false }, true],
+		] as const) {
+			const core = scripted([HELLO, CALLER_SEATED, (r) => echoOf(r, over)]);
+			const r = await hcRunOnCallerCore(context, request, core.deps, async () => ({
+				ok: true,
+				labels: { "herdr.space": "sp1" },
+			}));
+			ok(
+				`labelled echo ${JSON.stringify(over)} → ${drifted ? "drift" : "launch"}`,
+				drifted
+					? !r.ok && r.reason === "hc-run-echo-drift" && "recovery" in r && r.recovery.outcome === "left-open"
+					: r.ok,
+			);
+		}
+		// Unlabelled, keep true is still drift (HCL-ECHO-DRIFT-LEFT-OPEN), with or without a quiet admission.
+		const unlabelled = scripted([HELLO, CALLER_LIVE, (r) => echoOf(r, { keep: true })]);
+		const r = await hcRunOnCallerCore(context, request, unlabelled.deps, async () => ({ ok: true }));
+		ok("an unlabelled echo of keep true is drift", !r.ok && r.reason === "hc-run-echo-drift");
 	});
 
 	it("[QK:HCL-RECEIPT-IS-A-VIEW] the receipt carries core, terminal, name, pid — and no garden id", async () => {

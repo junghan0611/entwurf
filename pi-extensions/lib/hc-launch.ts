@@ -26,7 +26,10 @@
  * the calling terminal becomes the parent and a parented program is killed when its parent's program
  * ends (`[HC api/run.rs:121-132, :149]`; `[측정 2026-11-28 ops b]` `killed signal=1`), and notes about
  * it are typed into the parent. `keep` stays false: a kept terminal comes back after a core restart
- * as a shell carrying the launch env, which is not the citizen.
+ * as a shell carrying the launch env, which is not the citizen. The one exception is a fresh call's
+ * opt-in App placement (#182, `hc-app-placement.ts`): it asks for `keep: false` like every launch,
+ * and the App, once it adopts the labelled terminal, turns keep on by its own policy — so for a
+ * LABELLED launch an echoed `keep: true` is the App's adoption, not this request drifting.
  *
  * THE ENV MAP IS FIXED AND CODE-OWNED. The program gets the core's start environment plus the
  * request's `env`, merged by key; a key can be set, never deleted. So the identity carriers Entwurf
@@ -38,7 +41,8 @@
  * WHAT THE RECEIPT IS NOT. A successful `terminal.run` is a LAUNCH: the core created a terminal and
  * started that argv in it. The terminal address, the name and the pid are a VIEW — never a garden
  * id, liveness or a delivery coordinate. Where an App shows the terminal is the App's business; this
- * module claims no "beside", "focused" or "tab".
+ * module claims no "beside", "focused" or "tab". A caller's admission (#182) may add labels to the
+ * one write; what the App then does with them is read and reported by that caller, not here.
  *
  * NO KILL AUTHORITY. `terminal.kill` takes only an address and no expected token, so this rail closes
  * nothing it opened. An echo that drifts is reported with its coordinates and left as it is.
@@ -226,8 +230,9 @@ export function buildHcTerminalGetPacket(id: string, terminal: string): string {
 
 /**
  * The fixed launch: an argv vector, an explicit cwd, the env map, a name, and the two flags that make
- * the program nobody's child. No `line`, `on`, `parent`, `caller`, `labels`, `size`, `display`,
- * `keep`, `rm`, `wait`, `timeout` or `outlive_parent` can be expressed through it.
+ * the program nobody's child. No `line`, `on`, `parent`, `caller`, `size`, `display`, `keep`, `rm`,
+ * `wait`, `timeout` or `outlive_parent` can be expressed through it. `labels` only when an admission
+ * supplied them (#182); without them the packet is byte-for-byte the unlabelled one.
  */
 export function buildHcTerminalRunPacket(
 	id: string,
@@ -236,6 +241,7 @@ export function buildHcTerminalRunPacket(
 		readonly cwd: string;
 		readonly env: Readonly<Record<string, string>>;
 		readonly name: string;
+		readonly labels?: Readonly<Record<string, string>>;
 	},
 ): string {
 	return `${JSON.stringify({
@@ -247,6 +253,7 @@ export function buildHcTerminalRunPacket(
 			cwd: params.cwd,
 			env: { ...params.env },
 			name: params.name,
+			...(params.labels === undefined ? {} : { labels: { ...params.labels } }),
 			no_parent: true,
 			no_notify: true,
 		},
@@ -443,15 +450,34 @@ export type HcRunResult =
 	| Exclude<HcResumeCallResult, { readonly ok: true }>;
 
 /**
+ * A verb's own pre-write admission (#182: the fresh call's App seat). It runs after the core has
+ * admitted the caller's terminal and before the one write, sees that terminal's record as the core
+ * reported it, and either refuses — nothing has been written yet — or supplies the labels the write
+ * carries. It is the only way labels enter a launch.
+ */
+export type HcCallerAdmission<R extends string> = (
+	callerRecord: Readonly<Record<string, unknown>>,
+) => Promise<
+	| { readonly ok: true; readonly labels?: Readonly<Record<string, string>> }
+	| { readonly ok: false; readonly reason: R; readonly reported?: string }
+>;
+
+function labelsEchoed(echoed: unknown, asked: Readonly<Record<string, string>>): boolean {
+	return isRecord(echoed) && Object.entries(asked).every(([key, value]) => echoed[key] === value);
+}
+
+/**
  * The part of an hc launch that does not know which lifecycle verb asked: the two reads that admit
  * the inherited context, the ONE write, and the echo. Same-id resume (below) and fresh call
- * (`hc-fresh-call.ts`, #181) differ only in the argv, cwd, env and name they hand it.
+ * (`hc-fresh-call.ts`, #181) differ only in the argv, cwd, env and name they hand it, and in the
+ * optional admission a fresh call's App placement adds (#182).
  */
-export async function hcRunOnCallerCore(
+export async function hcRunOnCallerCore<R extends string = never>(
 	context: HcContext,
 	params: HcRunRequest,
 	deps: Pick<HcLaunchDeps, "socket">,
-): Promise<HcRunResult> {
+	admit?: HcCallerAdmission<R>,
+): Promise<HcRunResult | { readonly ok: false; readonly reason: R; readonly reported?: string }> {
 	const { callerTerminal, socketPath } = context;
 	const { argv, env: launchEnv, name } = params;
 	// An exec argv or environment value cannot carry NUL; refused while it is still free.
@@ -523,10 +549,24 @@ export async function hcRunOnCallerCore(
 	if (got.result.address !== callerTerminal) return { ok: false, reason: "hc-caller-terminal-drift" };
 	if (got.result.state !== "live") return { ok: false, reason: "hc-caller-terminal-not-live" };
 
+	// The verb's own admission, still before anything is written. Its labels are the only ones sent.
+	let labels: Readonly<Record<string, string>> | undefined;
+	if (admit !== undefined) {
+		const admitted = await admit(got.result);
+		if (!admitted.ok) return admitted;
+		labels = admitted.labels;
+	}
+
 	// ── everything above this line leaves nothing behind; the ONE write follows, never resent ──
 	const runId = `${name}:terminal.run`;
 	const runOutcome = await call(
-		buildHcTerminalRunPacket(runId, { argv, cwd: params.cwd, env: launchEnv, name }),
+		buildHcTerminalRunPacket(runId, {
+			argv,
+			cwd: params.cwd,
+			env: launchEnv,
+			name,
+			...(labels === undefined ? {} : { labels }),
+		}),
 		HC_RUN_TIMEOUT_MS,
 	);
 	if (runOutcome.kind !== "reply") {
@@ -560,6 +600,11 @@ export async function hcRunOnCallerCore(
 	}
 	// The echo: what the core says it started, against what this call asked for. The env map is not
 	// echoed and is not claimed. A first message would mean the core read argv[0] as a template.
+	// The core answers with the terminal as it was when its program started (`[HC api/run.rs:182-183
+	// @ v0.1.23]`), and an App may adopt a labelled terminal in that window and turn keep on
+	// (`[herdr-app window.rs:2684-2686 @ v0.1.21]`): for a labelled launch only, keep may read either
+	// way, and every label asked for must come back as asked.
+	const keepDrift = labels === undefined ? terminal.keep !== false : typeof terminal.keep !== "boolean";
 	const drift =
 		!sameArgv(terminal.argv, argv) ||
 		terminal.cwd !== params.cwd ||
@@ -567,7 +612,8 @@ export async function hcRunOnCallerCore(
 		(terminal.parent ?? null) !== null ||
 		terminal.notify !== false ||
 		terminal.die_with_parent !== false ||
-		terminal.keep !== false ||
+		keepDrift ||
+		(labels !== undefined && !labelsEchoed(terminal.labels, labels)) ||
 		(terminal.first_message ?? null) !== null;
 	if (drift) {
 		return {

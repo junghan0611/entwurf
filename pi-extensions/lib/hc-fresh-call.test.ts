@@ -19,6 +19,10 @@
  *   HCF-RECEIPT-IS-A-LAUNCH     the receipt names a view and the nonce, and claims no arrival
  *   HCF-MAYBE-CREATED-CARRIES-NONCE  unknown and left-open keep the nonce; none does not; never resent
  *   HCF-NO-OTHER-RAIL           the module imports no mux, tmux, herdr or delivery module
+ *   HCF-APP-STANDALONE-UNCHANGED  without ENTWURF_HC_APP_SOCKET the App is never asked and the write is the same
+ *   HCF-APP-REFUSED-BEFORE-WRITE  a named App that cannot place the sibling refuses with no terminal.run
+ *   HCF-APP-ONE-LABELLED-WRITE  seat read, one write with the space label, then this launch seen, one move
+ *   HCF-APP-LAUNCH-STANDS       what the App did is its own layer: an unplaced launch is still a launch
  */
 
 import fs from "node:fs";
@@ -27,6 +31,7 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { CALLBACK_NONCE_ENV, CALLBACK_TARGET_ENV } from "./callback-env.ts";
 import { composeBackendArgs, composeFreshCallPrompt } from "./fresh-call-composition.ts";
+import { HC_APP_SOCKET_ENV, type HcAppDeps } from "./hc-app-placement.ts";
 import {
 	chooseHcFreshCwd,
 	HC_FRESH_CALL_OPENING_LINE,
@@ -123,6 +128,77 @@ const runParams = (requests: Record<string, unknown>[]) =>
 	>;
 const never = (): string => {
 	throw new Error("codex thunk reached");
+};
+
+// ── a scripted Herdr App (#182) ──
+const APP_SOCKET = "/run/user/1000/herdr-app-test/herdr-app.sock";
+const APP_ENV: NodeJS.ProcessEnv = { ...ENV, [HC_APP_SOCKET_ENV]: APP_SOCKET };
+const SP = "sp-caller";
+const TA = "tb-a";
+const TB = "tb-b";
+const NEW_TAB = "adopt:tb:t15";
+const tabOf = (id: string, terminals: [string, string | null][], active = false) => ({
+	id,
+	name: "",
+	active,
+	settled: false,
+	terminals: terminals.map(([terminal, name]) => ({
+		terminal,
+		pane: "p",
+		status: null,
+		app: null,
+		name,
+		sub_agents: [],
+	})),
+});
+const listing = (...tabs: ReturnType<typeof tabOf>[]): HcSocketOutcome => ({
+	kind: "reply",
+	line: JSON.stringify({ spaces: [{ id: SP, name: "", folder: "/", machine: null, active: true, tabs }], recent: [] }),
+});
+const SEATED_LS = listing(tabOf(TA, [["t7", null]]), tabOf(TB, [["t8", null]], true));
+const ADOPTED_LS = listing(tabOf(TA, [["t7", null]]), tabOf(TB, [["t8", null]], true), tabOf(NEW_TAB, [["t15", NAME]]));
+const MOVED_LS = listing(tabOf(TA, [["t7", null]]), tabOf(NEW_TAB, [["t15", NAME]]), tabOf(TB, [["t8", null]], true));
+const MOVE_OK: HcSocketOutcome = { kind: "reply", line: '{"ok":true}' };
+const CALLER_SEATED: Reply = (r) =>
+	reply(String(r.id), { address: "t7", state: "live", pid: 100, labels: { "herdr.space": SP, "herdr.tab": TA } });
+const LABELLED_ECHO: Reply = (r) => echoOf(r, { labels: { "herdr.space": SP }, keep: true });
+
+type AppReply = HcSocketOutcome | ((request: string) => HcSocketOutcome);
+function appScripted(
+	replies: AppReply[],
+	probe: "socket" | "absent" | "other" = "socket",
+): { deps: HcAppDeps; requests: string[] } {
+	const requests: string[] = [];
+	let clock = 0;
+	const deps: HcAppDeps = {
+		probe: () => probe,
+		appSocket: () => async (line) => {
+			const next = replies[requests.length];
+			requests.push(line);
+			if (next === undefined) throw new Error(`unscripted App request: ${line.trim()}`);
+			return typeof next === "function" ? next(line) : next;
+		},
+		now: () => clock,
+		sleep: async (ms) => {
+			clock += ms;
+		},
+	};
+	return { deps, requests };
+}
+/** An App seam that must never be touched. */
+const NO_APP: HcAppDeps = {
+	probe: () => {
+		throw new Error("App probe reached");
+	},
+	appSocket: () => {
+		throw new Error("App socket reached");
+	},
+	now: () => {
+		throw new Error("App clock reached");
+	},
+	sleep: () => {
+		throw new Error("App sleep reached");
+	},
 };
 
 describe("hc-fresh-call", () => {
@@ -440,6 +516,163 @@ describe("hc-fresh-call", () => {
 		expect(stale.requests.map((r) => r.method)).toEqual(["hello", "terminal.get"]);
 	});
 
+	it("[QK:HCF-APP-STANDALONE-UNCHANGED] without ENTWURF_HC_APP_SOCKET the App is never asked and the write is the same", async () => {
+		const baseline = scripted(LAUNCHES);
+		const base = await hcFreshCall(pi, ENV, NONCE, baseline.deps, NAME);
+		// The App's own home in the environment names nothing: only the operator's variable does.
+		for (const env of [
+			ENV,
+			{ ...ENV, [HC_APP_SOCKET_ENV]: "" },
+			{ ...ENV, HERDR_APP_HOME: "/home/op/.config/herdr-app" },
+		]) {
+			const core = scripted(LAUNCHES);
+			const result = await hcFreshCall(pi, env, NONCE, core.deps, NAME, NO_APP);
+			expect(result).toEqual(base);
+			expect(core.requests).toEqual(baseline.requests);
+			expect("labels" in runParams(core.requests)).toBe(false);
+			expect(renderHcFreshCall(result).text.includes("Herdr App")).toBe(false);
+		}
+	});
+
+	it("[QK:HCF-APP-REFUSED-BEFORE-WRITE] a named App that cannot place the sibling refuses with no terminal.run", async () => {
+		// Local decisions come first: a refused backend is refused before the App is looked at.
+		const local = scripted([]);
+		expect(await hcFreshCall({ ...pi, backend: "codex" }, APP_ENV, NONCE, local.deps, NAME, NO_APP)).toEqual({
+			ok: false,
+			reason: "hc-backend-unsupported",
+		});
+		// A path that cannot be one: nothing is asked of the core or the App.
+		for (const [env, probe, expected] of [
+			[
+				{ ...ENV, [HC_APP_SOCKET_ENV]: "herdr-app.sock" },
+				"socket",
+				{ reason: "hc-app-socket-malformed", reported: "not an absolute path" },
+			],
+			[APP_ENV, "absent", { reason: "hc-app-endpoint-unavailable", reported: "no such path" }],
+			[APP_ENV, "other", { reason: "hc-app-endpoint-unavailable", reported: "not a unix socket" }],
+		] as const) {
+			const core = scripted([]);
+			const appSide = appScripted([], probe);
+			const result = await hcFreshCall(pi, env, NONCE, core.deps, NAME, appSide.deps);
+			expect(result).toEqual({ ok: false, ...expected });
+			expect(core.requests.length + appSide.requests.length).toBe(0);
+			expect(renderHcFreshCall(result).text.endsWith("No terminal was created.")).toBe(true);
+		}
+		// An unseated caller: the core's two reads, no App request, no write.
+		const unseatedCore = scripted([HELLO, CALLER_LIVE]);
+		const unseatedApp = appScripted([]);
+		expect(await hcFreshCall(pi, APP_ENV, NONCE, unseatedCore.deps, NAME, unseatedApp.deps)).toEqual({
+			ok: false,
+			reason: "hc-app-caller-unseated",
+		});
+		expect(unseatedCore.requests.map((r) => r.method)).toEqual(["hello", "terminal.get"]);
+		expect(unseatedApp.requests).toEqual([]);
+		// An App that does not show the caller, or does not answer: one listing, no write.
+		for (const [appReply, expected] of [
+			[listing(tabOf(TA, [["t9", null]])), { reason: "hc-app-caller-not-shown" }],
+			[
+				{ kind: "connect-failed", code: "ECONNREFUSED" },
+				{ reason: "hc-app-endpoint-unavailable", reported: "connect-failed: ECONNREFUSED" },
+			],
+		] as [HcSocketOutcome, Record<string, string>][]) {
+			const core = scripted([HELLO, CALLER_SEATED]);
+			const appSide = appScripted([appReply]);
+			expect(await hcFreshCall(pi, APP_ENV, NONCE, core.deps, NAME, appSide.deps)).toEqual({ ok: false, ...expected });
+			expect(core.requests.map((r) => r.method)).toEqual(["hello", "terminal.get"]);
+			expect(appSide.requests.length).toBe(1);
+		}
+	});
+
+	it("[QK:HCF-APP-ONE-LABELLED-WRITE] seat read, one write with the space label, then this launch seen, one move", async () => {
+		const core = scripted([HELLO, CALLER_SEATED, LABELLED_ECHO]);
+		// Each App reply checks where the core is: the seat is read after the core's two reads and before
+		// its write; the launch is looked for only after the write.
+		const at = (coreRequests: number, outcome: HcSocketOutcome) => () => {
+			expect(core.requests.length).toBe(coreRequests);
+			return outcome;
+		};
+		const appSide = appScripted([at(2, SEATED_LS), at(3, ADOPTED_LS), at(3, MOVE_OK), at(3, MOVED_LS)]);
+		const result = await hcFreshCall(pi, APP_ENV, NONCE, core.deps, NAME, appSide.deps);
+		expect(result.ok && result.receipt.app).toEqual({
+			socketPath: APP_SOCKET,
+			seat: { space: SP, tab: TA },
+			placement: {
+				outcome: "adjacent",
+				moved: true,
+				tab: NEW_TAB,
+				callerTab: TA,
+				selectedBefore: TB,
+				selectedAfter: TB,
+			},
+		});
+		// The one write is the standalone one plus exactly the caller's space label.
+		const standalone = scripted(LAUNCHES);
+		await hcFreshCall(pi, ENV, NONCE, standalone.deps, NAME);
+		expect(runParams(core.requests)).toEqual({ ...runParams(standalone.requests), labels: { "herdr.space": SP } });
+		expect(core.requests.filter((r) => r.method === "terminal.run").length).toBe(1);
+		expect(appSide.requests).toEqual([
+			'{"ls":true}\n',
+			'{"ls":true}\n',
+			`{"do":"tab.move","args":{"id":"${NEW_TAB}","index":2}}\n`,
+			'{"ls":true}\n',
+		]);
+		const text = renderHcFreshCall(result).text;
+		for (const said of [
+			"This is a LAUNCH receipt",
+			`Herdr App (opt-in, ${HC_APP_SOCKET_ENV}=${APP_SOCKET}):`,
+			`caller:   tab ${TA} in space ${SP} — the App's view, not an address`,
+			`placed:   adjacent — tab ${NEW_TAB}, holding only this sibling, right after the caller's ${TA} (one move requested; adjacency observed); selected tab unchanged (${TB})`,
+			"closes:   Herdr App's policy for a terminal it adopts: closing the App tab, pane or space that shows it ends it; switching tabs does not close one. Not observed by this call",
+			"keep:     Herdr App's policy for a terminal it adopts: keep on, so if its holder is lost the core starts a shell in its place, in its last folder — not this sibling surviving or resuming. Not observed by this call;",
+			"setup:    unknown",
+		]) {
+			expect(text.includes(said), said).toBe(true);
+		}
+		// A caller the App adopted by its space label alone (a sibling this path placed) is seated too:
+		// its tab is the one the App shows holding it.
+		const adoptedCaller: Reply = (r) =>
+			reply(String(r.id), { address: "t7", state: "live", pid: 100, labels: { "herdr.space": SP, where: "x / 1" } });
+		const again = scripted([HELLO, adoptedCaller, LABELLED_ECHO]);
+		const againApp = appScripted([SEATED_LS, ADOPTED_LS, MOVE_OK, MOVED_LS]);
+		const chained = await hcFreshCall(pi, APP_ENV, NONCE, again.deps, NAME, againApp.deps);
+		expect(chained.ok && chained.receipt.app?.seat).toEqual({ space: SP, tab: TA });
+		expect(chained.ok && chained.receipt.app?.placement.outcome).toBe("adjacent");
+	});
+
+	it("[QK:HCF-APP-LAUNCH-STANDS] what the App did is its own layer: an unplaced launch is still a launch", async () => {
+		// Never shown in the window: the launch receipt stands, the App layer says unbound, nothing moved.
+		const core = scripted([HELLO, CALLER_SEATED, LABELLED_ECHO]);
+		const appSide = appScripted([SEATED_LS, ...Array.from({ length: 32 }, () => SEATED_LS)]);
+		const result = await hcFreshCall(pi, APP_ENV, NONCE, core.deps, NAME, appSide.deps);
+		expect(result.ok).toBe(true);
+		expect(result.ok && result.receipt.terminal).toBe("t15");
+		expect(result.ok && result.receipt.app?.placement).toEqual({ outcome: "unbound" });
+		expect(appSide.requests.some((r) => r.includes("tab.move"))).toBe(false);
+		const text = renderHcFreshCall(result).text;
+		expect(text.includes("This is a LAUNCH receipt") && text.includes("placed:   unbound")).toBe(true);
+		expect(text.includes("closes:   not observed") && text.includes("keep:     not observed")).toBe(true);
+		expect(renderHcFreshCall(result).isError).toBe(false);
+		// A refused move is not resent, and the launch still stands.
+		const refusedCore = scripted([HELLO, CALLER_SEATED, LABELLED_ECHO]);
+		const refusedApp = appScripted([SEATED_LS, ADOPTED_LS, { kind: "reply", line: '{"error":"no tab"}' }]);
+		const refused = await hcFreshCall(pi, APP_ENV, NONCE, refusedCore.deps, NAME, refusedApp.deps);
+		expect(refused.ok && refused.receipt.app?.placement).toEqual({
+			outcome: "move-not-applied",
+			tab: NEW_TAB,
+			reported: "app: no tab",
+		});
+		// A labelled echo that drifted is a failed launch: left open, nonce kept, and the App is not watched.
+		const driftCore = scripted([HELLO, CALLER_SEATED, (r) => echoOf(r, { labels: {}, keep: false })]);
+		const driftApp = appScripted([SEATED_LS]);
+		expect(await hcFreshCall(pi, APP_ENV, NONCE, driftCore.deps, NAME, driftApp.deps)).toMatchObject({
+			ok: false,
+			reason: "hc-run-echo-drift",
+			recovery: { outcome: "left-open", terminal: "t15" },
+			nonce: NONCE,
+		});
+		expect(driftApp.requests.length).toBe(1);
+	});
+
 	it("[QK:HCF-NO-OTHER-RAIL] the module imports no mux, tmux, herdr or delivery module and runs no process", () => {
 		const src = fs.readFileSync(path.join(import.meta.dirname, "hc-fresh-call.ts"), "utf8");
 		const imports = [...src.matchAll(/^import .* from "([^"]+)";$/gm), ...src.matchAll(/^} from "([^"]+)";$/gm)].map(
@@ -449,6 +682,7 @@ describe("hc-fresh-call", () => {
 			[
 				"./callback-env.ts",
 				"./fresh-call-composition.ts",
+				"./hc-app-placement.ts",
 				"./hc-launch.ts",
 				"./pi-durable-fresh-preflight.ts",
 				"./pi-durable-runtime.ts",
