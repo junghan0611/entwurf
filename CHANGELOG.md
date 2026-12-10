@@ -4,6 +4,8 @@ All notable changes to this project will be documented here. Format follows [Kee
 
 ## Unreleased
 
+## 0.77.0 — 2026-12-10
+
 ### Added
 
 - **Connect a Herdr App to a Herdr Core once (#183).** `entwurf hc-app connect --socket <path>`, run in a tab of the App, records that App for the core (keyed by the core's hello id, under `$XDG_STATE_HOME/entwurf/hc-app/`); every later fresh call from a terminal it shows is placed beside the caller as in #182, checked live each time, with nothing to restart. `entwurf hc-app off` records standalone launches, and `entwurf hc-app check` shows what a call would do. `ENTWURF_HC_APP_SOCKET` still decides first. Changed: with the variable unset, a caller an App adopted on a core with no record is now refused before anything starts (`hc-app-not-connected`), naming `connect` and `off`, instead of launched standalone.
@@ -11,6 +13,19 @@ All notable changes to this project will be documented here. Format follows [Kee
 ### Upgrade
 
 - **On the day you install it, a call from an App tab is refused until that core is connected (#183).** No record exists after an upgrade, so the first `entwurf_fresh_call` from a terminal a Herdr App shows, on each Herdr Core and on each host, is refused before anything is created (`hc-app-not-connected`). Once per core, from a tab of that App, run `entwurf hc-app connect --socket <path>`; or run `entwurf hc-app off` to keep launching standalone there. Callers outside an App, and callers that carry `ENTWURF_HC_APP_SOCKET`, are not affected. A caller already running on an older Entwurf keeps the old behaviour until it is started again.
+
+### Docs
+
+- After 0.76.0 (`2f5a0390`): the README says the App placement of #182 shipped in 0.76.0; the Herdr Core guide opens with how Core, the App and Entwurf fit, and the OpenClaw guide with one bot, one Home. The two plugin guides are not in the package.
+
+### Release evidence
+
+- Pre-version main `c357d318`: push CI run `48429683105`, four required jobs green. Prepare P4: `check:full` exit 0 in 1158s on the frozen candidate, after `build-bridge` (its output differs from the build it replaced only in three #183 modules, `hc-app-cli.js`, `hc-app-connection.js` and `hc-fresh-call.js`; the replaced build was the operating checkout's, rebuilt on 2026-12-09 from the #183 candidate before review). Herdr lock: `herdr-checkout`, no npm re-pin.
+- P5: `/tmp/entwurf-release-gate-0.77.0.QvzD3D/release-gate.log`, preserved at `~/.local/share/entwurf-lab/077/p5-pass.log` (SHA-256 `ada587758b62b86e4f6f3d8354a6eca08b26e2acbc0160dfe4f0cf0e87cb3ccb`). One `--cut` run: MUST PASS=23 FAIL=0 SKIP=0; BEHAVIOR PASS=1 FAIL=0 SKIP=0. Codex app-server started by the operator in its own tmux session; models `gpt-6.1-terra` (Codex) and `openai-codex/gpt-6.1-terra` (Pi).
+- S6 receipt SHA-256 `f8f89a24a84616bd1afd6d32c16c4e98516f259cd3bd18d4159e9aa2fd11f7c4`, measured at `c357d318` on the bot's existing GPT main Home (OpenClaw 2026.12.6), its two turns kept apart and the three request-created clients observed directly; compact-reset unmeasured. Not the 0.76.0 receipt. Prepared-SHA CI and exact release artifact acceptance belong to make.
+- #183 real Herdr App cell (n=1, 2026-12-10, dated earlier-candidate evidence: HEAD `2f5a0390` plus the uncommitted #183 work surface `ef1fa6c6`, a test-owned App 0.1.21 and core 0.1.23 under a private state root): a Pi caller in an App tab was refused `hc-app-not-connected` with nothing created; after one `entwurf hc-app connect`, the same caller, not restarted, got `placed: adjacent` with the selected tab unchanged, the nonce-matched callback and the requested first answer from the same garden id. The caller's compiled bridge had the same file manifest as this release's P4 build (`624e25c7…`). Not measured: other pairs, an installed package, `off` followed by a launch, a connected App that has gone, two App windows, other hosts.
+- Kill-power re-measured at this shipped SHA: none (all 2370 committed claims not re-proved, #144).
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `2f5a0390904c` surface `ef1fa6c616cf` -- check-fresh-call-provider 52/52 receipt `c743a111e787`
 
 ## 0.76.0 — 2026-12-09
 
