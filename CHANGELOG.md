@@ -4,6 +4,63 @@ All notable changes to this project will be documented here. Format follows [Kee
 
 ## Unreleased
 
+## 0.80.0 — 2026-12-13
+
+
+### Changed
+
+- **Pi SDK 1.10.0 and claude-agent-acp 0.117.1 (#184).** The exact SDK set moves from 1.8.0 to 1.10.0 (pi-images stays 0.1.1, which pi-durable 1.10.0 declares exactly) and the ACP adapter from 0.112.0 to 0.117.1. The host floor becomes `>=1.10.0 <1.11`; install pins, the Windows and WSL `PI_INTEGRITY` pairs and the version anchors move with it. No release-age exclude is added: the set matured under pnpm 12.9's strict 1440-minute policy. SDK 1.10.0 writes `pi.live` 4 and `pi.tool` 5 on the first durable write and 1.8.0 refuses that at snapshot, so a package downgrade is not a rollback; new sdk180 goldens (close, kill) and their migration test record the boundary beside the sdk14, sdk152 and sdk170 tests.
+- **check-pack-install's mismatch control is pi-images 0.1.0.** SDK 1.10.0 pi-durable imports pi-codemode's new `./names` entry, which no earlier pi-codemode exports, so the old pi-codemode 1.3.0 control crashed at import instead of reaching the verifier's named refusal. pi-images 0.1.0 restores exactly one depth-2 mismatch that still imports.
+
+### A bridge between workbenches
+
+Entwurf connects the workbenches you already use: **tmux**, **Herdr**, and **Herdr Core / App**. Use the surface that suits the job — for example, keep the coordinator in Herdr App and do implementation work with siblings in tmux. A garden ID addresses the sibling, not the tab or pane. Opening a new sibling, reopening an existing one, and sending a message are distinct actions. See the [workbench support and evidence table](https://github.com/junghan0611/entwurf/blob/v0.80.0/docs/workbench-rails.md) for the supported combinations. To opt in to adjacent placement in a local Herdr App, see [the one-time connection per Core](https://github.com/junghan0611/entwurf/blob/v0.80.0/docs/hc-launch-rail.md).
+
+### Find a command, or come back to a conversation
+
+```bash
+entwurf --help                # command overview
+entwurf help all              # full documented catalog
+entwurf help team             # team.json and saved addresses
+entwurf help remote-pair      # explicit routes between hosts
+entwurf help resume           # supported runtimes and refusal cases
+
+entwurf resume                # choose a dormant sibling
+entwurf resume <garden-id>    # or name that sibling directly
+```
+
+`entwurf resume` opens a dormant **Pi, pi-durable, or Claude Code** sibling **right here, in your current terminal, under the same garden ID**. It does not start a new conversation or send a prompt. When the child exits, you return to your shell. To open the sibling beside an agent instead, use the separate `entwurf_resume_call` tool.
+
+### Try pi-durable
+
+Start with a provider and exact model already available in your own Pi setup. See [native durable usage](https://github.com/junghan0611/entwurf/blob/v0.80.0/README.md#native-durable-pi-durable) and the [setup and upgrade guide](https://github.com/junghan0611/entwurf/blob/v0.80.0/docs/setup-clean-host.md#2b-optional-native-durable-pi-durable). No native module is required. GLG uses shortcuts like these with the optional [agent-config native module](https://github.com/junghan0611/agent-config/tree/main/pi-durable); substitute your own provider, model and absolute module path, or omit `--native-module`:
+
+```bash
+pdt() { entwurf pi-durable --provider openai-codex --model gpt-6.1-terra:medium --width task-wide --native-module "$HOME/repos/gh/agent-config/pi-durable/index.mjs" "$@"; }
+pds() { entwurf pi-durable --provider openai-codex --model gpt-6.2-sol:medium --width task-wide --native-module "$HOME/repos/gh/agent-config/pi-durable/index.mjs" "$@"; }
+```
+
+**Tip: keep your own model guide.** When asking an agent to open a sibling, it helps to put your preferred backend/model selectors, subscription routes and fallbacks in a small `MODELS.md` and link it from your home `AGENTS.md`. [GLG's model guide](https://github.com/junghan0611/agent-config/blob/main/MODELS.md) is an example, not a list of models or subscriptions Entwurf supplies. Keep your own guide current and confirm live quota in the provider rather than assuming an example grants access.
+
+### Upgrade
+
+- **Back up durable sessions before the first 1.10.0 open.** In the test fixtures, 1.8.0 could still read a session after a 1.10.0 observation-only open, but not after 1.10.0 cancelled or resumed work and wrote `pi.live` 4. Downgrading the package alone does not restore a changed session; copy each session directory whole (`session.sqlite` with any `-wal`/`-shm`) while its owner is closed. Reopen a session started with a native module through its explicit CLI (`entwurf pi-durable --session <native id> --native-module <file>`); `entwurf_resume_call` does not carry the module.
+- **Antigravity ACP:** with `agy 1.5.30`, one raw ACP turn was confirmed using `gemini-4-hydrogen`. In Entwurf's model picker, choose `entwurf/agy-gemini-4-hydrogen` for that version; `gemini-3.8-flash` was absent from the vendor's model list even though the older Entwurf entry remains in this release. This test did not verify pricing or the account's billing tier.
+- **First-launch Pi warning:** a root package install can report that host-provided extension packages are in `dependencies`, not wildcard peers. Entwurf intentionally supplies the exact SDK set for the separate pi-durable native process; the warning is distinct from Pi's update notice and is not a request to reinstall or edit dependencies. See [known warning](https://github.com/junghan0611/entwurf/blob/v0.80.0/docs/setup-clean-host.md#what-entwurf-checks).
+
+### Release evidence
+
+- Pre-version main `5ca729c0`: push CI run `49072721824` red at install-surface (the L3 control above; check, artifact-consumer and macos-install-surface green). Fix `05b9757e`: push CI run `49074817130`, four required jobs green. The fix's focused `check-pack-install` was green once in an isolated clone (210 s, L1s to L4, pinned Node 24.18.1).
+- Prepare P4, the P5 LIVE release gate and the S6 OpenClaw receipt are recorded in the operator handoff `~/.local/share/entwurf-lab/080/HANDOFF-0.80.0.md`, beside their own receipts.
+- Candidate floor before landing (same bytes as `5ca729c0`, workSurface `05f3e390`, isolated fixture, not this SHA): `check:full` exit 0 in 1110 s under pinned Node 24.18.1, `check-herdr-sandbox` a named skip.
+- Operating host (oracle, 2026-12-13; host evidence, not release acceptance): ten owners exited, nine durable session sets plus two Pi transcripts backed up with matching source/copy/source manifests and copy integrity ok (manifest `13ea6e2f`), frozen install with candidate dist `48bab28a`, host Pi 1.10.0, and check-dep-versions, check-pi-durable-carrier, doctor-pi-package and doctor-pi-provider green.
+- Kill-power re-measured at this shipped SHA: none (all 2370 committed claims not re-proved, #144).
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `b6a75efa4ad6` surface `05f3e39060a0` -- check-dep-versions 14/14 receipt `15850005e242`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `b6a75efa4ad6` surface `05f3e39060a0` -- check-pack-pin-matcher 4/4 receipt `73c111b1007d`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `b6a75efa4ad6` surface `05f3e39060a0` -- check-acp-foreground-only 2/2 receipt `48b9dbe76f20`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `b6a75efa4ad6` surface `05f3e39060a0` -- check-acp-vendor-rejection 9/9 receipt `9eae028c0a21`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `b6a75efa4ad6` surface `05f3e39060a0` -- check-acp-set-model-readback 263/263 receipt `33cb58166921`
+
 ## 0.77.0 — 2026-12-10
 
 ### Added
