@@ -4550,7 +4550,7 @@ check_pack_argv_matcher() {
 # package of a NEIGHBOUR consumer in the same sandbox, which must be judged outside.
 # Same-version sharing within the consumer is an ordinary layout; copies are recorded, not refused.
 pack_install_durable_cells() {
-  local tgz="$1" box="$2" l1s="$3" pin_ver oracle_dir cell root control pkg out rc
+  local tgz="$1" box="$2" l1s="$3" pin_ver pd_images_pin oracle_dir cell root control pkg out rc
   local host_specs=() host_old_specs=() spec
   pin_ver=$(cd "$REPO_DIR" && node -p "require('./pi/pi-durable/overlay/upstream-pin.json').sdk.members['@earendil-works/pi-coding-agent']")
   # The HOST fixture needs a coherent generation too: a coding-agent root alone has
@@ -4643,14 +4643,20 @@ ORACLE
   # it imports. pi-codemode 1.3.0 loads, and depends on no SDK member, so this tree carries exactly one
   # depth-2 mismatch (L4 keeps depth 3). `[측정 2026-11-03]` SDK 1.5.0 pi-durable still loads beside
   # pi-codemode 1.3.0 (registry tarball, integrity-matched) and 1.4.0 (#155 import probe; its codemode
-  # imports are the root, /portable, /source and /declarations entries), so the control version holds.
-  printf '%s\n' "{\"name\":\"pd-mismatch\",\"version\":\"1.0.0\",\"private\":true,\"overrides\":{\"@earendil-works/pi-durable\":{\"@earendil-works/pi-codemode\":\"1.3.0\"}}}" > "$box/pd-mismatch/package.json"
+  # imports are the root, /portable, /source and /declarations entries), so the control version held then.
+  # `[측정 2026-12-13]` SDK 1.10.0 pi-durable imports pi-codemode's new `./names` entry (dist/harness/tool.js),
+  # which no earlier pi-codemode exports (1.5.2 to 1.9.1 measured), so a pi-codemode control now crashes at import
+  # (exact-SHA CI 49072721824). pi-schema/pi-telemetry controls import, but the pi-durable-scoped override also
+  # rewrites the chord and pi-ai copies beneath it (three mismatches, chord named first). pi-images 0.1.0 depends on
+  # nothing, only pi-durable declares it in this subtree, and the tree imports: exactly one depth-2 mismatch again.
+  pd_images_pin=$(cd "$REPO_DIR" && node -p "require('./pi/pi-durable/overlay/upstream-pin.json').sdk.members['@earendil-works/pi-images']")
+  printf '%s\n' "{\"name\":\"pd-mismatch\",\"version\":\"1.0.0\",\"private\":true,\"overrides\":{\"@earendil-works/pi-durable\":{\"@earendil-works/pi-images\":\"0.1.0\"}}}" > "$box/pd-mismatch/package.json"
   out=$(pack_install_consumer_npm_install "$box" "$box/pd-mismatch" keep:pd-mismatch "$tgz" 2>&1) || {
     fail "[check-pack-install] pi-durable L3 (mismatch control) install failed:"; echo "$out" | tail -10 | sed 's/^/    /' >&2; return 1; }
   pkg="$box/pd-mismatch/node_modules/@junghanacs/entwurf"
   rc=0; out=$(cd "$box" && node "$pkg/mcp/entwurf-bridge/dist/pi-extensions/lib/pi-durable-runtime.js" resolve 2>&1) || rc=$?
-  if [ "$rc" -ne 3 ] || ! grep -q "pi-durable-sdk-mismatch: @earendil-works/pi-durable → @earendil-works/pi-codemode wants $pin_ver, binds 1.3.0" <<<"$out"; then
-    fail "[QK:PACK-INSTALL-DURABLE-MISMATCH-REFUSED] [check-pack-install] pi-durable L3: an installed tree whose pi-durable binds pi-codemode 1.3.0 must be refused by name as pi-durable-sdk-mismatch (rc=$rc): $out"
+  if [ "$rc" -ne 3 ] || ! grep -q "pi-durable-sdk-mismatch: @earendil-works/pi-durable → @earendil-works/pi-images wants $pd_images_pin, binds 0.1.0" <<<"$out"; then
+    fail "[QK:PACK-INSTALL-DURABLE-MISMATCH-REFUSED] [check-pack-install] pi-durable L3: an installed tree whose pi-durable binds pi-images 0.1.0 must be refused by name as pi-durable-sdk-mismatch (rc=$rc): $out"
     return 1
   fi
   rc=0; out=$(cd "$box" && node --input-type=module -e "import { pathToFileURL } from 'node:url'; await import('$pkg/pi/pi-durable/carrier-resolver.mjs'); const m = await import(pathToFileURL('$pkg/pi/pi-durable/carrier/runtime.js').href); console.log(typeof m.openDurable);" 2>&1) || rc=$?
