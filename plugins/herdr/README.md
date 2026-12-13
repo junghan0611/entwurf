@@ -142,8 +142,8 @@ commands are ordinary invocations — no model turn, no login, no account.
 **Which runtime these steps install.** The `runtime-lock.json` at the ref Herdr resolves names
 what step 5 acquires. At this ref the lock is the closed
 `herdr-checkout` verification carrier: the exact commit Herdr checked out, with that commit's own SDK
-set and host Pi range. This source candidate carries the Pi 1.10.0 SDK
-set and host Pi `>=1.10.0 <1.11`; Entwurf 0.72.0 through 0.77.0 carry the Pi 1.8.0 SDK set and the Pi 1.8 host line from 1.8.0; the released 0.71.0 carried the Pi 1.7.0 SDK set and the Pi 1.7 host
+set and host Pi range. This ref carries the Pi 1.10.0 SDK
+set and host Pi `>=1.10.0 <1.11`, first published in Entwurf 0.80.0, and Herdr is not re-pinned to it; Entwurf 0.72.0 through 0.77.0 carry the Pi 1.8.0 SDK set and the Pi 1.8 host line from 1.8.0; the released 0.71.0 carried the Pi 1.7.0 SDK set and the Pi 1.7 host
 line from 1.7.0, and Herdr was not re-pinned to it. The carrier is not an npm pin or evidence of
 acquisition, activation or LIVE.
 The last published npm pin is `@junghanacs/entwurf@0.70.0` (SDK 1.6.1, host Pi

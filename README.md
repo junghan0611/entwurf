@@ -118,7 +118,7 @@ never launches one, and its native push is paused (#152).
 Capabilities here describe this source and ref; an installed release can differ — see its
 [release notes](https://github.com/junghan0611/entwurf/releases) and
 [package-specific setup](./docs/setup-clean-host.md#requirements). This checkout pins the Pi 1.10.0
-SDK set (host Pi `>=1.10.0 <1.11`), not yet shipped; 0.72.0 through 0.77.0 ship the Pi 1.8.0 SDK set and the Pi 1.8 host line from 1.8.0. The earlier 0.71.0
+SDK set (host Pi `>=1.10.0 <1.11`), first shipped in 0.80.0; 0.72.0 through 0.77.0 ship the Pi 1.8.0 SDK set and the Pi 1.8 host line from 1.8.0. The earlier 0.71.0
 package uses the Pi 1.7.0 SDK set and supports the Pi 1.7 host line from 1.7.0; see
 [the 0.71.0 Pi adapter setup](https://github.com/junghan0611/entwurf/blob/v0.71.0/docs/setup-clean-host.md#2-optional-pi-adapter--acp-plugin).
 
@@ -164,15 +164,24 @@ drifted or mixed supply by name. No separate runtime checkout,
 patch, build or ordinary Pi CLI is needed. The contact adds garden identity and two-way mailbox
 communication; execution, models, auth, queues, storage and recovery stay the upstream SDK's
 ([Hard Rule 17](./AGENTS.md#hard-rules): **supply the missing surface; do not become the harness**).
-On a CLI reopen, name the original `--native-module <absolute file>` or
-`--native-module-dir <absolute directory>` again if needed. Public garden-id
-`entwurf_resume_call` is bridge-only: it restores neither those modules nor the old seat. To retain
-them, use the explicit CLI in the terminal you choose, after confirming the old owner has exited.
+When you reopen with the direct launcher above (`--continue`, `--resume`, `--session`), name the
+original `--native-module <absolute file>` or `--native-module-dir <absolute directory>` again if
+needed. The garden-id reopens — the `entwurf resume` command and the `entwurf_resume_call` tool — are
+bridge-only: they restore neither those modules nor the old seat. To keep a module, close the old
+owner, confirm it has exited, and run `entwurf pi-durable --session <native id> --native-module <file>`
+in the terminal you choose.
 
 **With the 1.8.0 set (from 0.72.0):** the pi-durable TUI's image-paste action attaches a local clipboard
 image to the draft for an image-capable model. It uses `@earendil-works/pi-images` 0.1.1, not a
 text path substituted for the image. The carrier test observes `image_url` parts alongside any
 text at a loopback provider; that is not a real clipboard or vendor-turn measurement.
+
+**Before moving a durable session to 1.10.0 (from 0.80.0):** close the owner and back up the
+complete SQLite session file set, including any WAL/SHM, before the first 1.10.0 open. In the test
+fixtures, an open that only reads left the file readable by 1.8.0; the first 1.10.0 write (cancelling or resuming work)
+stores `pi.live` 4, which 1.8.0 refuses. Reinstalling the older package is not a rollback: restore
+the backup. The measured boundary and one operating-host move are in
+[SDK 1.10.0 boundary](./docs/durable-native-support.md#sdk-1100-boundary-184).
 
 **Before moving a durable session to 1.8.0:** close the owner and back up the complete SQLite
 session file set, including any WAL/SHM, before the first open. Even an open just to read migrates
@@ -209,7 +218,12 @@ On an Orca server, install Entwurf with `npm install -g @junghanacs/entwurf@<ver
 
 ### Herdr App and core terminals
 
-On a host whose Herdr App or `hc` terminals run on herdr-core, start the core outside the Herdr TUI, install Entwurf with `npm install -g @junghanacs/entwurf@<version>` and run `entwurf setup`; `entwurf pi` and the App's Claude button then become citizens (measured on one laptop, App tab only). See the [Herdr core guide](./plugins/herdr-core/README.md). Reopening a dormant sibling on the core, and showing where a core runs one, are the separate [Herdr Core rail](./docs/hc-launch-rail.md), measured on another host.
+On a host whose Herdr App or `hc` terminals run on herdr-core, start the core outside the Herdr TUI, install Entwurf with `npm install -g @junghanacs/entwurf@<version>` and run `entwurf setup`; `entwurf pi` and the App's Claude button then become citizens (measured on one laptop, App tab only). See the [Herdr core guide](./plugins/herdr-core/README.md). Reopening a dormant sibling on the core, and showing where a core runs one, are the separate [Herdr Core rail](./docs/hc-launch-rail.md), measured on another host. Since 0.77.0 a fresh call from a terminal the App shows can open beside the
+caller once that core is connected to its App: run `entwurf hc-app connect --socket <path>` once per
+core from a tab of that App, or `entwurf hc-app off` to keep it standalone. Until one of them is
+recorded, a fresh call from an App-adopted terminal is refused (`hc-app-not-connected`) before anything
+starts; an `ENTWURF_HC_APP_SOCKET` the calling harness carries still decides first
+([connect it and check it](./plugins/herdr-core/README.md#connect-it-and-check-it)).
 
 ## First steps
 
@@ -228,6 +242,17 @@ session is a citizen through the hooks `entwurf install-meta-bridge` installed
 `entwurf pi-durable` is the durable contact above. `entwurf --help` is the quick overview of the
 other entries and `entwurf help all` the full catalog; `entwurf help team` and
 `entwurf help remote-pair` are the two guides.
+
+On first launch, ordinary Pi may warn that host-provided extension packages must be declared in
+`peerDependencies` with a `"*"` range, not `dependencies`, naming `@earendil-works` packages from
+Entwurf's `package.json`. That is a [known warning](./docs/setup-clean-host.md#what-entwurf-checks):
+Entwurf supplies the exact SDK set for the separate pi-durable process on purpose. It is not Pi's
+update notice and not a request to reinstall or edit dependencies.
+
+When you ask an agent to open a sibling, it helps to keep your preferred backend/model selectors,
+subscription routes and fallbacks in a small `MODELS.md` linked from your home `AGENTS.md`;
+[this `MODELS.md`](https://github.com/junghan0611/agent-config/blob/main/MODELS.md) is one example,
+not a list of models or subscriptions Entwurf supplies.
 
 In that harness session, ask the agent to:
 
@@ -253,25 +278,28 @@ Reopening is the one verb that is also a shell command, below.
 ### Reopen a sibling from your terminal
 
 ```bash
-entwurf resume <garden-id>   # reopen exactly that sibling, here in this terminal (pi-durable)
+entwurf resume <garden-id>   # reopen exactly that sibling, here in this terminal
 entwurf resume               # choose it from a list
 ```
 
-Both forms reopen one dormant pi, pi-durable or Claude Code sibling under its own garden id — in a
-new tmux window beside your terminal, a new Herdr tab, or a new Herdr Core terminal — through the same code path
-`entwurf_resume_call` uses. Nothing else is given: the record selects the native session, and no
-prompt is submitted.
+Both forms reopen one dormant pi, pi-durable or Claude Code sibling under its own garden id, **here,
+in the terminal you typed the command in** (#180): its TUI runs as a foreground child of the command
+on this terminal's stdin, stdout and stderr, and your shell prompt comes back when it ends. Nothing
+else is given: the record selects the native session, and no prompt is submitted. The MCP tool
+`entwurf_resume_call` is the same reopen placed beside a caller instead (a tmux window, a Herdr tab or
+a Herdr Core terminal).
 
-- **Run it inside tmux, Herdr or a Herdr Core terminal.** The sibling reopens where you are: a tmux
-  window, a Herdr tab, or a new terminal on that core. A terminal with none of them is told so first,
-  before anything is read; so is one that carries both a Herdr and a Herdr Core marker, since no place
-  is chosen by preference, and one with only half a Herdr Core context.
-- **Only dormant siblings reopen.** One that is live, of another harness or not provably dormant is
+- **Any shell works.** Inside tmux, Herdr, a Herdr Core terminal or none of them; it needs a terminal
+  on all three streams and the sibling's own runtime on PATH (`pi`, `entwurf` for pi-durable,
+  `claude`).
+- **Only dormant siblings reopen**, each by its own rail's proof: a pi sibling's control socket is
+  dead, a pi-durable session can be reserved, a Claude Code sibling's last hook-armed owner is gone.
+  One that is live, reserved by another process, of another backend or not provably dormant is
   refused and nothing is opened — never a message or a new session instead.
 - **The list** starts with the siblings recorded in the directory you typed the command in; type to
   narrow, arrows to move, `Ctrl-A` for every directory. `Enter` reopens the row under the cursor with
-  no confirmation — the screen says so — and `Esc` opens nothing. A row is a listing of recorded
-  facts, not a promise that the sibling can be reopened.
+  no confirmation — the screen says it opens here, in this terminal — and `Esc` opens nothing. A row
+  is a listing of recorded facts, not a promise that the sibling can be reopened.
 - **What the list leaves out:** siblings quiet for more than seven days and test rooms (a record
   whose directory is under the OS temp directory) are counted on the screen, not listed. Typing
   their garden id still reaches them.

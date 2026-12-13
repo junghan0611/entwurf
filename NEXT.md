@@ -1,4 +1,4 @@
-# NEXT — 0.76.0 출하 완료
+# NEXT — 0.80.0 출하 완료
 
 # RAIL — 현재 좌표
 
@@ -6,11 +6,14 @@
 - [x] **2. #182 실제 App 셀.** 2026-12-09 checkout@`55108544`(0.76.0 bump 미커밋, compiled bridge), 시험 전용 App 0.1.21·core 0.1.23. GLG가 탭 A의 Pi caller에 입력: Claude Code(`sonnet`) `placed: adjacent`, 선택 탭 유지, App `[A,N,B,C]`, callback nonce 일치, 첫 답 TEAL-182가 같은 garden id에서 도착(n=1, rail `182R/`). 첫 호출은 cwd 공백으로 `cwd-missing` 거절, 생성 없음.
 - [x] **3. 0.76.0 prepare·make.** `v0.76.0` = `2f6914a0`, [GitHub Release](https://github.com/junghan0611/entwurf/releases/tag/v0.76.0). P5 1회차는 Codex birth 런처의 node 경로 소실로 BLOCKED, `install-codex-birth` 재설치 뒤 2회차 MUST 23/0/0.
 - [x] **4. 0.76.0 npm 게시·확인.** GLG 게시. U2: `latest=0.76.0`, `repair=0.12.8-repair.1` 보존. registry TGZ SHA-256이 수용 후보와 같다(`1ec4d9b8…`). U3: sandbox `pi install`이 registry 패키지로 resolve되고 `--list-models entwurf` 6 모델, 오류 없음. 기존 peerDependencies 경고는 남는다.
-- [ ] **5. 다음 두 레인(GLG 2026-12-09).** ← CURRENT: [#170](https://github.com/junghan0611/entwurf/issues/170) 복귀·전달, 그다음 [#156](https://github.com/junghan0611/entwurf/issues/156) 입력 UX. 두 이슈는 묶지 않는다. #182는 1–2주 실사용 기록 뒤 upstream 여부를 본다(이월). Herdr npm 재pin은 별도 요청이다.
+- [x] **5. 0.77.0 출하(#183).** `v0.77.0` = `b6a75efa`. core마다 한 번 App을 연결하는 `entwurf hc-app connect|off|check`. 증거: CHANGELOG 0.77.0, `~/.local/share/entwurf-lab/077/`.
+- [x] **6. 0.80.0 출하(#184).** Pi SDK 1.10.0·claude-agent-acp 0.117.1. 착지 `5ca729c0`·`05b9757e`(pi-images 0.1.0 L3 control), prepare `54536801` = `v0.80.0`, [GitHub Release](https://github.com/junghan0611/entwurf/releases/tag/v0.80.0). npm `latest=0.80.0`, `repair=0.12.8-repair.1`.
+- [ ] **7. 다음 두 레인(GLG 2026-12-09).** ← CURRENT: [#170](https://github.com/junghan0611/entwurf/issues/170) 복귀·전달, 그다음 [#156](https://github.com/junghan0611/entwurf/issues/156) 입력 UX. 두 이슈는 묶지 않는다. #182는 1–2주 실사용 기록 뒤 upstream 여부를 본다(이월). Herdr npm 재pin은 별도 요청이다.
 
 # NOW
 
-- **Current:** npm `latest=0.76.0`. 0.75.0 위에 #182(opt-in Herdr App 옆 탭 배치)가 더해졌다. 운영 bridge `dist`는 2026-12-09 P4에서 `55108544` 소스로 다시 빌드했다(바뀐 파일은 #182의 세 모듈뿐). 그 전에 뜬 Pi·pi-durable 형제는 재시작 전까지 옛 bytes다(G1). 이전 `dist` 사본은 `~/.local/share/entwurf-lab/076/dist-before/`에 있다.
+- **Current:** npm `latest=0.80.0`(Pi SDK 1.10.0, host Pi `>=1.10.0 <1.11`, claude-agent-acp 0.117.1). oracle 운영 checkout은 2026-12-13 SDK 1.10.0으로 옮겼다: 운영 owner 10개(pi-durable 8, 일반 Pi 2) 종료 증명 → durable 9벌·Pi transcript 2개 통째 백업(manifest MATCH, integrity ok) → 설치 → 사후 점검 green. 세션은 필요할 때만 하나씩 다시 연다(`~/.local/share/entwurf-lab/sdk1100-window/reopen-commands.txt`). 경계와 롤백은 [SDK 1.10.0 boundary](docs/durable-native-support.md#sdk-1100-boundary-184).
+- **pi-durable native module 경계:** garden ID로 다시 여는 `entwurf resume` 명령과 `entwurf_resume_call` 도구는 bridge-only라 `--native-module`을 복원하지 않는다(`pi-extensions/lib/resume-in-place.ts:48-49`, README pi-durable 절). 운영 pi-durable을 기존 agent-config 모듈과 함께 다시 열 때는, 필요할 때만, old owner 종료를 확인한 뒤 `entwurf pi-durable --session <native id> --native-module <absolute path>`로 연다. 어떤 운영 방식을 쓸지, 모듈 자동 복원을 둘지는 후속 고민이다. 모듈 자체는 agent-config 소유다. 다음 레인 순서 #170 → #156은 그대로다.
 - **Next:** 우선순위는 GLG가 정했다(2026-12-09). (1) **#170 복귀·전달:** 아래 #170 카드대로 무재시작 대조 → idle 수신자 복귀 → nonce 한 번 왕복. (2) **#156 입력 UX:** 아래 #156 카드들(휴대폰 텍스트, 원문 회수, 로컬 이미지). 두 레인은 순서·인수·완료 조건을 공유하지 않는다(아래 '별도 레일'). 그 밖: #182 사용 기록(아래), Herdr npm 재pin(0.70.0 → 0.76.0, 별도 요청), Codex birth 런처 node 경로 관찰을 이슈로 열지(아래 열린 관찰). 0.76.0의 #182 실제 셀은 checkout@`55108544` 증거이고 설치본 증거가 아니다. S6는 이번에도 기존 GPT main Home에서 받았다: 1턴은 도구 없이 소비, 회신은 2턴에서 GLG가 직접 요청해 나갔다. 자동 왕복이 아니다.
 - **#181 남은 것:** 나머지 6쌍 U, hc 안 retire는 GLG가 대상을 지명할 때만, pi-durable retire는 backend gap(Table 1a).
 - **#182 사용 기록(1–2주, upstream 이월):** 이슈는 닫고, opt-in App 배치를 평소 일에 1–2주 써 본 뒤 upstream(Herdr 쪽) 제안 여부를 정한다. 기록할 것: 배치 결과(`placed:` 값), 탭을 건드려 어긋난 경우, 닫기·전환에서 놀란 일. 실제 셀은 Pi → Claude Code 한 쌍 n=1. 다른 caller×target, 설치본 bridge, pane·space 닫기, detach, 원격 core, App 창 둘은 미측정([workbench](docs/workbench-rails.md) #182 단락). 셀 뒤 시험 탭들은 core 기록상 `killed`(N은 exit 129, 나머지 SIGHUP)로 끝났고 App도 종료됐다. 누가 어떤 동작으로 닫았는지는 기록 밖이다. 시험 core `t182R`(herdr-core serve)은 남아 있고 정리는 GLG 몫이다.
@@ -26,6 +29,16 @@
 
 # RECENT
 
+- **2026-12-13 · 0.80.0 출하(#184):** prepare `54536801`, tag·GitHub Release·npm `latest`. 각 단계 결과:
+  - 착지 exact CI: `5ca729c0` 위 L3 control(pi-codemode 1.3.0)이 `ERR_PACKAGE_PATH_NOT_EXPORTED`로 RED(49072721824) → `05b9757e`가 pi-images 0.1.0을 control로 심어 green(49074817130).
+  - P4 `check:full` 1108s exit 0(격리 fixture). nm seal 이동은 vitest가 만든 빈 `.vite-temp` 하나로 진단했다(제외 재계산이 전 값과 일치).
+  - P5 1회차는 static `check-bridge-delivery` RED(checkout 전환으로 source mtime이 dist보다 새로움; managed build 생략이 원인) → 한 번 중단, managed `build-bridge`(manifest 불변) → 2회차 `--cut` MUST 23/0/0, BEHAVIOR 1/0/0, `cut: OK`.
+  - S6 새 측정 @`05b9757e`(receipt `85693d7d…`, OpenClaw 2026.12.10, home `oracle-native/gpt/agent:gpt:main`, 10 pass, compact-reset 미측정).
+  - M0 `check:full` 1111s exit 0, M2 CI 49083966270 4/4, M3w run 49085293744 3잡 green, `check-install-container` PASS(TGZ `ad7c60a3…`).
+  - U2: `latest=0.80.0`, `repair=0.12.8-repair.1`, registry TGZ SHA-256이 수용 후보와 같다. U3(Terra 측정): sandbox Pi 1.10.0 registry 설치 PASS, `entwurf` 6 모델, unknown provider 없음, compiled bridge 파일 존재(실행 안 함). host-provided peer 경고(4개 패키지) 재현, npm allowScripts 경고는 별개.
+  - ACP 증거 범위: adapter 0.117.1은 raw harness(Claude만, 2026-12-12)와 checkout release gate LIVE로 측정. 설치본 ACP 턴은 미측정. agy 1.5.30은 raw 1턴 Hydrogen만, Flash 행은 유지·미재측정.
+  - 증거: CHANGELOG 0.80.0, `~/.local/share/entwurf-lab/080/HANDOFF-0.80.0.md`. 후보·U0·U2·U3 영수증은 `~/.local/state/entwurf-releases/0.80.0-54536801d863/candidate.W6I7tx/`.
+- **2026-12-10 · 0.77.0 출하(#183):** prepare `b6a75efa`. P4 `build-bridge` 뒤 `check:full` 1158s exit 0, S6 새 측정 @`c357d318`(receipt `f8f89a24…`, OpenClaw 2026.12.6, compact-reset 미측정), P5 `--cut` MUST 23/0/0, BEHAVIOR 1/0/0(log `ada58775…`). 증거: CHANGELOG 0.77.0, `~/.local/share/entwurf-lab/077/`.
 - **2026-12-09 · 0.76.0 출하:** prepare `2f6914a0`, tag·GitHub Release·npm `latest`. 각 단계 결과:
   - P4 `check:full` 1142s exit 0(seal `bc924ea5112e56dc`, P5 판정까지 불변)
   - S6 새 측정 @`55108544`(receipt `f63f3873…`, OpenClaw 2026.12.5, compact-reset 미측정)
@@ -86,6 +99,7 @@
 - **0.62.0 뒷정리에서 넘어온 관찰.** GLG 대화 관측(2026-11-23, agy 1.5.14, n=1): pi를 다시 연 뒤 둘째 turn이 기록된 agy 세션을 resume했다. LIVE에서 잰 agy 버전은 1.5.13이다. `pi-durable-owner-fence.test.ts`는 floor를 두 번 돌리는 동안 `pdf-*` 하나를 남겼다(원인 미확인).
 - **시험 형제.** `20261125T084440-d8233a`(#173 A7 LIVE)는 dormant로 남겨 두었다. retire는 GLG가 요청할 때만 한다.
 
+**0.80.0 cut 관찰(지우지 않음, 기존 P9 기록 기준):** 시험 잔여 — P5 1회차 `/tmp/mux-lifecycle-live-1hepf4`(중단으로 남은 private tmux server 3개, init으로 reparent, 시험 소유라 kill 안 함)·`/tmp/entwurf-release-gate-0.80.0.kqfNng`·`/tmp/openclaw-archive-selection-o1Vwiw`; 2회차 `/tmp/entwurf-release-gate-0.80.0.fsnhYY`·`/tmp/entwurf-s2b-overlay-uFK2Gx`(12K)·`/tmp/smoke-pi-durable-fresh-live-2026-12-13T07-27-40-621Z`(312K, 0.64.1과 같은 이름 문제)·`/tmp/jiti`(25M 캐시); 격리 fixture `/var/tmp/hc184/{qual7,p4-080,m0-080,l3probe,l3fix,prep080}`, `/tmp/q6`·`/tmp/q8`·`/tmp/q9`. 운영 — Codex app-server pid 3158659(tmux `release080-codex`, 운영 listener)와 `release080-p5b`, 무관한 emacs. 정리는 GLG 요청 때 경로별로 한다.
 **0.76.0 cut 관찰:** P5가 `/tmp/smoke-pi-durable-fresh-live-2026-12-09T07-45-12-264Z`·`…T08-18-10-976Z`(각 320K)를 남겼다. 아래 0.64.1 관찰과 같은 이름 문제로 P9 목록에 잡히지 않는다. Codex app-server(전용 tmux `release076-codex`)는 코디가 띄웠고 내리는 것도 띄운 쪽이 한다.
 
 **0.64.1 cut 관찰:** 새 P3 lock 확인은 첫 실전에서 설계대로 멈췄고, carrier 커밋과 re-pin이 스킬 문구대로 이어졌다. P5가 `/tmp/smoke-pi-durable-fresh-live-2026-11-27T02-52-28-276Z`(320K) 하나를 남겼다. 아래 0.64.0 관찰의 이름 문제와 같아 P9 목록에 잡히지 않았고, 회수하지 않았다.

@@ -80,7 +80,7 @@ The Herdr App 0.1.21 adopts a terminal that carries the label `herdr.space` into
 
 | `ENTWURF_HC_APP_SOCKET` | result |
 |---|---|
-| unset or empty | the App connected for the caller's core decides (§3c, unreleased). With none, a caller whose record carries no `herdr.space` gets the standalone launch of §3a, byte for byte: no App is asked, no label is sent, no record is read. The App's own home, its default socket and the caller's cwd name nothing |
+| unset or empty | the App connected for the caller's core decides (§3c, since 0.77.0). With none, a caller whose record carries no `herdr.space` gets the standalone launch of §3a, byte for byte: no App is asked, no label is sent, no record is read. The App's own home, its default socket and the caller's cwd name nothing |
 | not absolute, or contains NUL | refused `hc-app-socket-malformed`; nothing is read or written |
 | no such path, or not a unix socket | refused `hc-app-endpoint-unavailable`; nothing is read or written. It never falls back to a standalone launch |
 | a unix socket | the App path below |
@@ -119,7 +119,7 @@ Not measured: an installed bridge; any caller other than Pi or target other than
 
 ## 3c. The App connected once per core (`pi-extensions/lib/hc-app-connection.ts`, `entwurf hc-app`, #183)
 
-Status: unreleased. The contract is GLG's (2026-12-09): a person connects a core to an App once, and every fresh call does the rest by itself.
+Status: shipped in 0.77.0. The contract is GLG's (2026-12-09): a person connects a core to an App once, and every fresh call does the rest by itself.
 
 `entwurf hc-app connect --socket <path>`, run in a Core terminal shown by that App, makes §3's two reads and the App admission of §3b step 2 for the terminal it runs in. Only when the App shows that terminal in exactly one local tab does it write one record. The record is keyed by the hello `id` of the core that answered on the terminal's own socket. herdr-core makes that id once, in the core's own state, and keeps it across restarts; a wiped state or a disk that turns up under another machine id gets a new one (herdr-core `server.rs:137-170 @ c0a21b9`). The core's name is the hostname and two cores on one host share it, so neither the name nor the socket path is the key. The record is kept as one file per core, named by the sha256 of the id and carrying it, under `$XDG_STATE_HOME/entwurf/hc-app/` (else `~/.local/state/entwurf/hc-app/`). It is written whole, and a file that is a link, names another core or does not parse is unreadable, never skipped. `entwurf hc-app off` records `standalone` for the core. `entwurf hc-app check` makes the same reads, writes nothing, and says what a fresh call from that terminal would do.
 
