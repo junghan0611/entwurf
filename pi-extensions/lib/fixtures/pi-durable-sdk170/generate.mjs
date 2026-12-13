@@ -60,7 +60,9 @@ import * as path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const VERSIONS = { 170: "1.7.0", 180: "1.8.0" };
+// 1100: the root SDK pi-durable-sdk170-migration.test.ts probes with since the move to 1.10 (probe role only; the
+// goldens and their receipts stay 1.7.0 → 1.8.0, and generate() reads 170 and 180 alone).
+const VERSIONS = { 170: "1.7.0", 180: "1.8.0", 1100: "1.10.0" };
 const HELD = ["close", "kill"];
 const SCENARIOS = [...HELD, "surrogate"];
 const STEP_MS = 15_000;

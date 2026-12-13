@@ -76,6 +76,15 @@ export const mt = (p) => {
 		return `stat-failed:${e.code}`;
 	}
 };
+/**
+ * #184: the credential mtimes of the backends this run drives. A probe filtered by run.sh (argv[3],
+ * `claude` | `agy`) stats only its own vendor's file: a Claude-only run does not touch the Gemini
+ * directory at all, not even by stat. An unfiltered run stats both, as before.
+ */
+export const credMtimes = (only) => ({
+	...(only === "claude" ? {} : { agyToken: mt(TOKEN) }),
+	...(only === "agy" ? {} : { claudeCred: mt(CLAUDE_CRED) }),
+});
 
 // Step 7: claude-agent-acp from a prefix OUTSIDE the repository, so a version can be measured before
 // the pin moves. run.sh passes ENTWURF_RAW_CLAUDE_ACP_PREFIX; unset keeps the repository's pinned package.

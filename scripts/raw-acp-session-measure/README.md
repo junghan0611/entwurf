@@ -15,6 +15,7 @@ LIVE=1 scripts/raw-acp-session-measure/run.sh <scenario> <out-dir> [claude|agy]
 
 `<out-dir>` must already exist and lie outside this repository; each run creates
 `<out-dir>/<scenario>-<UTC stamp>/`. The backend filter is accepted by `experiments`, `z5`, `continuity`, `pi-smoke`, `pi-upgrade`, `pi-unknown` and `all`.
+`compare.mjs` takes the backends of a run from its `backend-filter.txt` (both when absent): keys of a backend that was not requested read as not run, and a `rail0` or `resume-unknown` summary whose runs are not exactly the requested backends' (one missing, or one not requested present) is an input error, exit 2.
 `pi-smoke` and `pi-unknown` open a control socket under the run directory, so keep `<out-dir>` short (a unix socket path is limited to 107 bytes).
 Without `LIVE=1` the launcher and every probe refuse with exit 2 before spawning anything.
 

@@ -7,10 +7,10 @@
 			"title": "the pin-leak matcher loses its version boundary and blesses substring lookalikes \u2014 @0.85.10 reads as the pinned 0.85.1 and the gate announces a verified tree it never verified (independent review, 2026-08-25)",
 			"subject": "run.sh",
 			"find": [
-				"    | grep -Ev '^@earendil-works\\+(chord|pi-agent-core|pi-ai|pi-codemode|pi-coding-agent|pi-durable|pi-mcp|pi-schema|pi-telemetry|pi-tui)@1\\.8\\.0(_|$)' \\"
+				"    | grep -Ev '^@earendil-works\\+(chord|pi-agent-core|pi-ai|pi-codemode|pi-coding-agent|pi-durable|pi-mcp|pi-schema|pi-telemetry|pi-tui)@1\\.10\\.0(_|$)' \\"
 			],
 			"replace": [
-				"    | grep -Ev '^@earendil-works\\+(chord|pi-agent-core|pi-ai|pi-codemode|pi-coding-agent|pi-durable|pi-mcp|pi-schema|pi-telemetry|pi-tui)@1\\.8\\.0' \\"
+				"    | grep -Ev '^@earendil-works\\+(chord|pi-agent-core|pi-ai|pi-codemode|pi-coding-agent|pi-durable|pi-mcp|pi-schema|pi-telemetry|pi-tui)@1\\.10\\.0' \\"
 			],
 			"gate": ["bash", "run.sh", "check-pack-pin-matcher"],
 			"timeoutSeconds": 120,
@@ -33,9 +33,9 @@
 			"title": "the generation clause admits any name under the org at the floor, so pi-images at 1.8.0 and an undeclared member read as the pinned runtime while the gate prints a verified tree (SDK 1.8.0 made one member's version differ from the floor's, 2026-12-04)",
 			"subject": "run.sh",
 			"find": [
-				"    | grep -Ev '^@earendil-works\\+(chord|pi-agent-core|pi-ai|pi-codemode|pi-coding-agent|pi-durable|pi-mcp|pi-schema|pi-telemetry|pi-tui)@1\\.8\\.0(_|$)' \\"
+				"    | grep -Ev '^@earendil-works\\+(chord|pi-agent-core|pi-ai|pi-codemode|pi-coding-agent|pi-durable|pi-mcp|pi-schema|pi-telemetry|pi-tui)@1\\.10\\.0(_|$)' \\"
 			],
-			"replace": ["    | grep -Ev '^@earendil-works\\+[a-z-]+@1\\.8\\.0(_|$)' \\"],
+			"replace": ["    | grep -Ev '^@earendil-works\\+[a-z-]+@1\\.10\\.0(_|$)' \\"],
 			"gate": ["bash", "run.sh", "check-pack-pin-matcher"],
 			"timeoutSeconds": 120,
 			"signature": "[QK:PACK-INSTALL-PIN-MATCHER-PER-NAME]",

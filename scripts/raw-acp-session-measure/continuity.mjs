@@ -38,16 +38,14 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
 	agyBin,
-	CLAUDE_CRED,
 	claudeLauncherArg,
+	credMtimes,
 	D,
 	linkTargetMtimes,
-	mt,
 	REAL_CLAUDE,
 	REAL_GEMINI,
 	REPO,
 	RUN,
-	TOKEN,
 } from "./common.mjs";
 import {
 	answered,
@@ -92,7 +90,7 @@ const { resolveProviderConfig, mcpServerNames } = await import(join(D, "config.j
 
 const PROVENANCE = join(RUN, "provenance.json");
 const summary = {
-	mtimeBefore: { agyToken: mt(TOKEN), claudeCred: mt(CLAUDE_CRED) },
+	mtimeBefore: credMtimes(ONLY),
 	provenance: existsSync(PROVENANCE) ? JSON.parse(readFileSync(PROVENANCE, "utf8")) : null,
 	backends: {},
 	rows: ROWS,
@@ -1031,7 +1029,7 @@ async function finish(reason) {
 				}),
 			),
 	);
-	summary.mtimeAfter = { agyToken: mt(TOKEN), claudeCred: mt(CLAUDE_CRED) };
+	summary.mtimeAfter = credMtimes(ONLY);
 	summary.linkTargetsAfter = linkTargetMtimes(overlays);
 	summary.run = {
 		fatalRows,

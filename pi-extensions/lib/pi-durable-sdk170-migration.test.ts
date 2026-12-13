@@ -1,5 +1,6 @@
 /**
- * pi-durable storage written by SDK 1.7.0 (schema version 2), opened by the root SDK 1.8 (schema version 3).
+ * pi-durable storage written by SDK 1.7.0 (schema version 2), opened by the root SDK (1.8 when written, 1.10.0 now;
+ * schema version 3).
  *
  * The goldens are logical dumps SDK 1.7.0 wrote through its public API (fixtures/pi-durable-sdk170, made by its
  * generate.mjs, which ran both SDKs; provenance and every expected reading are in golden.manifest.json). CI never
@@ -9,6 +10,11 @@
  *
  * Not re-measured here, receipts in the manifest only: SDK 1.7.0's readings, and its reopening of a file 1.8 migrated
  * (it refuses schema version 3 at open).
+ *
+ * The manifest's forward readings were taken with SDK 1.8.0. The root SDK 1.10.0 reads the same (the schema
+ * migration is unchanged), and a write stores pi.live at 4 and pi.tool at 5 where 1.8.0 stored 3 and 4
+ * (dist/harness/{live,tool}.js of 1.10.0, read 2026-12-13): `atRoot` writes that delta out by hand. The root SDK's
+ * identity is the one fixtures/pi-durable-sdk180 names as its forward SDK.
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -22,6 +28,10 @@ const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const FIXTURE = path.join(import.meta.dirname, "fixtures", "pi-durable-sdk170");
 const GENERATOR = path.join(FIXTURE, "generate.mjs");
 const SDK_ROOT = fs.realpathSync(path.join(ROOT, "node_modules", "@earendil-works", "pi-durable"));
+/** The generator's key for the root SDK's probe, and that SDK's definition versions where they differ from 1.8.0's. */
+const ROOT_SDK_KEY = "1100";
+const VERSION_ROOT: Record<string, number> = { "pi.live": 4, "pi.tool": 5 };
+const VERSION_180: Record<string, number> = { "pi.live": 3, "pi.tool": 4 };
 
 type Scenario = "close" | "kill" | "surrogate";
 type Action = "read" | "abort" | "resume";
@@ -59,9 +69,34 @@ interface ScenarioManifest {
 }
 
 const manifest = JSON.parse(fs.readFileSync(path.join(FIXTURE, "golden.manifest.json"), "utf8")) as {
-	forwardSdk: { version: string; distDigest: { files: number; sha256: string } };
 	scenarios: Record<Scenario, ScenarioManifest>;
 };
+const rootSdk = (
+	JSON.parse(
+		fs.readFileSync(path.join(import.meta.dirname, "fixtures", "pi-durable-sdk180", "golden.manifest.json"), "utf8"),
+	) as { forwardSdk: { version: string; distDigest: { files: number; sha256: string } } }
+).forwardSdk;
+
+/**
+ * A 1.8.0 forward reading as the root SDK leaves it: pi.live stored again at the root's version, and each task the
+ * write stored (one past the pristine file's, or with another status) at the root's version for its kind.
+ */
+function atRoot(reading: Forward | undefined, pristine: Stored): Forward | undefined {
+	if (reading?.storedAfter === undefined) return reading;
+	const stored = reading.storedAfter;
+	return {
+		...reading,
+		storedAfter: {
+			...stored,
+			documents: { ...stored.documents, "pi.live": [VERSION_ROOT["pi.live"]] },
+			tasks: stored.tasks.map((task, i) =>
+				task.status === pristine.tasks[i]?.status || task.version !== VERSION_180[task.kind]
+					? task
+					: { ...task, version: VERSION_ROOT[task.kind] },
+			),
+		},
+	};
+}
 
 const sha256 = (data: Buffer | string): string => createHash("sha256").update(data).digest("hex");
 
@@ -175,7 +210,7 @@ function forward(scenario: Scenario, action: Action): Forward {
 	const before = logicalRows(file);
 	const run = spawnSync(
 		process.execPath,
-		[GENERATOR, "--role", "probe", "--sdk", "180", "--sdk-root", SDK_ROOT, "--db", file, "--action", action],
+		[GENERATOR, "--role", "probe", "--sdk", ROOT_SDK_KEY, "--sdk-root", SDK_ROOT, "--db", file, "--action", action],
 		{ cwd: "/", encoding: "utf8", timeout: 90_000, env: { PATH: process.env.PATH ?? "", HOME: home, TMPDIR: home } },
 	);
 	expect(run.status, run.stderr).toBe(0);
@@ -200,7 +235,7 @@ function forward(scenario: Scenario, action: Action): Forward {
 	};
 }
 
-describe("pi-durable storage SDK 1.7.0 wrote, opened by the root SDK 1.8 (goldens restored from fixtures/pi-durable-sdk170)", () => {
+describe("pi-durable storage SDK 1.7.0 wrote, opened by the root SDK (goldens restored from fixtures/pi-durable-sdk170)", () => {
 	beforeAll(() => {
 		sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "pi-durable-sdk170-migration-"));
 	});
@@ -208,7 +243,7 @@ describe("pi-durable storage SDK 1.7.0 wrote, opened by the root SDK 1.8 (golden
 		fs.rmSync(sandbox, { recursive: true, force: true });
 	});
 
-	it("[QK:PI-DURABLE-SDK170-MIGRATION-INPUTS] each dump is the one the manifest names and restores to what SDK 1.7.0 stored; the root SDK is the 1.8.0 the goldens were read with", () => {
+	it("[QK:PI-DURABLE-SDK170-MIGRATION-INPUTS] each dump is the one the manifest names and restores to what SDK 1.7.0 stored; the root SDK is the one the sdk180 goldens were read forward with", () => {
 		for (const scenario of ["close", "kill", "surrogate"] as const) {
 			const entry = manifest.scenarios[scenario];
 			expect(sha256(fs.readFileSync(path.join(FIXTURE, entry.file))), scenario).toBe(entry.sha256);
@@ -217,8 +252,8 @@ describe("pi-durable storage SDK 1.7.0 wrote, opened by the root SDK 1.8 (golden
 			expect(indexedStrings(file), scenario).toEqual(entry.indexed);
 		}
 		const root = JSON.parse(fs.readFileSync(path.join(SDK_ROOT, "package.json"), "utf8")) as { version: string };
-		expect(root.version).toBe(manifest.forwardSdk.version);
-		expect(distDigest(SDK_ROOT)).toEqual(manifest.forwardSdk.distDigest);
+		expect(root.version).toBe(rootSdk.version);
+		expect(distDigest(SDK_ROOT)).toEqual(rootSdk.distDigest);
 	});
 
 	it("[QK:PI-DURABLE-SDK170-MIGRATION-READ] an open that only reads migrates the file to schema version 3 and rewrites its indexed strings as plain text, a closed and a killed writer alike", () => {
@@ -227,15 +262,17 @@ describe("pi-durable storage SDK 1.7.0 wrote, opened by the root SDK 1.8 (golden
 		}
 	}, 120_000);
 
-	it("[QK:PI-DURABLE-SDK170-MIGRATION-ABORT] the migrated run the 1.7.0 writer left held is aborted by 1.8, every task ending", () => {
+	it("[QK:PI-DURABLE-SDK170-MIGRATION-ABORT] the migrated run the 1.7.0 writer left held is aborted by the root SDK, every task ending", () => {
 		for (const scenario of ["close", "kill"] as const) {
-			expect(forward(scenario, "abort"), scenario).toEqual(manifest.scenarios[scenario].abort180?.forward);
+			const entry = manifest.scenarios[scenario];
+			expect(forward(scenario, "abort"), scenario).toEqual(atRoot(entry.abort180?.forward, entry.stored));
 		}
 	}, 120_000);
 
-	it("[QK:PI-DURABLE-SDK170-MIGRATION-RESUME] the migrated run resumes under 1.8 until its next generation and the compaction hold at the model", () => {
+	it("[QK:PI-DURABLE-SDK170-MIGRATION-RESUME] the migrated run resumes under the root SDK until its next generation and the compaction hold at the model", () => {
 		for (const scenario of ["close", "kill"] as const) {
-			expect(forward(scenario, "resume"), scenario).toEqual(manifest.scenarios[scenario].resume180?.forward);
+			const entry = manifest.scenarios[scenario];
+			expect(forward(scenario, "resume"), scenario).toEqual(atRoot(entry.resume180?.forward, entry.stored));
 		}
 	}, 120_000);
 

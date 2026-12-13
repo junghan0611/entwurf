@@ -8,7 +8,8 @@
 #   scenario  rail0 | agy | resume-unknown | experiments | z5 | continuity | pi-smoke | pi-upgrade | pi-unknown |
 #             pi-quit | pi-compact | compact-resume | all
 #   out-dir   an EXISTING directory outside this repository; each run gets a new subdirectory
-#   claude|agy  optional backend filter: experiments, z5, continuity and all
+#   claude|agy  optional backend filter: rail0, resume-unknown, experiments, z5, continuity and all.
+#               A filtered rail0 or resume-unknown never starts the other backend (#184: `claude` starts no agy).
 #
 # `all` (#171 step 7) runs the regression scenarios first and checks each against expected.json with
 # compare.mjs; the first differing key, failed probe or comparator error stops it before any continuity
@@ -76,8 +77,8 @@ case "$ONLY" in
 "") ;;
 claude | agy)
 	case "$SCENARIO" in
-	experiments | z5 | continuity | pi-smoke | pi-upgrade | pi-unknown | pi-quit | pi-compact | compact-resume | all) ;;
-	*) die "only experiments, z5, continuity, the pi-* scenarios, compact-resume and all take a backend filter" ;;
+	rail0 | resume-unknown | experiments | z5 | continuity | pi-smoke | pi-upgrade | pi-unknown | pi-quit | pi-compact | compact-resume | all) ;;
+	*) die "only rail0, resume-unknown, experiments, z5, continuity, the pi-* scenarios, compact-resume and all take a backend filter" ;;
 	esac
 	;;
 *) die "backend filter must be claude or agy: $ONLY" ;;
@@ -198,10 +199,11 @@ if [ "$SCENARIO" != all ]; then
 fi
 
 claude_set=("rail0:" "resume-unknown:" "experiments:claude" "z5:claude")
-agy_set=("agy:" "resume-unknown:" "experiments:agy" "z5:agy")
+# #184: a filtered `all` passes its filter to every step, so `all claude` starts no agy and touches no
+# Gemini directory, and `all agy` starts no Claude. The unfiltered `all` keeps both rails as before.
 case "$ONLY" in
-claude) steps=("${claude_set[@]}" "continuity:claude") ;;
-agy) steps=("${agy_set[@]}" "continuity:agy") ;;
+claude) steps=("rail0:claude" "resume-unknown:claude" "experiments:claude" "z5:claude" "continuity:claude") ;;
+agy) steps=("agy:" "resume-unknown:agy" "experiments:agy" "z5:agy" "continuity:agy") ;;
 "") steps=("${claude_set[@]}" "agy:" "experiments:agy" "z5:agy" "continuity:") ;;
 esac
 

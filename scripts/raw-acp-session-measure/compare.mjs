@@ -166,25 +166,53 @@ function unchanged(before, after, rails) {
 	return true;
 }
 
-function rail0(s, { run }) {
+/**
+ * The summary runs each backend owns, for the scenarios whose reader takes them apart by name. A filtered run
+ * must hold exactly the requested backends' runs: a requested one missing, or one that was not requested
+ * present, is an input error (exit 2), never a not-run or a difference. Unfiltered, both are required.
+ */
+const RUNS_OF = {
+	rail0: { claude: ["A", "B", "C"], agy: ["agy"] },
+	"resume-unknown": { claude: ["claude"], agy: ["agy"] },
+};
+function requireRunsOf(scenario, runs, ran) {
+	for (const [backend, names] of Object.entries(RUNS_OF[scenario])) {
+		const missing = names.filter((n) => runs?.[n] == null);
+		if (ran.includes(backend) && missing.length > 0)
+			throw new Error(`requested backend ${backend} has no run ${missing.join(", ")}`);
+		const present = names.filter((n) => !missing.includes(n));
+		if (!ran.includes(backend) && present.length > 0)
+			throw new Error(`backend ${backend} was not requested but has run ${present.join(", ")}`);
+	}
+}
+
+function rail0(s, { run, ran }) {
+	requireRunsOf("rail0", s.runs, ran);
 	const { A, B, C, agy } = s.runs;
+	const [claude, agyRan] = [ran.includes("claude"), ran.includes("agy")];
 	return {
-		"R1.claude.initialize.protocolVersion": A.init.protocolVersion,
-		"R1.claude.initialize.loadSession": A.init.loadSession,
-		"R1.claude.initialize.sessionCapabilities": [...A.init.sessionCapabilities].sort(),
-		"R1.claude.agentInfo.name": agentNames(run, (f) => !f.startsWith("agy")),
-		"R1.agy.initialize.protocolVersion": agy.init.protocolVersion,
-		"R1.agy.initialize.loadSession": agy.init.loadSession,
-		"R1.agy.initialize.sessionCapabilities": Object.keys(agy.init.sessionCapabilities).sort(),
-		"R1.agy.agentInfo.name": agentNames(run, (f) => f.startsWith("agy")),
-		"R2.claude.load.recall": A.recallP3Hit,
-		"R2.claude.load.reenforce": A.enforceAfterLoad,
-		"R2.claude.resume.windowUpdates": updates(C.resumeDigest),
-		"R2.claude.resume.recall": C.recallP4Hit,
-		"R2.claude.resume.reenforce": C.enforceAfterResume,
-		"R2.claude.unknownLoad.code": code(B.unknownId),
-		"R2.claude.unknownLoad.windowUpdates": updates(B.unknownDigest),
-		"R2.claude.otherOverlayLoad.code": code(B.otherOverlay),
+		...(claude && {
+			"R1.claude.initialize.protocolVersion": A.init.protocolVersion,
+			"R1.claude.initialize.loadSession": A.init.loadSession,
+			"R1.claude.initialize.sessionCapabilities": [...A.init.sessionCapabilities].sort(),
+			"R1.claude.agentInfo.name": agentNames(run, (f) => !f.startsWith("agy")),
+		}),
+		...(agyRan && {
+			"R1.agy.initialize.protocolVersion": agy.init.protocolVersion,
+			"R1.agy.initialize.loadSession": agy.init.loadSession,
+			"R1.agy.initialize.sessionCapabilities": Object.keys(agy.init.sessionCapabilities).sort(),
+			"R1.agy.agentInfo.name": agentNames(run, (f) => f.startsWith("agy")),
+		}),
+		...(claude && {
+			"R2.claude.load.recall": A.recallP3Hit,
+			"R2.claude.load.reenforce": A.enforceAfterLoad,
+			"R2.claude.resume.windowUpdates": updates(C.resumeDigest),
+			"R2.claude.resume.recall": C.recallP4Hit,
+			"R2.claude.resume.reenforce": C.enforceAfterResume,
+			"R2.claude.unknownLoad.code": code(B.unknownId),
+			"R2.claude.unknownLoad.windowUpdates": updates(B.unknownDigest),
+			"R2.claude.otherOverlayLoad.code": code(B.otherOverlay),
+		}),
 	};
 }
 
@@ -207,6 +235,7 @@ function agyRun(s, { run }) {
 }
 
 function resumeUnknown(s, { ran }) {
+	requireRunsOf("resume-unknown", s.runs, ran);
 	const out = { "RH.mtimeUnchanged": unchanged(s.mtimeBefore, s.mtimeAfter, ran) };
 	for (const [b, r] of Object.entries(s.runs)) {
 		out[`R2.${b}.unknownResume.code`] = code(r.result);

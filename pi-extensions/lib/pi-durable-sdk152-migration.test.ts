@@ -1,5 +1,5 @@
 /**
- * pi-durable-sdk152-migration (#172) — a session SDK 1.5.2 left mid-run, opened by the root SDK (1.6 at #172, 1.8.0 now).
+ * pi-durable-sdk152-migration (#172) — a session SDK 1.5.2 left mid-run, opened by the root SDK (1.6 at #172, 1.10.0 now).
  *
  * SDK 1.6.0 keeps the SQLite schema at version 2 and every document version, and versions two task kinds higher:
  * pi.generation 2 → 3 and pi.tool 3 → 4. It migrates an older task in memory when it reads one and stores the new
@@ -25,6 +25,9 @@
  * and field delta, a receipt's stored projection is this run's at the schema 1.6 kept, and only what differs beyond
  * the move counts as an open's own rewrite. A file at schema 3 is not the file those receipts reopened: SDK 1.7.0
  * refused one at open (fixtures/pi-durable-sdk170 manifest); what SDK 1.5.2 does with one is not measured.
+ *
+ * SDK 1.10.0 versions pi.live 3 → 4 and pi.tool 4 → 5 (see VERSION_ROOT). A root write therefore stores those at its
+ * own versions, and a receipt's stored projection is this run's at the versions 1.6 wrote (`as160`), by hand.
  *
  * Conformance of SDK-owned behavior against independent oracles, not a new Entwurf contract: there is no local
  * subject to mutate and no kill-power claim. What the carrier shows of such a session is the carrier test's.
@@ -85,6 +88,24 @@ const VERSION_152: Record<string, number> = { "pi.live": 3, "pi.generation": 2, 
  * SDK 1.8.0 keeps all four (dist/harness/{live,generation,tool,compaction}.js, read 2026-12-04).
  */
 const VERSION_160: Record<string, number> = { ...VERSION_152, "pi.generation": 3, "pi.tool": 4 };
+/**
+ * The root SDK's (inherited: dist/harness/{live,generation,tool,compaction}.js of 1.10.0, read 2026-12-13): pi.live
+ * and pi.tool one higher than 1.6's; a document or task it stores again carries this version.
+ */
+const VERSION_ROOT: Record<string, number> = { ...VERSION_160, "pi.live": 4, "pi.tool": 5 };
+/** A stored state the root SDK wrote, at the versions SDK 1.6 wrote in its place: the state the receipts were taken on. */
+const as160 = (state: Stored): Stored => ({
+	...state,
+	documents: Object.fromEntries(
+		Object.entries(state.documents).map(([kind, versions]) => [
+			kind,
+			versions.map((version) => (version === VERSION_ROOT[kind] ? (VERSION_160[kind] ?? version) : version)),
+		]),
+	),
+	tasks: state.tasks.map((task) =>
+		task.version === VERSION_ROOT[task.kind] ? { ...task, version: VERSION_160[task.kind] ?? task.version } : task,
+	),
+});
 const SUMMARY_PROMPT = "You are a context summarization assistant";
 const TOOL = "sdk152_hold";
 const sha256 = (data: string): string => createHash("sha256").update(data).digest("hex");
@@ -360,8 +381,8 @@ describe.each(SCENARIOS)("the root SDK on the SDK 1.5.2 %s golden", (name, scena
 			// SDK 1.5.2 read the same three tasks; only the one whose definition is newer here migrates.
 			const tasks = tasksOf(await harness.inspect(BACKGROUND_CONTEXT));
 			expect(tasks).toEqual([
-				{ kind: "pi.tool", version: 3, state: "pending", migrates: 3 < VERSION_160["pi.tool"] },
-				{ kind: "pi.compaction", version: 1, state: "pending", migrates: 1 < VERSION_160["pi.compaction"] },
+				{ kind: "pi.tool", version: 3, state: "pending", migrates: 3 < VERSION_ROOT["pi.tool"] },
+				{ kind: "pi.compaction", version: 1, state: "pending", migrates: 1 < VERSION_ROOT["pi.compaction"] },
 				{ kind: "pi.generation", version: 2, state: "waiting" },
 			]);
 			expect(tasks.map((task) => ({ ...task, migrates: undefined }))).toEqual(
@@ -405,7 +426,7 @@ describe.each(SCENARIOS)("the root SDK on the SDK 1.5.2 %s golden", (name, scena
 		});
 	});
 
-	it("rollback boundary: the first 1.6 write stores the held generation at version 3 and its tool call at version 4, and ends every task", async () => {
+	it("rollback boundary: the first root write stores pi.live and the held tasks at the root's versions (1.6 stored the generation at 3 and the tool call at 4), and ends every task", async () => {
 		const file = materialize(scenario, name);
 		const { harness, reports, faux } = await openHarness(file);
 		try {
@@ -419,24 +440,25 @@ describe.each(SCENARIOS)("the root SDK on the SDK 1.5.2 %s golden", (name, scena
 		expect(faux.state.callCount).toBe(0);
 
 		const after = stored(file);
-		// By hand: the documents and the two tasks that had already ended stay as SDK 1.5.2 stored them; the three
-		// held tasks end, each at the version of the SDK that wrote it again.
+		// By hand: the documents other than pi.live and the two tasks that had already ended stay as SDK 1.5.2 stored
+		// them; pi.live and the three held tasks are stored again, each at the version of the SDK that wrote it.
 		expect(after).toEqual({
 			...scenario.stored,
 			schemaVersion: ROOT_SCHEMA,
+			documents: { ...scenario.stored.documents, "pi.live": [VERSION_ROOT["pi.live"]] },
 			tasks: scenario.stored.tasks.map((task) =>
-				task.status === "terminal" ? task : { kind: task.kind, version: VERSION_160[task.kind], status: "terminal" },
+				task.status === "terminal" ? task : { kind: task.kind, version: VERSION_ROOT[task.kind], status: "terminal" },
 			),
 		});
 		// Generation receipt, taken on this stored state at the schema 1.6 kept: with no task left, SDK 1.5.2 reopened
 		// that file.
 		expect(scenario.rollback.abort160).toEqual({
-			storedAfter: { ...after, schemaVersion: scenario.stored.schemaVersion },
+			storedAfter: { ...as160(after), schemaVersion: scenario.stored.schemaVersion },
 			reopenedBy152: { tasks: [] },
 		});
 	});
 
-	it("rollback boundary: a run 1.6 resumed leaves a pending generation at version 3, the task SDK 1.5.2 blocked as task_too_old at generation", async () => {
+	it("rollback boundary: a run the root SDK resumed leaves a pending generation at version 3, the task SDK 1.5.2 blocked as task_too_old at generation", async () => {
 		const file = materialize(scenario, name);
 		const { harness, reports, bothHeld } = await openHarness(file);
 		let running: Task[] = [];
@@ -452,21 +474,21 @@ describe.each(SCENARIOS)("the root SDK on the SDK 1.5.2 %s golden", (name, scena
 		// The interrupted tool call ended, and the run asked the model again under a new generation task.
 		expect(running).toEqual([
 			{ kind: "pi.compaction", version: 1, state: "running" },
-			{ kind: "pi.generation", version: VERSION_160["pi.generation"], state: "running" },
+			{ kind: "pi.generation", version: VERSION_ROOT["pi.generation"], state: "running" },
 		]);
 		const after = stored(file);
 		expect(after.schemaVersion).toBe(3);
-		expect(after.documents).toEqual(scenario.stored.documents);
+		expect(after.documents).toEqual({ ...scenario.stored.documents, "pi.live": [VERSION_ROOT["pi.live"]] });
 		expect(after.tasks.filter((task) => task.status !== "terminal")).toEqual([
 			{ kind: "pi.compaction", version: 1, status: "pending" },
-			{ kind: "pi.generation", version: VERSION_160["pi.generation"], status: "pending" },
+			{ kind: "pi.generation", version: VERSION_ROOT["pi.generation"], status: "pending" },
 		]);
-		expect(after.tasks).toContainEqual({ kind: "pi.tool", version: VERSION_160["pi.tool"], status: "terminal" });
+		expect(after.tasks).toContainEqual({ kind: "pi.tool", version: VERSION_ROOT["pi.tool"], status: "terminal" });
 		// Generation receipt, taken on this stored state at the schema 1.6 kept: SDK 1.5.2 opened that file, kept the
 		// compaction it knows and blocked the generation whose version is newer than its definition.
 		const receipt = scenario.rollback.resume160;
 		expect(receipt.tasksAfter).toEqual(running);
-		expect(receipt.storedAfter).toEqual({ ...after, schemaVersion: scenario.stored.schemaVersion });
+		expect(receipt.storedAfter).toEqual({ ...as160(after), schemaVersion: scenario.stored.schemaVersion });
 		expect(receipt.reopenedBy152).toEqual({
 			tasks: [
 				{ kind: "pi.compaction", version: 1, state: "pending", migrates: false },

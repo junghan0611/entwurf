@@ -6,18 +6,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { appendFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-	agyBin,
-	CLAUDE_CRED,
-	claudeLauncherArg,
-	D,
-	mt,
-	REAL_CLAUDE,
-	REAL_GEMINI,
-	REPO,
-	RUN,
-	TOKEN,
-} from "./common.mjs";
+import { agyBin, claudeLauncherArg, credMtimes, D, REAL_CLAUDE, REAL_GEMINI, REPO, RUN } from "./common.mjs";
 
 const ONLY = process.argv[3]; // optional: "claude" | "agy"
 if (ONLY !== undefined && ONLY !== "claude" && ONLY !== "agy")
@@ -30,7 +19,7 @@ const { resolveProviderConfig, mcpServerNames } = await import(join(D, "config.j
 
 const EV = join(RUN, "events.jsonl");
 const L = (k, v = {}) => appendFileSync(EV, JSON.stringify({ t: new Date().toISOString(), k, ...v }) + "\n");
-const summary = { mtimeBefore: { agyToken: mt(TOKEN), claudeCred: mt(CLAUDE_CRED) }, backends: {} };
+const summary = { mtimeBefore: credMtimes(ONLY), backends: {} };
 const save = () => writeFileSync(join(RUN, "summary.json"), JSON.stringify(summary, null, 2));
 const scratch = join(RUN, "scratch-cwd");
 mkdirSync(scratch, { recursive: true });
@@ -463,7 +452,7 @@ for (const [name, make] of [
 	await runBackend(B);
 	save();
 }
-summary.mtimeAfter = { agyToken: mt(TOKEN), claudeCred: mt(CLAUDE_CRED) };
+summary.mtimeAfter = credMtimes(ONLY);
 summary.underRunAtEnd = underRun();
 save();
 console.log("done");

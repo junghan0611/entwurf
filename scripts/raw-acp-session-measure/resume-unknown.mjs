@@ -4,25 +4,18 @@ import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, lstatSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-	agyBin,
-	CLAUDE_CRED,
-	claudeLauncherArg,
-	D,
-	mt,
-	REAL_CLAUDE,
-	REAL_GEMINI,
-	REPO,
-	RUN,
-	TOKEN,
-} from "./common.mjs";
+import { agyBin, claudeLauncherArg, credMtimes, D, REAL_CLAUDE, REAL_GEMINI, REPO, RUN } from "./common.mjs";
 
 const ov = await import(join(D, "overlay.js"));
 const { claudeAdapter, agyLaunchArgs, agyAcpHookCommand, AGY_HOOK_POLICY_HIDDEN_TURNS } = await import(
 	join(D, "backend-adapter.js")
 );
 const { resolveProviderConfig, mcpServerNames } = await import(join(D, "config.js"));
-const summary = { mtimeBefore: { agyToken: mt(TOKEN), claudeCred: mt(CLAUDE_CRED) }, runs: {} };
+// Optional backend filter from run.sh (#184): "claude" starts no agy and links no Gemini dir; "agy" starts no Claude.
+const ONLY = process.argv[3];
+if (ONLY !== undefined && ONLY !== "claude" && ONLY !== "agy")
+	throw new Error(`backend filter must be claude or agy: ${ONLY}`);
+const summary = { mtimeBefore: credMtimes(ONLY), runs: {} };
 const scratch = join(RUN, "scratch-cwd");
 mkdirSync(scratch, { recursive: true });
 const listFiles = (dir) => {
@@ -191,48 +184,59 @@ async function one(label, command, args, env, meta, stateDir) {
 }
 
 // Claude
-const claudeOverlay = ov.CLAUDE_CONFIG_OVERLAY_DIR;
-ov.ensureClaudeConfigOverlay(REAL_CLAUDE, claudeOverlay);
-const cCfg = resolveProviderConfig({
-	cwd: scratch,
-	adapter: claudeAdapter,
-	globalSettingsPath: join(RUN, "absent-g.json"),
-	projectSettingsPath: join(RUN, "absent-p.json"),
-});
-const cMeta = claudeAdapter.buildSessionMeta(
-	{ modelId: "claude-sonnet-5-5", nativeModelId: "claude-sonnet-5-5", config: cCfg },
-	claudeAdapter.loadCarrier({ mcpServerNames: mcpServerNames(cCfg), config: cCfg }),
-);
-const cl = claudeAdapter.resolveLaunch({ nativeModelId: "claude-sonnet-5-5", config: cCfg });
-const SRC_LAUNCHER = join(REPO, "pi-extensions/lib/acp/claude-acp-launch.js");
-const cArgs = cl.args.map((a) => claudeLauncherArg(a, SRC_LAUNCHER));
-await one("claude", cl.command, cArgs, { ...process.env, ...claudeAdapter.launchEnvDefaults() }, cMeta, claudeOverlay);
+if (ONLY !== "agy") {
+	const claudeOverlay = ov.CLAUDE_CONFIG_OVERLAY_DIR;
+	ov.ensureClaudeConfigOverlay(REAL_CLAUDE, claudeOverlay);
+	const cCfg = resolveProviderConfig({
+		cwd: scratch,
+		adapter: claudeAdapter,
+		globalSettingsPath: join(RUN, "absent-g.json"),
+		projectSettingsPath: join(RUN, "absent-p.json"),
+	});
+	const cMeta = claudeAdapter.buildSessionMeta(
+		{ modelId: "claude-sonnet-5-5", nativeModelId: "claude-sonnet-5-5", config: cCfg },
+		claudeAdapter.loadCarrier({ mcpServerNames: mcpServerNames(cCfg), config: cCfg }),
+	);
+	const cl = claudeAdapter.resolveLaunch({ nativeModelId: "claude-sonnet-5-5", config: cCfg });
+	const SRC_LAUNCHER = join(REPO, "pi-extensions/lib/acp/claude-acp-launch.js");
+	const cArgs = cl.args.map((a) => claudeLauncherArg(a, SRC_LAUNCHER));
+	await one(
+		"claude",
+		cl.command,
+		cArgs,
+		{ ...process.env, ...claudeAdapter.launchEnvDefaults() },
+		cMeta,
+		claudeOverlay,
+	);
+}
 
 // agy
-const agyOverlay = join(RUN, "home/.pi/agent/agy-gemini-overlay");
-ov.ensureAgyGeminiOverlay(
-	REAL_GEMINI,
-	agyOverlay,
-	[],
-	agyAcpHookCommand(
-		process.execPath,
-		join(REPO, "pi-extensions/lib/acp/agy-acp-hook.mjs"),
-		AGY_HOOK_POLICY_HIDDEN_TURNS,
-	),
-);
-const { agyAdapter } = await import(join(D, "backend-adapter.js"));
-const aCfg = resolveProviderConfig({
-	cwd: scratch,
-	adapter: agyAdapter,
-	globalSettingsPath: join(RUN, "absent-g.json"),
-	projectSettingsPath: join(RUN, "absent-p.json"),
-});
-const aMeta = agyAdapter.buildSessionMeta(
-	{},
-	agyAdapter.loadCarrier({ mcpServerNames: mcpServerNames(aCfg), config: aCfg }),
-);
-await one("agy", agyBin(), agyLaunchArgs(agyOverlay), { ...process.env }, aMeta, agyOverlay);
+if (ONLY !== "claude") {
+	const agyOverlay = join(RUN, "home/.pi/agent/agy-gemini-overlay");
+	ov.ensureAgyGeminiOverlay(
+		REAL_GEMINI,
+		agyOverlay,
+		[],
+		agyAcpHookCommand(
+			process.execPath,
+			join(REPO, "pi-extensions/lib/acp/agy-acp-hook.mjs"),
+			AGY_HOOK_POLICY_HIDDEN_TURNS,
+		),
+	);
+	const { agyAdapter } = await import(join(D, "backend-adapter.js"));
+	const aCfg = resolveProviderConfig({
+		cwd: scratch,
+		adapter: agyAdapter,
+		globalSettingsPath: join(RUN, "absent-g.json"),
+		projectSettingsPath: join(RUN, "absent-p.json"),
+	});
+	const aMeta = agyAdapter.buildSessionMeta(
+		{},
+		agyAdapter.loadCarrier({ mcpServerNames: mcpServerNames(aCfg), config: aCfg }),
+	);
+	await one("agy", agyBin(), agyLaunchArgs(agyOverlay), { ...process.env }, aMeta, agyOverlay);
+}
 
-summary.mtimeAfter = { agyToken: mt(TOKEN), claudeCred: mt(CLAUDE_CRED) };
+summary.mtimeAfter = credMtimes(ONLY);
 writeFileSync(join(RUN, "summary.json"), JSON.stringify(summary, null, 2));
 console.log(JSON.stringify(summary, null, 2));

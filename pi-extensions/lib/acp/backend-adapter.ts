@@ -393,9 +393,9 @@ export const ACP_AGY_VERSION_UNSUPPORTED = "acp-agy-version-unsupported";
  *  1.5 line from the floor, measured or not; 1.6.0 waits for a review (GLG 2026-11-22). */
 export const CLAUDE_ACP_AGENT = Object.freeze({
 	name: "@agentclientprotocol/claude-agent-acp",
-	floor: "0.112.0",
-	measured: "0.112.0",
-	attachBelow: "0.112.1",
+	floor: "0.117.1",
+	measured: "0.117.1",
+	attachBelow: "0.117.2",
 });
 export const AGY_ACP_AGENT = Object.freeze({
 	name: "Antigravity ACP Server",
@@ -896,16 +896,17 @@ export const claudeAdapter: AcpBackendAdapter = {
 	// #168: the server that answered initialize must be claude-agent-acp at the bundled pin or newer.
 	admitAgent: (answer) =>
 		admitAcpAgent(answer, "claude", ACP_CLAUDE_VERSION_UNSUPPORTED, CLAUDE_ACP_AGENT, "CLAUDE_AGENT_ACP_COMMAND"),
-	// #171 step 7 receipts, re-measured on 0.112.0 for #176: the pin resumes its own sessions, and the attach range is that pin alone. A
+	// #171 step 7 receipts, re-measured on 0.117.1 for #184 (Claude only): the pin resumes its own sessions, and the attach range is that pin alone. A
 	// record an earlier Entwurf build wrote names no last answer and never reaches this judgement (GLG
 	// 2026-11-22). An input of an unanswered prompt may be in the session's history (G2a), so it is
 	// never sent twice.
 	resume: Object.freeze({
 		agent: CLAUDE_ACP_AGENT,
 		// A session the previous pin wrote is resumed, not refused: a version bump alone does not ask for
-		// `/new` (GLG 2026-11-26). `[측정 2026-11-26]` U26, 0.109.0 built and 0.112.0 resumed the same id
-		// and recalled its word (#176 continuity-20261126T022437Z). Another version is not measured.
-		upgradesFrom: Object.freeze(["0.109.0"]),
+		// `/new` (GLG 2026-11-26). `[측정 2026-12-12]` U26, 0.112.0 built and 0.117.1 resumed the same id
+		// and recalled its word (#184 continuity-claude-20261212T184334Z, the raw harness; the product resume
+		// path across this pair is unmeasured). Another version is not measured.
+		upgradesFrom: Object.freeze(["0.112.0"]),
 		unknownDispatch: "skip",
 	}),
 };
