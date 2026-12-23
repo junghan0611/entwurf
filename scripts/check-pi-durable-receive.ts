@@ -32,7 +32,7 @@
  * SQLITE. After every owned process is gone (reap verdict green), the durable session's
  * `session.sqlite`, `-wal`, `-shm` are copied untouched to a forensic set and, separately, to a work
  * set that alone is opened read-only. The submission is selected by the doorbell's request id in its
- * record — and the indexed `request_id` column, under upstream's JSON encoding, must agree — and its row
+ * record — and the indexed `request_id` column, plain text since schema 3, must agree — and its row
  * id and record id must both be the id the receiver reported, on the root conversation, an input, done,
  * whose placed entry is the notice. Without a green reap nothing is copied. Row, wire and archive side
  * effects are separate QKs.
@@ -67,12 +67,7 @@ import {
 	operatorSnapshotUnchanged,
 } from "./lib/pi-durable-operator-guard.ts";
 import { ownedReapVerdict } from "./lib/pi-durable-reap.ts";
-import {
-	encodedRequestIdColumn,
-	enqueuedFile,
-	heldCaptureVerdict,
-	submissionVerdict,
-} from "./lib/pi-durable-receive.ts";
+import { columnHoldsRequestId, enqueuedFile, heldCaptureVerdict, submissionVerdict } from "./lib/pi-durable-receive.ts";
 
 const LABEL = "check-pi-durable-receive";
 const QK = "PRX";
@@ -880,8 +875,8 @@ async function inspectSubmission(ctx: CellContext): Promise<SqliteInspection> {
 	try {
 		const db = new DatabaseSync(path.join(workDir, "session.sqlite"), { readOnly: true });
 		try {
-			// Every row, selected by its parsed RECORD; the indexed column is counted separately under
-			// upstream's own encoding, so neither reading is trusted alone.
+			// Every row, selected by its parsed RECORD; the indexed column is counted separately, as the
+			// plain text schema 3 stores, so neither reading is trusted alone.
 			const all = db.prepare("SELECT id, conversation_id, request_id, status, record FROM submissions").all() as {
 				id: number;
 				conversation_id: number;
@@ -890,7 +885,7 @@ async function inspectSubmission(ctx: CellContext): Promise<SqliteInspection> {
 				record: string;
 			}[];
 			const rows = all.filter((r) => (JSON.parse(r.record) as { requestId?: unknown }).requestId === requestId);
-			const rowsForColumn = all.filter((r) => r.request_id === encodedRequestIdColumn(requestId)).length;
+			const rowsForColumn = all.filter((r) => columnHoldsRequestId(r.request_id, requestId)).length;
 			const row = rows[0] ?? null;
 			const record = row === null ? null : (JSON.parse(row.record) as Record<string, unknown>);
 			const entryRow =

@@ -4,6 +4,14 @@ All notable changes to this project will be documented here. Format follows [Kee
 
 ## Unreleased
 
+### Changed
+
+- **Pi SDK 1.11.0 (#185).** The exact SDK set moves from 1.10.0 to 1.11.0; pi-images stays 0.1.1, which pi-durable 1.11.0 declares exactly, and claude-agent-acp stays 0.117.1. The host floor becomes `>=1.11.0 <1.12`; install pins, the Windows and WSL `PI_INTEGRITY` pairs and the version anchors move with it. No release-age exclude is added: the set matured under pnpm 12.9's strict 1440-minute policy. `Conversation.abort()` now answers the inputs it withdrew, and the carrier discards that answer, so its behavior is unchanged. SDK 1.11.0 stores the versions 1.10.0 does; new sdk1100 goldens (close, kill) and their migration test record that boundary, and in the generator's run SDK 1.10.0 read and continued the files 1.11.0 had read, aborted or resumed to a held run. That is fixture evidence: back up durable sessions before the first 1.11.0 open.
+
+### Fixed
+
+- **`check-pi-durable-receive` reads the request id as SQLite schema 3 stores it (#185).** The checkout-only gate still expected the quoted form schema 2 kept in `submissions.request_id`, so its `PRX-ROW` assertion was red on SDK 1.10.0 as well as 1.11.0. It now requires the plain id and refuses the quoted one. Test oracle only; delivery is unchanged.
+
 ## 0.80.0 — 2026-12-13
 
 

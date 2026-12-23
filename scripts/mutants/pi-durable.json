@@ -311,6 +311,21 @@
 			}
 		},
 		{
+			"claim": "PRX-ROW",
+			"title": "the receive gate reads the indexed request id in the quoted form schema 2 stored, so the plain id SQLite schema 3 holds is refused and a quoted one passes",
+			"subject": "scripts/lib/pi-durable-receive.ts",
+			"find": ["boolean => column === requestId;"],
+			"replace": ["boolean => column === JSON.stringify(requestId);"],
+			"gate": ["bash", "run.sh", "check-pi-durable-beside"],
+			"timeoutSeconds": 300,
+			"signature": "[QK:PRX-ROW]",
+			"signatureSource": "pi-extensions/lib/pi-durable-runtime.test.ts",
+			"build": {
+				"argv": ["bash", "scripts/build-bridge.sh"],
+				"output": "mcp/entwurf-bridge/dist"
+			}
+		},
+		{
 			"claim": "PI-DURABLE-GATE-RECEIVE-CONNECT-CLOSES",
 			"title": "the receive gate's failed connect no longer closes the transport, so a bridge spawned inside connect is left neither owned nor closed",
 			"subject": "scripts/check-pi-durable-receive.ts",
@@ -525,7 +540,7 @@
 			"claim": "PI-DURABLE-CARRIER-PIN-MATCHES",
 			"title": "the pin records a digest the committed carrier file does not carry, so a carrier edited after emission would still be the declared one",
 			"subject": "pi/pi-durable/overlay/upstream-pin.json",
-			"find": ["\"sha256\": \"33cbf4517484d5b1af8debb8271c24da4bfc6f6699ef3acd522f786ceb069b0e\""],
+			"find": ["\"sha256\": \"a44215791253b8106adb39cc1d7b144402da9744c0dacd116c1d123bbc3b4a06\""],
 			"replace": ["\"sha256\": \"0000000000000000000000000000000000000000000000000000000000000000\""],
 			"gate": ["bash", "run.sh", "check-pi-durable-carrier"],
 			"timeoutSeconds": 300,

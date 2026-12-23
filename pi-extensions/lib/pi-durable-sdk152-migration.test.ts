@@ -1,5 +1,5 @@
 /**
- * pi-durable-sdk152-migration (#172) — a session SDK 1.5.2 left mid-run, opened by the root SDK (1.6 at #172, 1.10.0 now).
+ * pi-durable-sdk152-migration (#172) — a session SDK 1.5.2 left mid-run, opened by the root SDK (1.6 at #172, 1.11.0 now).
  *
  * SDK 1.6.0 keeps the SQLite schema at version 2 and every document version, and versions two task kinds higher:
  * pi.generation 2 → 3 and pi.tool 3 → 4. It migrates an older task in memory when it reads one and stores the new
@@ -89,7 +89,7 @@ const VERSION_152: Record<string, number> = { "pi.live": 3, "pi.generation": 2, 
  */
 const VERSION_160: Record<string, number> = { ...VERSION_152, "pi.generation": 3, "pi.tool": 4 };
 /**
- * The root SDK's (inherited: dist/harness/{live,generation,tool,compaction}.js of 1.10.0, read 2026-12-13): pi.live
+ * The root SDK's (inherited: dist/harness/{live,generation,tool,compaction}.js of 1.10.0, read 2026-12-13; 1.11.0 keeps them): pi.live
  * and pi.tool one higher than 1.6's; a document or task it stores again carries this version.
  */
 const VERSION_ROOT: Record<string, number> = { ...VERSION_160, "pi.live": 4, "pi.tool": 5 };

@@ -1,5 +1,6 @@
 /**
- * pi-durable storage written by SDK 1.8.0 (schema version 3), opened by the root SDK 1.10 (schema version 3).
+ * pi-durable storage written by SDK 1.8.0 (schema version 3), opened by the root SDK (1.10 when written, 1.11.0 now;
+ * schema version 3).
  *
  * The goldens are logical dumps SDK 1.8.0 wrote through its public API (fixtures/pi-durable-sdk180, made by its
  * generate.mjs, which ran both SDKs; provenance and every expected reading are in golden.manifest.json). CI never
@@ -12,6 +13,9 @@
  * resumed run, stores both. Not re-measured here, receipts in the manifest only: SDK 1.8.0's readings, and its
  * reopening of each file: it read the file a read-only 1.10 open left as it read its own, and refused the file a 1.10
  * abort or resume left at its first pi.live read, by its newer-version message.
+ *
+ * The manifest's forward readings were taken with SDK 1.10.0; the root SDK 1.11.0 keeps the definition versions and
+ * reads the same. The root SDK's identity is the one fixtures/pi-durable-sdk1100 names as its forward SDK.
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -62,9 +66,14 @@ interface ScenarioManifest {
 }
 
 const manifest = JSON.parse(fs.readFileSync(path.join(FIXTURE, "golden.manifest.json"), "utf8")) as {
-	forwardSdk: { version: string; distDigest: { files: number; sha256: string } };
 	scenarios: Record<Scenario, ScenarioManifest>;
 };
+
+const rootSdk = (
+	JSON.parse(
+		fs.readFileSync(path.join(import.meta.dirname, "fixtures", "pi-durable-sdk1100", "golden.manifest.json"), "utf8"),
+	) as { forwardSdk: { version: string; distDigest: { files: number; sha256: string } } }
+).forwardSdk;
 
 const sha256 = (data: Buffer | string): string => createHash("sha256").update(data).digest("hex");
 
@@ -178,7 +187,7 @@ function forward(scenario: Scenario, action: Action): Forward {
 	const before = logicalRows(file);
 	const run = spawnSync(
 		process.execPath,
-		[GENERATOR, "--role", "probe", "--sdk", "1100", "--sdk-root", SDK_ROOT, "--db", file, "--action", action],
+		[GENERATOR, "--role", "probe", "--sdk", "1110", "--sdk-root", SDK_ROOT, "--db", file, "--action", action],
 		{ cwd: "/", encoding: "utf8", timeout: 90_000, env: { PATH: process.env.PATH ?? "", HOME: home, TMPDIR: home } },
 	);
 	expect(run.status, run.stderr).toBe(0);
@@ -203,7 +212,7 @@ function forward(scenario: Scenario, action: Action): Forward {
 	};
 }
 
-describe("pi-durable storage SDK 1.8.0 wrote, opened by the root SDK 1.10 (goldens restored from fixtures/pi-durable-sdk180)", () => {
+describe("pi-durable storage SDK 1.8.0 wrote, opened by the root SDK (goldens restored from fixtures/pi-durable-sdk180)", () => {
 	beforeAll(() => {
 		sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "pi-durable-sdk180-migration-"));
 	});
@@ -211,7 +220,7 @@ describe("pi-durable storage SDK 1.8.0 wrote, opened by the root SDK 1.10 (golde
 		fs.rmSync(sandbox, { recursive: true, force: true });
 	});
 
-	it("[QK:PI-DURABLE-SDK180-MIGRATION-INPUTS] each dump is the one the manifest names and restores to what SDK 1.8.0 stored; the root SDK is the 1.10.0 the goldens were read with", () => {
+	it("[QK:PI-DURABLE-SDK180-MIGRATION-INPUTS] each dump is the one the manifest names and restores to what SDK 1.8.0 stored; the root SDK is the one the sdk1100 goldens were read forward with", () => {
 		for (const scenario of ["close", "kill"] as const) {
 			const entry = manifest.scenarios[scenario];
 			expect(sha256(fs.readFileSync(path.join(FIXTURE, entry.file))), scenario).toBe(entry.sha256);
@@ -220,8 +229,8 @@ describe("pi-durable storage SDK 1.8.0 wrote, opened by the root SDK 1.10 (golde
 			expect(indexedStrings(file), scenario).toEqual(entry.indexed);
 		}
 		const root = JSON.parse(fs.readFileSync(path.join(SDK_ROOT, "package.json"), "utf8")) as { version: string };
-		expect(root.version).toBe(manifest.forwardSdk.version);
-		expect(distDigest(SDK_ROOT)).toEqual(manifest.forwardSdk.distDigest);
+		expect(root.version).toBe(rootSdk.version);
+		expect(distDigest(SDK_ROOT)).toEqual(rootSdk.distDigest);
 	});
 
 	it("[QK:PI-DURABLE-SDK180-MIGRATION-READ] an open that only reads stores no new document or task version, a closed and a killed writer alike", () => {

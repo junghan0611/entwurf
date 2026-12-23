@@ -72,11 +72,10 @@ export function heldCaptureVerdict(f: HeldCaptureFacts): Verdict {
 }
 
 /**
- * How upstream writes the indexed `submissions.request_id` column: `JSON.stringify` of the request id
- * (`[read packages/durable/src/storage/sqlite/storage.ts:64 encodeIndexedString, :762 insert, :442
- * lookup]` @cd32f77), the same encoding R1 measured on `tasks.kind`. The record JSON keeps it raw.
+ * Whether the indexed `submissions.request_id` column holds this request id: the plain text itself since SQLite
+ * schema 3 (SDK 1.8.0). Schema 2 stored its JSON string literal, quotes included; that is not the id and is refused.
  */
-export const encodedRequestIdColumn = (requestId: string): string => JSON.stringify(requestId);
+export const columnHoldsRequestId = (column: unknown, requestId: string): boolean => column === requestId;
 
 export interface SubmissionFacts {
 	/** The `submissions` row whose parsed record carries the request id, with that record, or null. */
@@ -91,7 +90,7 @@ export interface SubmissionFacts {
 	} | null;
 	/** Rows whose parsed record carries the request id, over the whole table. */
 	rowsForRequest: number;
-	/** Rows whose indexed `request_id` column holds the request id as upstream encodes it. */
+	/** Rows whose indexed `request_id` column holds the request id (`columnHoldsRequestId`). */
 	rowsForColumn: number;
 	/** The entry the record names, parsed, or null. */
 	entry: { kind?: unknown; model?: { role?: unknown; content?: unknown }[] } | null;
@@ -109,7 +108,7 @@ export function submissionVerdict(
 ): Verdict {
 	const reasons: string[] = [];
 	if (f.rowsForRequest !== 1) reasons.push(`${f.rowsForRequest} records carry the request id`);
-	if (f.rowsForColumn !== 1) reasons.push(`${f.rowsForColumn} rows hold the encoded request id in the indexed column`);
+	if (f.rowsForColumn !== 1) reasons.push(`${f.rowsForColumn} rows hold the request id in the indexed column`);
 	if (f.row === null || f.record === null) return verdict([...reasons, "no submission row for the request id"]);
 	if (f.row.id !== expect.submissionId) reasons.push("the row id is not the reported submission id");
 	if (f.record.id === undefined) reasons.push("the record carries no id");
@@ -118,7 +117,7 @@ export function submissionVerdict(
 	}
 	if (f.row.conversation_id !== 1 || f.record.conversationId !== 1)
 		reasons.push("the row is not on the root conversation");
-	if (f.row.request_id !== encodedRequestIdColumn(expect.requestId) || f.record.requestId !== expect.requestId) {
+	if (!columnHoldsRequestId(f.row.request_id, expect.requestId) || f.record.requestId !== expect.requestId) {
 		reasons.push("the row's request id is not the doorbell's");
 	}
 	if (f.record.type !== "input") reasons.push("the submission is not an input");

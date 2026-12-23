@@ -737,7 +737,8 @@ export async function openDurable(options: OpenDurableOptions): Promise<OpenDura
 					}, fail);
 				}),
 			// Not queued: it waits until the conversation is idle.
-			abort: () => current.abort(context).catch(fail),
+			// Since SDK 1.11 it names the inputs it withdrew; the screen follows the queue it observes instead.
+			abort: () => current.abort(context).then(() => undefined, fail),
 			cycleThinking: () =>
 				command(async () => {
 					const model = agentModel();

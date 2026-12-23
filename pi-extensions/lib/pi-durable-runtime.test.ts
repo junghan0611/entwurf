@@ -19,6 +19,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { operatorPiDurableSnapshot, operatorSnapshotUnchanged } from "../../scripts/lib/pi-durable-operator-guard.ts";
+import { columnHoldsRequestId, submissionVerdict } from "../../scripts/lib/pi-durable-receive.ts";
 import {
 	checkPiDurableRuntime,
 	inspectPiDurableRuntime,
@@ -403,6 +404,35 @@ describe("pi-durable checkout gates — the coarse operator registration guard",
 			expect(text.indexOf("const operatorBefore"), gate).toBeLessThan(text.indexOf("fs.mkdtempSync("));
 			expect(text, gate).not.toMatch(/before\.durable\w*\.length === 0|!before\.senders/);
 		}
+	});
+});
+
+describe("pi-durable checkout gates — the receive gate's submission row", () => {
+	it("[QK:PRX-ROW] the indexed request_id column must hold the plain id: the quoted schema 2 form, another id and an empty column are refused, and so is a record naming another id", () => {
+		const requestId = "entwurf-doorbell-1";
+		const judge = (column: string | null, recorded = requestId) =>
+			submissionVerdict(
+				{
+					row: { id: 7, conversation_id: 1, request_id: column, status: "done" },
+					record: { id: 7, conversationId: 1, requestId: recorded, type: "input", status: "done", entry: 3 },
+					rowsForRequest: recorded === requestId ? 1 : 0,
+					rowsForColumn: [column].filter((c) => columnHoldsRequestId(c, requestId)).length,
+					entry: { kind: "pi.user", model: [{ role: "user", content: "notice" }] },
+				},
+				{ submissionId: 7, requestId, notice: "notice" },
+			);
+		const columnRefusal = [
+			"0 rows hold the request id in the indexed column",
+			"the row's request id is not the doorbell's",
+		];
+		expect(judge("entwurf-doorbell-1")).toEqual({ ok: true, reasons: [] });
+		expect(judge('"entwurf-doorbell-1"').reasons).toEqual(columnRefusal);
+		expect(judge("entwurf-doorbell-2").reasons).toEqual(columnRefusal);
+		expect(judge(null).reasons).toEqual(columnRefusal);
+		expect(judge("entwurf-doorbell-1", "entwurf-doorbell-2").reasons).toEqual([
+			"0 records carry the request id",
+			"the row's request id is not the doorbell's",
+		]);
 	});
 });
 

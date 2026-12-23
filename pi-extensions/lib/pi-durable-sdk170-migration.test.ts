@@ -1,5 +1,5 @@
 /**
- * pi-durable storage written by SDK 1.7.0 (schema version 2), opened by the root SDK (1.8 when written, 1.10.0 now;
+ * pi-durable storage written by SDK 1.7.0 (schema version 2), opened by the root SDK (1.8 when written, 1.11.0 now;
  * schema version 3).
  *
  * The goldens are logical dumps SDK 1.7.0 wrote through its public API (fixtures/pi-durable-sdk170, made by its
@@ -11,10 +11,10 @@
  * Not re-measured here, receipts in the manifest only: SDK 1.7.0's readings, and its reopening of a file 1.8 migrated
  * (it refuses schema version 3 at open).
  *
- * The manifest's forward readings were taken with SDK 1.8.0. The root SDK 1.10.0 reads the same (the schema
+ * The manifest's forward readings were taken with SDK 1.8.0. The root SDK 1.11.0 reads the same (the schema
  * migration is unchanged), and a write stores pi.live at 4 and pi.tool at 5 where 1.8.0 stored 3 and 4
- * (dist/harness/{live,tool}.js of 1.10.0, read 2026-12-13): `atRoot` writes that delta out by hand. The root SDK's
- * identity is the one fixtures/pi-durable-sdk180 names as its forward SDK.
+ * (dist/harness/{live,tool}.js of 1.10.0, read 2026-12-13; 1.11.0 keeps both): `atRoot` writes that delta out by hand. The root SDK's
+ * identity is the one fixtures/pi-durable-sdk1100 names as its forward SDK.
  */
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -29,7 +29,7 @@ const FIXTURE = path.join(import.meta.dirname, "fixtures", "pi-durable-sdk170");
 const GENERATOR = path.join(FIXTURE, "generate.mjs");
 const SDK_ROOT = fs.realpathSync(path.join(ROOT, "node_modules", "@earendil-works", "pi-durable"));
 /** The generator's key for the root SDK's probe, and that SDK's definition versions where they differ from 1.8.0's. */
-const ROOT_SDK_KEY = "1100";
+const ROOT_SDK_KEY = "1110";
 const VERSION_ROOT: Record<string, number> = { "pi.live": 4, "pi.tool": 5 };
 const VERSION_180: Record<string, number> = { "pi.live": 3, "pi.tool": 4 };
 
@@ -73,7 +73,7 @@ const manifest = JSON.parse(fs.readFileSync(path.join(FIXTURE, "golden.manifest.
 };
 const rootSdk = (
 	JSON.parse(
-		fs.readFileSync(path.join(import.meta.dirname, "fixtures", "pi-durable-sdk180", "golden.manifest.json"), "utf8"),
+		fs.readFileSync(path.join(import.meta.dirname, "fixtures", "pi-durable-sdk1100", "golden.manifest.json"), "utf8"),
 	) as { forwardSdk: { version: string; distDigest: { files: number; sha256: string } } }
 ).forwardSdk;
 
@@ -243,7 +243,7 @@ describe("pi-durable storage SDK 1.7.0 wrote, opened by the root SDK (goldens re
 		fs.rmSync(sandbox, { recursive: true, force: true });
 	});
 
-	it("[QK:PI-DURABLE-SDK170-MIGRATION-INPUTS] each dump is the one the manifest names and restores to what SDK 1.7.0 stored; the root SDK is the one the sdk180 goldens were read forward with", () => {
+	it("[QK:PI-DURABLE-SDK170-MIGRATION-INPUTS] each dump is the one the manifest names and restores to what SDK 1.7.0 stored; the root SDK is the one the sdk1100 goldens were read forward with", () => {
 		for (const scenario of ["close", "kill", "surrogate"] as const) {
 			const entry = manifest.scenarios[scenario];
 			expect(sha256(fs.readFileSync(path.join(FIXTURE, entry.file))), scenario).toBe(entry.sha256);

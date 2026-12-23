@@ -117,8 +117,8 @@ never launches one, and its native push is paused (#152).
 
 Capabilities here describe this source and ref; an installed release can differ — see its
 [release notes](https://github.com/junghan0611/entwurf/releases) and
-[package-specific setup](./docs/setup-clean-host.md#requirements). This checkout pins the Pi 1.10.0
-SDK set (host Pi `>=1.10.0 <1.11`), first shipped in 0.80.0; 0.72.0 through 0.77.0 ship the Pi 1.8.0 SDK set and the Pi 1.8 host line from 1.8.0. The earlier 0.71.0
+[package-specific setup](./docs/setup-clean-host.md#requirements). This checkout pins the Pi 1.11.0
+SDK set (host Pi `>=1.11.0 <1.12`), not yet shipped; 0.80.0 ships the Pi 1.10.0 SDK set and the Pi 1.10 host line from 1.10.0; 0.72.0 through 0.77.0 ship the Pi 1.8.0 SDK set and the Pi 1.8 host line from 1.8.0. The earlier 0.71.0
 package uses the Pi 1.7.0 SDK set and supports the Pi 1.7 host line from 1.7.0; see
 [the 0.71.0 Pi adapter setup](https://github.com/junghan0611/entwurf/blob/v0.71.0/docs/setup-clean-host.md#2-optional-pi-adapter--acp-plugin).
 
@@ -175,6 +175,12 @@ in the terminal you choose.
 image to the draft for an image-capable model. It uses `@earendil-works/pi-images` 0.1.1, not a
 text path substituted for the image. The carrier test observes `image_url` parts alongside any
 text at a loopback provider; that is not a real clipboard or vendor-turn measurement.
+
+**Before moving a durable session to 1.11.0 (after 0.80.0):** close the owner and back up the
+complete SQLite session file set, including any WAL/SHM, before the first 1.11.0 open. 1.11.0 stores the versions 1.10.0 does, and in the test fixtures 1.10.0 read and
+continued a session 1.11.0 had read, aborted or resumed to a held run. That is fixture evidence, not a rollback
+promise for a live session, and coming from 1.8.0 or older the 1.10.0 boundary below applies unchanged. See
+[SDK 1.11.0 boundary](./docs/durable-native-support.md#sdk-1110-boundary-185).
 
 **Before moving a durable session to 1.10.0 (from 0.80.0):** close the owner and back up the
 complete SQLite session file set, including any WAL/SHM, before the first 1.10.0 open. In the test

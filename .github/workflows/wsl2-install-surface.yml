@@ -234,8 +234,8 @@ jobs:
       - name: cell 2 — zero-token pi citizen inside WSL2
         timeout-minutes: 10
         env:
-          PI_VERSION: 1.10.0
-          PI_INTEGRITY: sha512-9300XHCA+1ZeRH8QeDhA2JVKhDhRAtyUZ5/goIzDMy0dfmNH+K4/wtLZczrSy10KyULW3c2a6E8XLmHqr6rArg==
+          PI_VERSION: 1.11.0
+          PI_INTEGRITY: sha512-fbrXgetaUwe5gn6rU4KUe5kzqZOzuupjmerbTNCa+0KPtkdJpVUkQEMC1WF93T1zT6qC+oOk961uUFKv24WbPA==
         run: |
           set -euo pipefail
           T="$(cygpath -u "$RUNNER_TEMP")"

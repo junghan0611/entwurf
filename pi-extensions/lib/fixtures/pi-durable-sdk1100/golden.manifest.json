@@ -1,0 +1,1446 @@
+{
+	"schemaVersion": 1,
+	"subject": "pi-durable SQLite storage (schema version 3) written by SDK 1.10.0 mid-run (close, kill), restored by pi-durable-sdk1100-migration.test.ts and opened by the root SDK 1.11",
+	"generator": "generate.mjs (run it with --sdk1100-root, --sdk1110-root and --out; see its header)",
+	"sdk": {
+		"package": "@earendil-works/pi-durable",
+		"version": "1.10.0",
+		"siblings": {
+			"@earendil-works/chord": "1.10.0",
+			"@earendil-works/pi-ai": "1.10.0"
+		},
+		"distDigest": {
+			"files": 444,
+			"sha256": "671855ea19294caffb88504301f05425ac01928763a7c57fb08533b1380b75f6"
+		}
+	},
+	"forwardSdk": {
+		"package": "@earendil-works/pi-durable",
+		"version": "1.11.0",
+		"siblings": {
+			"@earendil-works/chord": "1.11.0",
+			"@earendil-works/pi-ai": "1.11.0"
+		},
+		"distDigest": {
+			"files": 456,
+			"sha256": "e16bf5a06a3541ace50b8166ff882b266d3ec9247dd10efa7e30bf53bc45300e"
+		}
+	},
+	"scenarios": {
+		"close": {
+			"file": "sdk1100-close.sql",
+			"sha256": "a4320806181e4a95e34f9c151b56b035e5245e3ceca0e135c1eab79294f98ce1",
+			"stored": {
+				"schemaVersion": 3,
+				"documents": {
+					"pi.agent": [1],
+					"pi.inbox": [1],
+					"pi.live": [4],
+					"pi.provider": [1],
+					"pi.usage": [1]
+				},
+				"tasks": [
+					{
+						"kind": "pi.generation",
+						"version": 3,
+						"status": "terminal"
+					},
+					{
+						"kind": "pi.compaction",
+						"version": 1,
+						"status": "terminal"
+					},
+					{
+						"kind": "pi.generation",
+						"version": 3,
+						"status": "waiting"
+					},
+					{
+						"kind": "pi.tool",
+						"version": 5,
+						"status": "pending"
+					},
+					{
+						"kind": "pi.compaction",
+						"version": 1,
+						"status": "pending"
+					}
+				]
+			},
+			"indexed": {
+				"tasksKind": ["pi.generation", "pi.compaction", "pi.generation", "pi.tool", "pi.compaction"],
+				"submissionsRequestId": ["sdk1100:1", "sdk1100:2"],
+				"documentsKindKey": [["pi.live", ""], ["pi.inbox", ""], ["pi.usage", ""], ["pi.provider", ""], ["pi.agent", ""]]
+			},
+			"live1100": {
+				"compactionFailure": {
+					"taskId": 12,
+					"trigger": "manual",
+					"error": "Summarization failed: SDK1100-COMPACTION-REFUSED"
+				},
+				"run": {
+					"taskId": 15,
+					"inputs": [14],
+					"turns": 1,
+					"first": 13
+				},
+				"tools": [
+					{
+						"callId": "sdk1100-call",
+						"name": "sdk1100_hold",
+						"taskId": 17,
+						"status": "running"
+					}
+				],
+				"compactions": [
+					{
+						"taskId": 18,
+						"trigger": "manual",
+						"blocking": false,
+						"attempt": 1
+					}
+				]
+			},
+			"tasks1100": [
+				{
+					"kind": "pi.tool",
+					"version": 5,
+					"state": "pending",
+					"migrates": false
+				},
+				{
+					"kind": "pi.compaction",
+					"version": 1,
+					"state": "pending",
+					"migrates": false
+				},
+				{
+					"kind": "pi.generation",
+					"version": 3,
+					"state": "waiting"
+				}
+			],
+			"pristineReopenedBy1100": {
+				"changedTables": []
+			},
+			"controlWrite": {
+				"tasks": [
+					{
+						"kind": "pi.tool",
+						"version": 5,
+						"state": "pending",
+						"migrates": false
+					},
+					{
+						"kind": "pi.compaction",
+						"version": 1,
+						"state": "pending",
+						"migrates": false
+					},
+					{
+						"kind": "pi.generation",
+						"version": 3,
+						"state": "waiting"
+					}
+				],
+				"turn": {
+					"conversationId": 1,
+					"requestId": "sdk1100:back",
+					"type": "input",
+					"status": "done",
+					"entry": 20,
+					"id": 21,
+					"answer": 23
+				},
+				"tasksAfter": []
+			},
+			"withdrawn": {
+				"1100": {
+					"event": "probe",
+					"ok": true,
+					"live": {
+						"compactionFailure": {
+							"taskId": 12,
+							"trigger": "manual",
+							"error": "Summarization failed: SDK1100-COMPACTION-REFUSED"
+						},
+						"run": {
+							"taskId": 15,
+							"inputs": [14],
+							"turns": 1,
+							"first": 13
+						},
+						"tools": [
+							{
+								"callId": "sdk1100-call",
+								"name": "sdk1100_hold",
+								"taskId": 17,
+								"status": "running"
+							}
+						],
+						"compactions": [
+							{
+								"taskId": 18,
+								"trigger": "manual",
+								"blocking": false,
+								"attempt": 1
+							}
+						]
+					},
+					"tasks": [
+						{
+							"kind": "pi.tool",
+							"version": 5,
+							"state": "pending",
+							"migrates": false
+						},
+						{
+							"kind": "pi.compaction",
+							"version": 1,
+							"state": "pending",
+							"migrates": false
+						},
+						{
+							"kind": "pi.generation",
+							"version": 3,
+							"state": "waiting"
+						}
+					],
+					"ids": {
+						"running": 14,
+						"plain": 19,
+						"keep": 20
+					},
+					"before": {
+						"statuses": {
+							"running": {
+								"conversationId": 1,
+								"requestId": "sdk1100:2",
+								"type": "input",
+								"status": "placed",
+								"entry": 13,
+								"id": 14
+							},
+							"plain": {
+								"conversationId": 1,
+								"requestId": "sdk1100:plain",
+								"type": "input",
+								"status": "queued",
+								"id": 19
+							},
+							"keep": {
+								"conversationId": 1,
+								"requestId": "sdk1100:keep",
+								"type": "input",
+								"status": "queued",
+								"id": 20
+							}
+						},
+						"inbox": {
+							"items": [
+								{
+									"id": 19,
+									"mode": "followUp",
+									"content": "SDK1100-PLAIN"
+								},
+								{
+									"id": 20,
+									"mode": "followUp",
+									"content": "SDK1100-KEEP",
+									"onAbort": "keep"
+								}
+							]
+						}
+					},
+					"abortAnswer": null,
+					"after": {
+						"statuses": {
+							"running": {
+								"conversationId": 1,
+								"requestId": "sdk1100:2",
+								"type": "input",
+								"status": "unanswered",
+								"entry": 13,
+								"id": 14,
+								"reason": "aborted"
+							},
+							"plain": {
+								"conversationId": 1,
+								"requestId": "sdk1100:plain",
+								"type": "input",
+								"status": "unanswered",
+								"id": 19,
+								"reason": "aborted"
+							},
+							"keep": {
+								"conversationId": 1,
+								"requestId": "sdk1100:keep",
+								"type": "input",
+								"status": "queued",
+								"id": 20
+							}
+						},
+						"inbox": {
+							"items": [
+								{
+									"id": 20,
+									"mode": "followUp",
+									"content": "SDK1100-KEEP",
+									"onAbort": "keep"
+								}
+							]
+						}
+					},
+					"tasksAfter": [],
+					"reports": [],
+					"modelCalls": 1
+				},
+				"1110": {
+					"event": "probe",
+					"ok": true,
+					"live": {
+						"compactionFailure": {
+							"taskId": 12,
+							"trigger": "manual",
+							"error": "Summarization failed: SDK1100-COMPACTION-REFUSED"
+						},
+						"run": {
+							"taskId": 15,
+							"inputs": [14],
+							"turns": 1,
+							"first": 13
+						},
+						"tools": [
+							{
+								"callId": "sdk1100-call",
+								"name": "sdk1100_hold",
+								"taskId": 17,
+								"status": "running"
+							}
+						],
+						"compactions": [
+							{
+								"taskId": 18,
+								"trigger": "manual",
+								"blocking": false,
+								"attempt": 1
+							}
+						]
+					},
+					"tasks": [
+						{
+							"kind": "pi.tool",
+							"version": 5,
+							"state": "pending",
+							"migrates": false
+						},
+						{
+							"kind": "pi.compaction",
+							"version": 1,
+							"state": "pending",
+							"migrates": false
+						},
+						{
+							"kind": "pi.generation",
+							"version": 3,
+							"state": "waiting"
+						}
+					],
+					"ids": {
+						"running": 14,
+						"plain": 19,
+						"keep": 20
+					},
+					"before": {
+						"statuses": {
+							"running": {
+								"conversationId": 1,
+								"requestId": "sdk1100:2",
+								"type": "input",
+								"status": "placed",
+								"entry": 13,
+								"id": 14
+							},
+							"plain": {
+								"conversationId": 1,
+								"requestId": "sdk1100:plain",
+								"type": "input",
+								"status": "queued",
+								"id": 19
+							},
+							"keep": {
+								"conversationId": 1,
+								"requestId": "sdk1100:keep",
+								"type": "input",
+								"status": "queued",
+								"id": 20
+							}
+						},
+						"inbox": {
+							"items": [
+								{
+									"id": 19,
+									"mode": "followUp",
+									"content": "SDK1100-PLAIN"
+								},
+								{
+									"id": 20,
+									"mode": "followUp",
+									"content": "SDK1100-KEEP",
+									"onAbort": "keep"
+								}
+							]
+						}
+					},
+					"abortAnswer": {
+						"withdrawn": [
+							{
+								"id": 19,
+								"mode": "followUp",
+								"content": "SDK1100-PLAIN",
+								"conversationId": 1
+							}
+						]
+					},
+					"after": {
+						"statuses": {
+							"running": {
+								"conversationId": 1,
+								"requestId": "sdk1100:2",
+								"type": "input",
+								"status": "unanswered",
+								"entry": 13,
+								"id": 14,
+								"reason": "aborted"
+							},
+							"plain": {
+								"conversationId": 1,
+								"requestId": "sdk1100:plain",
+								"type": "input",
+								"status": "unanswered",
+								"id": 19,
+								"reason": "aborted"
+							},
+							"keep": {
+								"conversationId": 1,
+								"requestId": "sdk1100:keep",
+								"type": "input",
+								"status": "queued",
+								"id": 20
+							}
+						},
+						"inbox": {
+							"items": [
+								{
+									"id": 20,
+									"mode": "followUp",
+									"content": "SDK1100-KEEP",
+									"onAbort": "keep"
+								}
+							]
+						}
+					},
+					"tasksAfter": [],
+					"reports": [],
+					"modelCalls": 1
+				}
+			},
+			"read1110": {
+				"forward": {
+					"ok": true,
+					"changedTables": [],
+					"storedAfter": {
+						"schemaVersion": 3,
+						"documents": {
+							"pi.agent": [1],
+							"pi.inbox": [1],
+							"pi.live": [4],
+							"pi.provider": [1],
+							"pi.usage": [1]
+						},
+						"tasks": [
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "waiting"
+							},
+							{
+								"kind": "pi.tool",
+								"version": 5,
+								"status": "pending"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "pending"
+							}
+						]
+					},
+					"indexedAfter": {
+						"tasksKind": ["pi.generation", "pi.compaction", "pi.generation", "pi.tool", "pi.compaction"],
+						"submissionsRequestId": ["sdk1100:1", "sdk1100:2"],
+						"documentsKindKey": [
+							["pi.live", ""],
+							["pi.inbox", ""],
+							["pi.usage", ""],
+							["pi.provider", ""],
+							["pi.agent", ""]
+						]
+					}
+				},
+				"reopenedBy1100": {
+					"tasks": [
+						{
+							"kind": "pi.tool",
+							"version": 5,
+							"state": "pending",
+							"migrates": false
+						},
+						{
+							"kind": "pi.compaction",
+							"version": 1,
+							"state": "pending",
+							"migrates": false
+						},
+						{
+							"kind": "pi.generation",
+							"version": 3,
+							"state": "waiting"
+						}
+					],
+					"changedTables": []
+				},
+				"writtenBy1100": {
+					"tasks": [
+						{
+							"kind": "pi.tool",
+							"version": 5,
+							"state": "pending",
+							"migrates": false
+						},
+						{
+							"kind": "pi.compaction",
+							"version": 1,
+							"state": "pending",
+							"migrates": false
+						},
+						{
+							"kind": "pi.generation",
+							"version": 3,
+							"state": "waiting"
+						}
+					],
+					"turn": {
+						"conversationId": 1,
+						"requestId": "sdk1100:back",
+						"type": "input",
+						"status": "done",
+						"entry": 20,
+						"id": 21,
+						"answer": 23
+					},
+					"tasksAfter": [],
+					"changedTables": ["document_revisions", "durable_metadata", "entries", "record_ids", "submissions", "tasks"],
+					"storedAfter": {
+						"schemaVersion": 3,
+						"documents": {
+							"pi.agent": [1],
+							"pi.inbox": [1],
+							"pi.live": [4],
+							"pi.provider": [1],
+							"pi.usage": [1]
+						},
+						"tasks": [
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.tool",
+								"version": 5,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							}
+						]
+					}
+				}
+			},
+			"abort1110": {
+				"forward": {
+					"ok": true,
+					"changedTables": ["document_revisions", "durable_metadata", "entries", "record_ids", "submissions", "tasks"],
+					"storedAfter": {
+						"schemaVersion": 3,
+						"documents": {
+							"pi.agent": [1],
+							"pi.inbox": [1],
+							"pi.live": [4],
+							"pi.provider": [1],
+							"pi.usage": [1]
+						},
+						"tasks": [
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.tool",
+								"version": 5,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "terminal"
+							}
+						]
+					},
+					"indexedAfter": {
+						"tasksKind": ["pi.generation", "pi.compaction", "pi.generation", "pi.tool", "pi.compaction"],
+						"submissionsRequestId": ["sdk1100:1", "sdk1100:2"],
+						"documentsKindKey": [
+							["pi.live", ""],
+							["pi.inbox", ""],
+							["pi.usage", ""],
+							["pi.provider", ""],
+							["pi.agent", ""]
+						]
+					},
+					"tasksAfter": []
+				},
+				"reopenedBy1100": {
+					"tasks": [],
+					"changedTables": []
+				},
+				"writtenBy1100": {
+					"tasks": [],
+					"turn": {
+						"conversationId": 1,
+						"requestId": "sdk1100:back",
+						"type": "input",
+						"status": "done",
+						"entry": 20,
+						"id": 21,
+						"answer": 23
+					},
+					"tasksAfter": [],
+					"changedTables": ["document_revisions", "durable_metadata", "entries", "record_ids", "submissions", "tasks"],
+					"storedAfter": {
+						"schemaVersion": 3,
+						"documents": {
+							"pi.agent": [1],
+							"pi.inbox": [1],
+							"pi.live": [4],
+							"pi.provider": [1],
+							"pi.usage": [1]
+						},
+						"tasks": [
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.tool",
+								"version": 5,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							}
+						]
+					}
+				}
+			},
+			"resume1110": {
+				"forward": {
+					"ok": true,
+					"changedTables": ["document_revisions", "durable_metadata", "entries", "record_ids", "tasks"],
+					"storedAfter": {
+						"schemaVersion": 3,
+						"documents": {
+							"pi.agent": [1],
+							"pi.inbox": [1],
+							"pi.live": [4],
+							"pi.provider": [1],
+							"pi.usage": [1]
+						},
+						"tasks": [
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.tool",
+								"version": 5,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "pending"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "pending"
+							}
+						]
+					},
+					"indexedAfter": {
+						"tasksKind": [
+							"pi.generation",
+							"pi.compaction",
+							"pi.generation",
+							"pi.tool",
+							"pi.compaction",
+							"pi.generation"
+						],
+						"submissionsRequestId": ["sdk1100:1", "sdk1100:2"],
+						"documentsKindKey": [
+							["pi.live", ""],
+							["pi.inbox", ""],
+							["pi.usage", ""],
+							["pi.provider", ""],
+							["pi.agent", ""]
+						]
+					},
+					"tasksAfter": [
+						{
+							"kind": "pi.compaction",
+							"version": 1,
+							"state": "running"
+						},
+						{
+							"kind": "pi.generation",
+							"version": 3,
+							"state": "running"
+						}
+					]
+				},
+				"reopenedBy1100": {
+					"tasks": [
+						{
+							"kind": "pi.compaction",
+							"version": 1,
+							"state": "pending",
+							"migrates": false
+						},
+						{
+							"kind": "pi.generation",
+							"version": 3,
+							"state": "pending",
+							"migrates": false
+						}
+					],
+					"changedTables": []
+				},
+				"writtenBy1100": {
+					"tasks": [
+						{
+							"kind": "pi.compaction",
+							"version": 1,
+							"state": "pending",
+							"migrates": false
+						},
+						{
+							"kind": "pi.generation",
+							"version": 3,
+							"state": "pending",
+							"migrates": false
+						}
+					],
+					"turn": {
+						"conversationId": 1,
+						"requestId": "sdk1100:back",
+						"type": "input",
+						"status": "done",
+						"entry": 21,
+						"id": 22,
+						"answer": 24
+					},
+					"tasksAfter": [],
+					"changedTables": ["document_revisions", "durable_metadata", "entries", "record_ids", "submissions", "tasks"],
+					"storedAfter": {
+						"schemaVersion": 3,
+						"documents": {
+							"pi.agent": [1],
+							"pi.inbox": [1],
+							"pi.live": [4],
+							"pi.provider": [1],
+							"pi.usage": [1]
+						},
+						"tasks": [
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.tool",
+								"version": 5,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							}
+						]
+					}
+				}
+			}
+		},
+		"kill": {
+			"file": "sdk1100-kill.sql",
+			"sha256": "6f87b962b32d655f3a1df7692f10e8bd20c6befb9bffa4332201b13b7042bf4f",
+			"stored": {
+				"schemaVersion": 3,
+				"documents": {
+					"pi.agent": [1],
+					"pi.inbox": [1],
+					"pi.live": [4],
+					"pi.provider": [1],
+					"pi.usage": [1]
+				},
+				"tasks": [
+					{
+						"kind": "pi.generation",
+						"version": 3,
+						"status": "terminal"
+					},
+					{
+						"kind": "pi.compaction",
+						"version": 1,
+						"status": "terminal"
+					},
+					{
+						"kind": "pi.generation",
+						"version": 3,
+						"status": "waiting"
+					},
+					{
+						"kind": "pi.tool",
+						"version": 5,
+						"status": "running"
+					},
+					{
+						"kind": "pi.compaction",
+						"version": 1,
+						"status": "running"
+					}
+				]
+			},
+			"indexed": {
+				"tasksKind": ["pi.generation", "pi.compaction", "pi.generation", "pi.tool", "pi.compaction"],
+				"submissionsRequestId": ["sdk1100:1", "sdk1100:2"],
+				"documentsKindKey": [["pi.live", ""], ["pi.inbox", ""], ["pi.usage", ""], ["pi.provider", ""], ["pi.agent", ""]]
+			},
+			"live1100": {
+				"compactionFailure": {
+					"taskId": 12,
+					"trigger": "manual",
+					"error": "Summarization failed: SDK1100-COMPACTION-REFUSED"
+				},
+				"run": {
+					"taskId": 15,
+					"inputs": [14],
+					"turns": 1,
+					"first": 13
+				},
+				"tools": [
+					{
+						"callId": "sdk1100-call",
+						"name": "sdk1100_hold",
+						"taskId": 17,
+						"status": "running"
+					}
+				],
+				"compactions": [
+					{
+						"taskId": 18,
+						"trigger": "manual",
+						"blocking": false,
+						"attempt": 1
+					}
+				]
+			},
+			"tasks1100": [
+				{
+					"kind": "pi.tool",
+					"version": 5,
+					"state": "pending",
+					"migrates": false
+				},
+				{
+					"kind": "pi.compaction",
+					"version": 1,
+					"state": "pending",
+					"migrates": false
+				},
+				{
+					"kind": "pi.generation",
+					"version": 3,
+					"state": "waiting"
+				}
+			],
+			"pristineReopenedBy1100": {
+				"changedTables": ["durable_metadata", "tasks"]
+			},
+			"controlWrite": {
+				"tasks": [
+					{
+						"kind": "pi.tool",
+						"version": 5,
+						"state": "pending",
+						"migrates": false
+					},
+					{
+						"kind": "pi.compaction",
+						"version": 1,
+						"state": "pending",
+						"migrates": false
+					},
+					{
+						"kind": "pi.generation",
+						"version": 3,
+						"state": "waiting"
+					}
+				],
+				"turn": {
+					"conversationId": 1,
+					"requestId": "sdk1100:back",
+					"type": "input",
+					"status": "done",
+					"entry": 20,
+					"id": 21,
+					"answer": 23
+				},
+				"tasksAfter": []
+			},
+			"read1110": {
+				"forward": {
+					"ok": true,
+					"changedTables": ["durable_metadata", "tasks"],
+					"storedAfter": {
+						"schemaVersion": 3,
+						"documents": {
+							"pi.agent": [1],
+							"pi.inbox": [1],
+							"pi.live": [4],
+							"pi.provider": [1],
+							"pi.usage": [1]
+						},
+						"tasks": [
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "waiting"
+							},
+							{
+								"kind": "pi.tool",
+								"version": 5,
+								"status": "pending"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "pending"
+							}
+						]
+					},
+					"indexedAfter": {
+						"tasksKind": ["pi.generation", "pi.compaction", "pi.generation", "pi.tool", "pi.compaction"],
+						"submissionsRequestId": ["sdk1100:1", "sdk1100:2"],
+						"documentsKindKey": [
+							["pi.live", ""],
+							["pi.inbox", ""],
+							["pi.usage", ""],
+							["pi.provider", ""],
+							["pi.agent", ""]
+						]
+					}
+				},
+				"reopenedBy1100": {
+					"tasks": [
+						{
+							"kind": "pi.tool",
+							"version": 5,
+							"state": "pending",
+							"migrates": false
+						},
+						{
+							"kind": "pi.compaction",
+							"version": 1,
+							"state": "pending",
+							"migrates": false
+						},
+						{
+							"kind": "pi.generation",
+							"version": 3,
+							"state": "waiting"
+						}
+					],
+					"changedTables": []
+				},
+				"writtenBy1100": {
+					"tasks": [
+						{
+							"kind": "pi.tool",
+							"version": 5,
+							"state": "pending",
+							"migrates": false
+						},
+						{
+							"kind": "pi.compaction",
+							"version": 1,
+							"state": "pending",
+							"migrates": false
+						},
+						{
+							"kind": "pi.generation",
+							"version": 3,
+							"state": "waiting"
+						}
+					],
+					"turn": {
+						"conversationId": 1,
+						"requestId": "sdk1100:back",
+						"type": "input",
+						"status": "done",
+						"entry": 20,
+						"id": 21,
+						"answer": 23
+					},
+					"tasksAfter": [],
+					"changedTables": ["document_revisions", "durable_metadata", "entries", "record_ids", "submissions", "tasks"],
+					"storedAfter": {
+						"schemaVersion": 3,
+						"documents": {
+							"pi.agent": [1],
+							"pi.inbox": [1],
+							"pi.live": [4],
+							"pi.provider": [1],
+							"pi.usage": [1]
+						},
+						"tasks": [
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.tool",
+								"version": 5,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							}
+						]
+					}
+				}
+			},
+			"abort1110": {
+				"forward": {
+					"ok": true,
+					"changedTables": ["document_revisions", "durable_metadata", "entries", "record_ids", "submissions", "tasks"],
+					"storedAfter": {
+						"schemaVersion": 3,
+						"documents": {
+							"pi.agent": [1],
+							"pi.inbox": [1],
+							"pi.live": [4],
+							"pi.provider": [1],
+							"pi.usage": [1]
+						},
+						"tasks": [
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.tool",
+								"version": 5,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "terminal"
+							}
+						]
+					},
+					"indexedAfter": {
+						"tasksKind": ["pi.generation", "pi.compaction", "pi.generation", "pi.tool", "pi.compaction"],
+						"submissionsRequestId": ["sdk1100:1", "sdk1100:2"],
+						"documentsKindKey": [
+							["pi.live", ""],
+							["pi.inbox", ""],
+							["pi.usage", ""],
+							["pi.provider", ""],
+							["pi.agent", ""]
+						]
+					},
+					"tasksAfter": []
+				},
+				"reopenedBy1100": {
+					"tasks": [],
+					"changedTables": []
+				},
+				"writtenBy1100": {
+					"tasks": [],
+					"turn": {
+						"conversationId": 1,
+						"requestId": "sdk1100:back",
+						"type": "input",
+						"status": "done",
+						"entry": 20,
+						"id": 21,
+						"answer": 23
+					},
+					"tasksAfter": [],
+					"changedTables": ["document_revisions", "durable_metadata", "entries", "record_ids", "submissions", "tasks"],
+					"storedAfter": {
+						"schemaVersion": 3,
+						"documents": {
+							"pi.agent": [1],
+							"pi.inbox": [1],
+							"pi.live": [4],
+							"pi.provider": [1],
+							"pi.usage": [1]
+						},
+						"tasks": [
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.tool",
+								"version": 5,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							}
+						]
+					}
+				}
+			},
+			"resume1110": {
+				"forward": {
+					"ok": true,
+					"changedTables": ["document_revisions", "durable_metadata", "entries", "record_ids", "tasks"],
+					"storedAfter": {
+						"schemaVersion": 3,
+						"documents": {
+							"pi.agent": [1],
+							"pi.inbox": [1],
+							"pi.live": [4],
+							"pi.provider": [1],
+							"pi.usage": [1]
+						},
+						"tasks": [
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.tool",
+								"version": 5,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "pending"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "pending"
+							}
+						]
+					},
+					"indexedAfter": {
+						"tasksKind": [
+							"pi.generation",
+							"pi.compaction",
+							"pi.generation",
+							"pi.tool",
+							"pi.compaction",
+							"pi.generation"
+						],
+						"submissionsRequestId": ["sdk1100:1", "sdk1100:2"],
+						"documentsKindKey": [
+							["pi.live", ""],
+							["pi.inbox", ""],
+							["pi.usage", ""],
+							["pi.provider", ""],
+							["pi.agent", ""]
+						]
+					},
+					"tasksAfter": [
+						{
+							"kind": "pi.compaction",
+							"version": 1,
+							"state": "running"
+						},
+						{
+							"kind": "pi.generation",
+							"version": 3,
+							"state": "running"
+						}
+					]
+				},
+				"reopenedBy1100": {
+					"tasks": [
+						{
+							"kind": "pi.compaction",
+							"version": 1,
+							"state": "pending",
+							"migrates": false
+						},
+						{
+							"kind": "pi.generation",
+							"version": 3,
+							"state": "pending",
+							"migrates": false
+						}
+					],
+					"changedTables": []
+				},
+				"writtenBy1100": {
+					"tasks": [
+						{
+							"kind": "pi.compaction",
+							"version": 1,
+							"state": "pending",
+							"migrates": false
+						},
+						{
+							"kind": "pi.generation",
+							"version": 3,
+							"state": "pending",
+							"migrates": false
+						}
+					],
+					"turn": {
+						"conversationId": 1,
+						"requestId": "sdk1100:back",
+						"type": "input",
+						"status": "done",
+						"entry": 21,
+						"id": 22,
+						"answer": 24
+					},
+					"tasksAfter": [],
+					"changedTables": ["document_revisions", "durable_metadata", "entries", "record_ids", "submissions", "tasks"],
+					"storedAfter": {
+						"schemaVersion": 3,
+						"documents": {
+							"pi.agent": [1],
+							"pi.inbox": [1],
+							"pi.live": [4],
+							"pi.provider": [1],
+							"pi.usage": [1]
+						},
+						"tasks": [
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.tool",
+								"version": 5,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.compaction",
+								"version": 1,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							},
+							{
+								"kind": "pi.generation",
+								"version": 3,
+								"status": "terminal"
+							}
+						]
+					}
+				}
+			}
+		}
+	}
+}

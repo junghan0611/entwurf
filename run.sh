@@ -2585,20 +2585,20 @@ sameSet(installed, PI_CONSTELLATION, 'run.sh install constellation');
 // (`npm view <name>@<version> time`); `verified` is the strict `pnpm install --lockfile-only`
 // (minimumReleaseAgeStrict) run that passed the pinned set without a new exception. The check is
 // constant arithmetic on these strings: it never reads the clock or the registry.
-// `[측정 2026-12-12]` #184: the 1.10.0 set, npm view time; strict lockfile-only rc=0, 306 entries, no exclude
-// written, 2026-12-12T22:44:38Z.
+// `[측정 2026-12-22]` #185: the 1.11.0 set, npm view time; strict lockfile-only rc=0, 305 entries, no exclude
+// written, 2026-12-22T22:25:38Z.
 const RELEASE_AGE_MINUTES = 1440; // pnpm 12.9's default minimumReleaseAge; the workspace sets none (checked below)
 const RELEASE_AGE_MATURED = {
-  '@earendil-works/chord@1.10.0': { published: '2026-12-11T22:21:49.875Z', verified: '2026-12-12T22:44:38Z' },
-  '@earendil-works/pi-agent-core@1.10.0': { published: '2026-12-11T22:19:54.113Z', verified: '2026-12-12T22:44:38Z' },
-  '@earendil-works/pi-ai@1.10.0': { published: '2026-12-11T22:19:59.734Z', verified: '2026-12-12T22:44:38Z' },
-  '@earendil-works/pi-codemode@1.10.0': { published: '2026-12-11T22:20:06.943Z', verified: '2026-12-12T22:44:38Z' },
-  '@earendil-works/pi-coding-agent@1.10.0': { published: '2026-12-11T22:25:19.042Z', verified: '2026-12-12T22:44:38Z' },
-  '@earendil-works/pi-durable@1.10.0': { published: '2026-12-11T22:20:21.103Z', verified: '2026-12-12T22:44:38Z' },
-  '@earendil-works/pi-mcp@1.10.0': { published: '2026-12-11T22:20:04.846Z', verified: '2026-12-12T22:44:38Z' },
-  '@earendil-works/pi-schema@1.10.0': { published: '2026-12-11T22:22:40.480Z', verified: '2026-12-12T22:44:38Z' },
-  '@earendil-works/pi-telemetry@1.10.0': { published: '2026-12-11T22:19:53.363Z', verified: '2026-12-12T22:44:38Z' },
-  '@earendil-works/pi-tui@1.10.0': { published: '2026-12-11T22:20:18.827Z', verified: '2026-12-12T22:44:38Z' },
+  '@earendil-works/chord@1.11.0': { published: '2026-12-21T22:18:56.593Z', verified: '2026-12-22T22:25:38Z' },
+  '@earendil-works/pi-agent-core@1.11.0': { published: '2026-12-21T22:17:58.697Z', verified: '2026-12-22T22:25:38Z' },
+  '@earendil-works/pi-ai@1.11.0': { published: '2026-12-21T22:17:04.877Z', verified: '2026-12-22T22:25:38Z' },
+  '@earendil-works/pi-codemode@1.11.0': { published: '2026-12-21T22:17:07.637Z', verified: '2026-12-22T22:25:38Z' },
+  '@earendil-works/pi-coding-agent@1.11.0': { published: '2026-12-21T22:22:18.640Z', verified: '2026-12-22T22:25:38Z' },
+  '@earendil-works/pi-durable@1.11.0': { published: '2026-12-21T22:18:20.477Z', verified: '2026-12-22T22:25:38Z' },
+  '@earendil-works/pi-mcp@1.11.0': { published: '2026-12-21T22:18:03.337Z', verified: '2026-12-22T22:25:38Z' },
+  '@earendil-works/pi-schema@1.11.0': { published: '2026-12-21T22:20:38.758Z', verified: '2026-12-22T22:25:38Z' },
+  '@earendil-works/pi-telemetry@1.11.0': { published: '2026-12-21T22:18:42.359Z', verified: '2026-12-22T22:25:38Z' },
+  '@earendil-works/pi-tui@1.11.0': { published: '2026-12-21T22:17:15.634Z', verified: '2026-12-22T22:25:38Z' },
 };
 const workspaceText = readFileSync('pnpm-workspace.yaml', 'utf8');
 if (/^minimumReleaseAge\s*:/m.test(workspaceText)) floorGaps.push('pnpm-workspace.yaml sets minimumReleaseAge, but RELEASE_AGE_MATURED is judged against the pnpm default RELEASE_AGE_MINUTES — make them one number');
@@ -4359,7 +4359,7 @@ check_pack_win32_carrier() {
 #     another member's version, or either at a prerelease. check-dep-versions binds both clauses.
 pack_install_leaked_pi() {
   grep '^@earendil-works+' \
-    | grep -Ev '^@earendil-works\+(chord|pi-agent-core|pi-ai|pi-codemode|pi-coding-agent|pi-durable|pi-mcp|pi-schema|pi-telemetry|pi-tui)@1\.10\.0(_|$)' \
+    | grep -Ev '^@earendil-works\+(chord|pi-agent-core|pi-ai|pi-codemode|pi-coding-agent|pi-durable|pi-mcp|pi-schema|pi-telemetry|pi-tui)@1\.11\.0(_|$)' \
     | grep -Ev '^@earendil-works\+pi-images@0\.1\.1(_|$)' || true
 }
 
@@ -4377,19 +4377,19 @@ check_pack_pin_matcher() {
   # Cell 1 — the version boundary. Every measured peer-hash shape is a fixture: the
   # 0.84.4-era `_@modelcontextprotocol+sdk@…`, the `_ws@8.21.3` observed on a real
   # 0.85.1 tree, and `[측정 2026-09-20]` the combined suffix a 0.86.0 install carries.
-  # None may leak; the two lookalikes must — a PREFIX-EXTENDED version (`1.10.0-beta.1`,
+  # None may leak; the two lookalikes must — a PREFIX-EXTENDED version (`1.11.0-beta.1`,
   # the prerelease shape that an unanchored match would bless) and an off-pin version.
   matcher_probe=$(printf '%s\n' \
-    '@earendil-works+pi-ai@1.10.0' \
-    '@earendil-works+pi-ai@1.10.0_@modelcontextprotocol+sdk@1.29.0_zod@4.3.6' \
-    '@earendil-works+pi-ai@1.10.0_ws@8.21.3' \
-    '@earendil-works+pi-ai@1.10.0_@modelcontextprotocol+sdk@1.29.0_zod@4.3.6__ws@8.21.3_zod@4.3.6' \
-    '@earendil-works+pi-ai@1.10.0_@modelcontextprotocol+sdk@1.29.0_zod@4.3.6__@smithy+signatu_f9449e5a00cd3680a036c6df25d7d89b' \
-    '@earendil-works+pi-ai@1.10.0-beta.1' \
+    '@earendil-works+pi-ai@1.11.0' \
+    '@earendil-works+pi-ai@1.11.0_@modelcontextprotocol+sdk@1.29.0_zod@4.3.6' \
+    '@earendil-works+pi-ai@1.11.0_ws@8.21.3' \
+    '@earendil-works+pi-ai@1.11.0_@modelcontextprotocol+sdk@1.29.0_zod@4.3.6__ws@8.21.3_zod@4.3.6' \
+    '@earendil-works+pi-ai@1.11.0_@modelcontextprotocol+sdk@1.29.0_zod@4.3.6__@smithy+signatu_f9449e5a00cd3680a036c6df25d7d89b' \
+    '@earendil-works+pi-ai@1.11.0-beta.1' \
     '@earendil-works+pi-agent-core@0.87.1' | pack_install_leaked_pi)
-  if [ "$matcher_probe" != '@earendil-works+pi-ai@1.10.0-beta.1
+  if [ "$matcher_probe" != '@earendil-works+pi-ai@1.11.0-beta.1
 @earendil-works+pi-agent-core@0.87.1' ]; then
-    fail "[QK:PACK-INSTALL-PIN-MATCHER-BOUNDED] the pin-leak matcher must flag the prefix-extended 1.10.0-beta.1 and the off-pin 0.87.1 lookalikes, and pass 1.10.0 bare or with any measured peer-hash — got: ${matcher_probe:-<nothing leaked>}"
+    fail "[QK:PACK-INSTALL-PIN-MATCHER-BOUNDED] the pin-leak matcher must flag the prefix-extended 1.11.0-beta.1 and the off-pin 0.87.1 lookalikes, and pass 1.11.0 bare or with any measured peer-hash — got: ${matcher_probe:-<nothing leaked>}"
     return 1
   fi
 
@@ -4397,9 +4397,9 @@ check_pack_pin_matcher() {
   # (0.85.0 onward, still true at 0.99.1). An off-pin chord MUST leak; the pinned one must not. A matcher narrowed
   # back to `^@earendil-works+pi-` sees nothing here and dies at this signature.
   matcher_probe=$(printf '%s\n' \
-    '@earendil-works+chord@1.10.0' \
+    '@earendil-works+chord@1.11.0' \
     '@earendil-works+chord@0.87.1' \
-    '@earendil-works+pi-ai@1.10.0' | pack_install_leaked_pi)
+    '@earendil-works+pi-ai@1.11.0' | pack_install_leaked_pi)
   if [ "$matcher_probe" != '@earendil-works+chord@0.87.1' ]; then
     fail "[QK:PACK-INSTALL-PIN-MATCHER-COVERS-CLOSURE] the pin-leak matcher must cover every @earendil-works closure member, not just the pi-* families — an off-pin @earendil-works/chord has to leak (it was a runtime dependency of pi-coding-agent, pi-agent-core, pi-client and pi-protocol — `[측정 2026-09-20]` at 0.86.0, re-measured `[측정 2026-09-22]` at 0.87.0, `[측정 2026-09-23]` at 0.87.1 and `[측정 2026-09-30]` at 0.99.1, where pi-coding-agent adds pi-codemode and pi-mcp beside them; `[측정 2026-10-13]` at 1.2.0 pi-durable alone declares it) — got: ${matcher_probe:-<nothing leaked>}"
     return 1
@@ -4410,14 +4410,14 @@ check_pack_pin_matcher() {
   # the floor leaks, a generation member at pi-images' version leaks, and so does a member the
   # matcher does not name.
   matcher_probe=$(printf '%s\n' \
-    '@earendil-works+pi-ai@1.10.0' \
-    '@earendil-works+pi-images@1.10.0' \
+    '@earendil-works+pi-ai@1.11.0' \
+    '@earendil-works+pi-images@1.11.0' \
     '@earendil-works+pi-ai@0.1.1' \
-    '@earendil-works+pi-client@1.10.0' | pack_install_leaked_pi)
-  if [ "$matcher_probe" != '@earendil-works+pi-images@1.10.0
+    '@earendil-works+pi-client@1.11.0' | pack_install_leaked_pi)
+  if [ "$matcher_probe" != '@earendil-works+pi-images@1.11.0
 @earendil-works+pi-ai@0.1.1
-@earendil-works+pi-client@1.10.0' ]; then
-    fail "[QK:PACK-INSTALL-PIN-MATCHER-PER-NAME] the pin-leak matcher must hold each generation member to 1.10.0 by name: pi-images at 1.10.0, a generation member at 0.1.1 and a member it does not name all leak — got: ${matcher_probe:-<nothing leaked>}"
+@earendil-works+pi-client@1.11.0' ]; then
+    fail "[QK:PACK-INSTALL-PIN-MATCHER-PER-NAME] the pin-leak matcher must hold each generation member to 1.11.0 by name: pi-images at 1.11.0, a generation member at 0.1.1 and a member it does not name all leak — got: ${matcher_probe:-<nothing leaked>}"
     return 1
   fi
 
@@ -4434,7 +4434,7 @@ check_pack_pin_matcher() {
     return 1
   fi
 
-  echo "[check-pack-pin-matcher] ok — the pin-leak matcher is version-bounded (lookalikes leak, pinned version passes bare and with every measured peer-hash), covers the whole @earendil-works closure (chord included) and holds each name to its own version (pi-images 0.1.1, the rest 1.10.0, unknown names leak)"
+  echo "[check-pack-pin-matcher] ok — the pin-leak matcher is version-bounded (lookalikes leak, pinned version passes bare and with every measured peer-hash), covers the whole @earendil-works closure (chord included) and holds each name to its own version (pi-images 0.1.1, the rest 1.11.0, unknown names leak)"
 }
 
 # The dispatcher-verb leak refusal of check-pack-install's copilot and codex-app-server cells: the
@@ -5527,16 +5527,16 @@ _check_pack_install_impl() {
   local install_log
   install_log=$(cd "$tmp" && pnpm add \
     "$tgz_path" \
-    "@earendil-works/pi-ai@1.10.0" \
-    "@earendil-works/pi-coding-agent@1.10.0" \
-    "@earendil-works/pi-tui@1.10.0" \
-    "@earendil-works/pi-agent-core@1.10.0" \
-    "@earendil-works/pi-telemetry@1.10.0" \
-    "@earendil-works/chord@1.10.0" \
-    "@earendil-works/pi-codemode@1.10.0" \
-    "@earendil-works/pi-mcp@1.10.0" \
-    "@earendil-works/pi-durable@1.10.0" \
-    "@earendil-works/pi-schema@1.10.0" \
+    "@earendil-works/pi-ai@1.11.0" \
+    "@earendil-works/pi-coding-agent@1.11.0" \
+    "@earendil-works/pi-tui@1.11.0" \
+    "@earendil-works/pi-agent-core@1.11.0" \
+    "@earendil-works/pi-telemetry@1.11.0" \
+    "@earendil-works/chord@1.11.0" \
+    "@earendil-works/pi-codemode@1.11.0" \
+    "@earendil-works/pi-mcp@1.11.0" \
+    "@earendil-works/pi-durable@1.11.0" \
+    "@earendil-works/pi-schema@1.11.0" \
     "@earendil-works/pi-images@0.1.1" \
     --ignore-workspace --ignore-scripts 2>&1) || {
     fail "[check-pack-install] pnpm add failed:"
@@ -5546,17 +5546,17 @@ _check_pack_install_impl() {
 
   # A pin is a wish until the resolved tree is read back. Assert it: EVERY
   # @earendil-works package present — direct or transitive, top level or nested,
-  # chord included — must be the pinned 1.10.0, pi-images its own 0.1.1. Anything else means an unpinned caret
+  # chord included — must be the pinned 1.11.0, pi-images its own 0.1.1. Anything else means an unpinned caret
   # floated and the rest of this gate would be exercising a runtime nobody verified,
   # while still printing a pinned runtime. Fail loud instead of proving the wrong floor.
   local leaked_pi
   leaked_pi=$(ls "$tmp/node_modules/.pnpm" 2>/dev/null | pack_install_leaked_pi)
   if [ -n "$leaked_pi" ]; then
-    fail "[check-pack-install] UNVERIFIED pi runtime resolved into the install tree (expected only 1.10.0, and pi-images 0.1.1):"
+    fail "[check-pack-install] UNVERIFIED pi runtime resolved into the install tree (expected only 1.11.0, and pi-images 0.1.1):"
     printf '%s\n' "$leaked_pi" | sed 's/^/    /' >&2
     return 1
   fi
-  echo "[check-pack-install] pi runtime tree pin verified: every @earendil-works package is 1.10.0 (chord, pi-durable and pi-schema included) and pi-images is 0.1.1"
+  echo "[check-pack-install] pi runtime tree pin verified: every @earendil-works package is 1.11.0 (chord, pi-durable and pi-schema included) and pi-images is 0.1.1"
 
   # Resolve the installed package.json and confirm pi.extensions
   # arrived intact. If pi.extensions is empty or missing, the

@@ -56,10 +56,10 @@
 			"title": "the original stale current-package wording returns to the Pi row of the clean-host guide",
 			"subject": "docs/setup-clean-host.md",
 			"find": [
-				"| pi | optional-by-presence — this package: `>=1.10.0 <1.11`; published 0.72.0 through 0.77.0 use the Pi 1.8 host line from 1.8.0; published 0.71.0 uses the Pi 1.7 host line from 1.7.0; earlier 0.70.0:"
+				"| pi | optional-by-presence — this package: `>=1.11.0 <1.12`; published 0.80.0 uses the Pi 1.10 host line from 1.10.0; published 0.72.0 through 0.77.0 use the Pi 1.8 host line from 1.8.0; published 0.71.0 uses the Pi 1.7 host line from 1.7.0; earlier 0.70.0:"
 			],
 			"replace": [
-				"| pi | optional-by-presence — current 0.60.0: `>=1.10.0 <1.11`; published 0.72.0 through 0.77.0 use the Pi 1.8 host line from 1.8.0; published 0.71.0 uses the Pi 1.7 host line from 1.7.0; earlier 0.70.0:"
+				"| pi | optional-by-presence — current 0.60.0: `>=1.11.0 <1.12`; published 0.80.0 uses the Pi 1.10 host line from 1.10.0; published 0.72.0 through 0.77.0 use the Pi 1.8 host line from 1.8.0; published 0.71.0 uses the Pi 1.7 host line from 1.7.0; earlier 0.70.0:"
 			],
 			"gate": ["bash", "run.sh", "check-dep-versions"],
 			"timeoutSeconds": 300,
@@ -82,7 +82,7 @@
 			"title": "one pinned member is left out of the release-age record while its workspace row does not admit it either, the shape a version bump actually fails in. Nothing else reads that pair, so the stranded member surfaces only at install time, in a different command, far from the change that stranded it",
 			"subject": "run.sh",
 			"find": [
-				"  '@earendil-works/pi-telemetry@1.10.0': { published: '2026-12-11T22:19:53.363Z', verified: '2026-12-12T22:44:38Z' },"
+				"  '@earendil-works/pi-telemetry@1.11.0': { published: '2026-12-21T22:18:42.359Z', verified: '2026-12-22T22:25:38Z' },"
 			],
 			"replace": [""],
 			"gate": ["bash", "run.sh", "check-dep-versions"],
@@ -94,7 +94,7 @@
 			"claim": "PI-SDK-PRODUCTION-SET",
 			"title": "the durable library's production pin falls one release behind the SDK set the pin declares, so the carrier would bind a pi-durable nobody verified it against",
 			"subject": "package.json",
-			"find": ["\"@earendil-works/pi-durable\": \"1.10.0\","],
+			"find": ["\"@earendil-works/pi-durable\": \"1.11.0\","],
 			"replace": ["\"@earendil-works/pi-durable\": \"1.6.1\","],
 			"gate": ["bash", "run.sh", "check-dep-versions"],
 			"timeoutSeconds": 300,
@@ -106,7 +106,7 @@
 			"title": "an @earendil-works package returns as a dev dependency beside its production pin, one name in two dependency classes",
 			"subject": "package.json",
 			"find": ["\"@biomejs/biome\": \"^2.4.13\","],
-			"replace": ["\"@biomejs/biome\": \"^2.4.13\",\n\t\t\"@earendil-works/pi-ai\": \"1.10.0\","],
+			"replace": ["\"@biomejs/biome\": \"^2.4.13\",\n\t\t\"@earendil-works/pi-ai\": \"1.11.0\","],
 			"gate": ["bash", "run.sh", "check-dep-versions"],
 			"timeoutSeconds": 300,
 			"signature": "[QK:PI-SDK-NO-DUAL-DECLARATION]",
@@ -117,10 +117,10 @@
 			"title": "a published-scope region in an operator doc names a package the frozen published manifest does not record, so the 1.6.0 instructions inside it would be held to a pairing no artifact ships — the doc can no longer prove which published package its install steps belong to",
 			"subject": "docs/setup-clean-host.md",
 			"find": [
-				"| pi | optional-by-presence — this package: `>=1.10.0 <1.11`; published 0.72.0 through 0.77.0 use the Pi 1.8 host line from 1.8.0; published 0.71.0 uses the Pi 1.7 host line from 1.7.0; earlier 0.70.0: <!-- entwurf:published @junghanacs/entwurf@0.70.0 pi 1.6.1 -->"
+				"| pi | optional-by-presence — this package: `>=1.11.0 <1.12`; published 0.80.0 uses the Pi 1.10 host line from 1.10.0; published 0.72.0 through 0.77.0 use the Pi 1.8 host line from 1.8.0; published 0.71.0 uses the Pi 1.7 host line from 1.7.0; earlier 0.70.0: <!-- entwurf:published @junghanacs/entwurf@0.70.0 pi 1.6.1 -->"
 			],
 			"replace": [
-				"| pi | optional-by-presence — this package: `>=1.10.0 <1.11`; published 0.72.0 through 0.77.0 use the Pi 1.8 host line from 1.8.0; published 0.71.0 uses the Pi 1.7 host line from 1.7.0; earlier 0.70.0: <!-- entwurf:published @junghanacs/entwurf@0.64.2 pi 1.6.1 -->"
+				"| pi | optional-by-presence — this package: `>=1.11.0 <1.12`; published 0.80.0 uses the Pi 1.10 host line from 1.10.0; published 0.72.0 through 0.77.0 use the Pi 1.8 host line from 1.8.0; published 0.71.0 uses the Pi 1.7 host line from 1.7.0; earlier 0.70.0: <!-- entwurf:published @junghanacs/entwurf@0.64.2 pi 1.6.1 -->"
 			],
 			"gate": ["bash", "run.sh", "check-dep-versions"],
 			"timeoutSeconds": 300,
