@@ -36,7 +36,7 @@ Inside Herdr, Entwurf opens a new unfocused tab in the caller's workspace and cu
 
 ## Does Entwurf replace Herdr or tmux?
 
-No. Herdr, Herdr Core and tmux provide visible seats. Entwurf opens new siblings into tmux and Herdr only, reopens dormant pi, pi-durable or Claude Code siblings, and carries identity, delivery, and receipts across independent harness sessions. A pane or tmux session is a location for a sibling, never its address or liveness proof.
+No. Herdr, Herdr Core and tmux provide visible seats. Entwurf opens new siblings into them, reopens dormant pi, pi-durable or Claude Code siblings, and carries identity, delivery, and receipts across independent harness sessions. A pane or tmux session is a location for a sibling, never its address or liveness proof.
 
 ## How do I install it?
 

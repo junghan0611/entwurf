@@ -308,6 +308,53 @@ Pi's own `/new`, `/fork`, `/clone` and RPC replacement retain their native meani
 `session_start` attaches the replacement to its own record and drops the old
 control socket. Pi's native session id is not a garden address.
 
+### Reopen a sibling from your terminal
+
+```bash
+entwurf resume <garden-id>   # reopen exactly that sibling, here in this terminal
+entwurf resume               # choose it from a list
+```
+
+Both forms reopen one dormant pi, pi-durable or Claude Code sibling under its own garden id, **here,
+in the terminal you typed the command in** (#180): its TUI runs as a foreground child of the command
+on this terminal's stdin, stdout and stderr, and your shell prompt comes back when it ends. Nothing
+else is given: the record selects the native session, and no prompt is submitted. The MCP tool
+`entwurf_resume_call` is the same reopen placed beside a caller instead (a tmux window, a Herdr tab or
+a Herdr Core terminal).
+
+- **Any shell works.** Inside tmux, Herdr, a Herdr Core terminal or none of them; it needs a terminal
+  on all three streams and the sibling's own runtime on PATH (`pi`, `entwurf` for pi-durable,
+  `claude`).
+- **Only dormant siblings reopen**, each by its own rail's proof: a pi sibling's control socket is
+  dead, a pi-durable session can be reserved, a Claude Code sibling's last hook-armed owner is gone.
+  One that is live, reserved by another process, of another backend or not provably dormant is
+  refused and nothing is opened — never a message or a new session instead.
+- **The list** starts with the siblings recorded in the directory you typed the command in; type to
+  narrow, arrows to move, `Ctrl-A` for every directory. `Enter` reopens the row under the cursor with
+  no confirmation — the screen says it opens here, in this terminal — and `Esc` opens nothing. A row
+  is a listing of recorded facts, not a promise that the sibling can be reopened.
+- **What the list leaves out:** unless bookmarked, siblings quiet for more than seven days and test rooms (a
+  record whose directory is under the OS temp directory) are counted on the screen, not listed. Typing
+  only narrows the rows shown. If you know the garden id, press `Esc` and run
+  `entwurf resume <garden-id>`; the same dormancy checks apply.
+
+`entwurf help resume` has the exit codes.
+
+### Your own notes: team bookmarks and preferred models
+
+**Team bookmarks.** [`team.json.example`](../team.json.example) is a person's note of the siblings one
+project works with, copied to an ignored `team.json`. It is not configuration for identity, routes,
+roles, permissions or lifecycle. Two things read it, read-only, taking `garden_id` and `name`: the
+command `entwurf resume` (the `team.json` of the directory it was typed in) and the tool
+`entwurf_peers` (that of the calling session's directory). Each shows bookmarked siblings first, under
+their names, whatever their age. `entwurf help team` has the rest.
+
+**Preferred models.** Start with a backend and model your own signed-in harness already offers. If you
+often ask agents to open siblings, it helps to keep your preferred backend/model selectors,
+subscription routes and fallbacks in an optional `MODELS.md` linked from your home `AGENTS.md`;
+[this `MODELS.md`](https://github.com/junghan0611/agent-config/blob/main/MODELS.md) is one example,
+not a list of models or subscriptions Entwurf supplies.
+
 ### Emacs frontends
 
 Terminal and Emacs frontends that launch
@@ -360,7 +407,7 @@ What the Entwurf package supplies:
    (`pi/pi-durable/carrier-resolver.mjs`), which maps them to the published package's
    own `dist/` as installed — never through a source checkout.
 
-The upstream library guide for the published 0.51.0 pairing is [v1.5.0](https://github.com/earendil-works/pi/blob/v1.5.0/packages/durable/README.md); for the set published in 0.52.0 through 0.61.0 it is [v1.5.2](https://github.com/earendil-works/pi/blob/v1.5.2/packages/durable/README.md); for 0.62.0 and 0.63.0 it is [v1.6.0](https://github.com/earendil-works/pi/blob/v1.6.0/packages/durable/README.md); for 0.64.0 through 0.70.0 it is [v1.6.1](https://github.com/earendil-works/pi/blob/v1.6.1/packages/durable/README.md); for 0.71.0 it is [v1.7.0](https://github.com/earendil-works/pi/blob/v1.7.0/packages/durable/README.md); for this package's SDK APIs use [v1.8.0](https://github.com/earendil-works/pi/blob/v1.8.0/packages/durable/README.md).
+The upstream library guide for the published 0.51.0 pairing is [v1.5.0](https://github.com/earendil-works/pi/blob/v1.5.0/packages/durable/README.md); for the set published in 0.52.0 through 0.61.0 it is [v1.5.2](https://github.com/earendil-works/pi/blob/v1.5.2/packages/durable/README.md); for 0.62.0 and 0.63.0 it is [v1.6.0](https://github.com/earendil-works/pi/blob/v1.6.0/packages/durable/README.md); for 0.64.0 through 0.70.0 it is [v1.6.1](https://github.com/earendil-works/pi/blob/v1.6.1/packages/durable/README.md); for 0.71.0 it is [v1.7.0](https://github.com/earendil-works/pi/blob/v1.7.0/packages/durable/README.md); for 0.72.0 through 0.77.0 it is [v1.8.0](https://github.com/earendil-works/pi/blob/v1.8.0/packages/durable/README.md); for 0.80.0 it is [v1.10.0](https://github.com/earendil-works/pi/blob/v1.10.0/packages/durable/README.md); for this package's SDK APIs use [v1.11.0](https://github.com/earendil-works/pi/blob/v1.11.0/packages/durable/README.md).
 The [experimental app guide](https://github.com/earendil-works/pi/blob/v1.1.0/packages/coding-agent/src/experimental/durable/README.md)
 (last published at v1.1.0) records the app's origin: Entwurf's maintained app source, not a newer upstream app, is the current composition authority. Both guides describe what the carrier is. Running the bare upstream app does not attach Entwurf's
 garden contact. Entwurf does not rebuild the controller/model/auth/storage system or
@@ -469,6 +516,24 @@ Package gates prove the installed carrier's load, its physical edges and the pub
 to the app's own model resolution; the checkout contact/send/receive gates run the same carrier
 with scripted S plus native H; Pi ↔ pi-durable LIVE on this supply surface is a separate release
 proof ([#130](https://github.com/junghan0611/entwurf/issues/130)).
+
+### Reopening with a native module
+
+The garden-id reopens — the `entwurf resume` command and the `entwurf_resume_call` tool — are
+bridge-only: they restore neither a native module nor the old seat. To keep a module, close the old
+owner, confirm it has exited, and use one of these from the session's own project directory, under the
+same Pi profile:
+
+```bash
+# choose the session from a list
+entwurf pi-durable --resume --native-module "/absolute/path/to/module.mjs"
+# or name it: its native session id, not its garden id
+entwurf pi-durable --session "$NATIVE_SESSION_ID" --native-module "/absolute/path/to/module.mjs"
+```
+
+Name the module in the list form too: `Enter` opens the chosen session at once. `--native-module-dir
+<absolute directory>` takes the module's place in either line. A module is optional, and it runs as
+trusted code: name only one you wrote or have read.
 
 ### SDK 1.5 development boundary (#155)
 

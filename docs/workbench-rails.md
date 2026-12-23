@@ -28,6 +28,7 @@ Nothing here moves a live process, invents an address, adds a second harness, or
 - **Workbenches:**
   - tmux and Herdr Core (with its App) are the active transition;
   - the Herdr TUI rail is carried as an existing regression and comparison rail;
+  - Orca has an [install path](../plugins/orca/README.md) and citizenship only, no column in these tables; a rail there is follow-up scope ([#179](https://github.com/junghan0611/entwurf/issues/179));
   - Rex and OSC 7577 (#177) are separate integration questions, not rails admitted by analogy.
 - **OSC 7501** is a program status view. It is never a placement, identity, liveness or delivery input.
 - **Symmetry rule:** what the operator and a sibling see must be the same for all three backends. A transport may differ; behavior that looks the same does not need the same implementation. An asymmetry is a gap to close, never a backend difference to document away.

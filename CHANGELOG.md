@@ -4,6 +4,10 @@ All notable changes to this project will be documented here. Format follows [Kee
 
 ## Unreleased
 
+### Docs
+
+- The README keeps the first-user path, the four verbs and the backup warning, and links to the page that owns each detail. The resume list, team bookmarks and native-module reopening moved to the setup guide, the ACP direction to the ACP rail.
+
 ## 0.81.0 — 2026-12-23
 
 ### Upgrade
