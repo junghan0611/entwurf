@@ -120,8 +120,8 @@ never launches one, and its native push is paused (#152).
 
 Capabilities here describe this source and ref; an installed release can differ — see its
 [release notes](https://github.com/junghan0611/entwurf/releases) and
-[package-specific setup](./docs/setup-clean-host.md#requirements). This checkout pins the Pi 1.11.0
-SDK set (host Pi `>=1.11.0 <1.12`), not yet shipped; 0.80.0 ships the Pi 1.10.0 SDK set and the Pi 1.10 host line from 1.10.0; 0.72.0 through 0.77.0 ship the Pi 1.8.0 SDK set and the Pi 1.8 host line from 1.8.0. The earlier 0.71.0
+[package-specific setup](./docs/setup-clean-host.md#requirements). 0.81.0 ships the Pi 1.11.0
+SDK set (host Pi `>=1.11.0 <1.12`); 0.80.0 ships the Pi 1.10.0 SDK set and the Pi 1.10 host line from 1.10.0; 0.72.0 through 0.77.0 ship the Pi 1.8.0 SDK set and the Pi 1.8 host line from 1.8.0. The earlier 0.71.0
 package uses the Pi 1.7.0 SDK set and supports the Pi 1.7 host line from 1.7.0; see
 [the 0.71.0 Pi adapter setup](https://github.com/junghan0611/entwurf/blob/v0.71.0/docs/setup-clean-host.md#2-optional-pi-adapter--acp-plugin).
 

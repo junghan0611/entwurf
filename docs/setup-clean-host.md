@@ -23,7 +23,7 @@ evidence split, and its three states must not collapse into "macOS is supported"
 
 ## Requirements
 
-This package uses the exact Pi 1.11.0 SDK set, with pi-images at its own 0.1.1, and host Pi `>=1.11.0 <1.12` (not yet shipped; Entwurf 0.80.0 ships the Pi 1.10.0 SDK set and the Pi 1.10 host line from 1.10.0, 0.72.0 through 0.77.0 ship the Pi 1.8.0 SDK set and the Pi 1.8 host line from 1.8.0). The `package.json` `version` and `dependencies` of the package you hold are the authority for the current pairing. The released 0.71.0 (#177, 2026-12-01) carries the Pi 1.7.0 SDK set and the Pi 1.7 host line from 1.7.0. Published 0.64.0 through 0.70.0 shipped the Pi 1.6.1 SDK set (#176), 0.62.0 and 0.63.0 the Pi 1.6.0 set (#172), 0.52.0 through 0.61.0 the Pi 1.5.2 set (#158; 0.53.0 was tagged but never published to npm) and 0.51.0 the 1.5.0 set. The marked 0.70.0 / SDK 1.6.1 examples below describe the last package on that set and remain bound to its own published manifest. Source validation, publication and a running host's loaded bytes are separate evidence; the earlier addon-less validation tarball installed on one operating host is not the published artifact (see the [#158 boundary](#sdk-152-candidate-boundary-158)).
+This package uses the exact Pi 1.11.0 SDK set, with pi-images at its own 0.1.1, and host Pi `>=1.11.0 <1.12` (from Entwurf 0.81.0; 0.80.0 ships the Pi 1.10.0 SDK set and the Pi 1.10 host line from 1.10.0, 0.72.0 through 0.77.0 ship the Pi 1.8.0 SDK set and the Pi 1.8 host line from 1.8.0). The `package.json` `version` and `dependencies` of the package you hold are the authority for the current pairing. The released 0.71.0 (#177, 2026-12-01) carries the Pi 1.7.0 SDK set and the Pi 1.7 host line from 1.7.0. Published 0.64.0 through 0.70.0 shipped the Pi 1.6.1 SDK set (#176), 0.62.0 and 0.63.0 the Pi 1.6.0 set (#172), 0.52.0 through 0.61.0 the Pi 1.5.2 set (#158; 0.53.0 was tagged but never published to npm) and 0.51.0 the 1.5.0 set. The marked 0.70.0 / SDK 1.6.1 examples below describe the last package on that set and remain bound to its own published manifest. Source validation, publication and a running host's loaded bytes are separate evidence; the earlier addon-less validation tarball installed on one operating host is not the published artifact (see the [#158 boundary](#sdk-152-candidate-boundary-158)).
 
 The validation TGZ installed in #155's operating window before the D1 display repair is an earlier, separate artifact, not the published one; see the [SDK 1.5 boundary](#sdk-15-development-boundary-155) below.
 
@@ -1184,7 +1184,7 @@ Setup re-composes every detected harness; use a single `install-*` only to repai
 one unit, and restart existing native processes. Native plugin caches are not live-reload
 safe across launch-contract changes.
 
-An upgrade that moves the Pi SDK set (0.80.0 moves 1.8.0 → 1.10.0; this package moves on to 1.11.0) can
+An upgrade that moves the Pi SDK set (0.80.0 moves 1.8.0 → 1.10.0, 0.81.0 moves 1.10.0 → 1.11.0) can
 write pi-durable session data the older set cannot reopen: close each owner, confirm it has exited, and
 copy its session directory whole (`session.sqlite` with any `-wal`/`-shm`) before the first open under
 the new set. Downgrading the package does not restore session data; with the owner stopped, restore the

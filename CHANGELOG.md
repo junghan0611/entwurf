@@ -4,6 +4,19 @@ All notable changes to this project will be documented here. Format follows [Kee
 
 ## Unreleased
 
+## 0.81.0 — 2026-12-23
+
+### Upgrade
+
+This release moves Entwurf's bundled Pi SDK set from 1.10.0 to 1.11.0. If you use ordinary Pi with Entwurf, move it to the Pi 1.11 line (`>=1.11.0 <1.12`); standalone pi-durable uses the bundled SDK.
+
+Upstream Pi 1.11 reports faster editing of long prompts, lighter streaming in long transcripts, and a notice when a compaction redraws an open chat. Those are ordinary Pi changes: this release did not measure them and does not claim them for Entwurf's pi-durable TUI.
+
+- **Back up durable sessions before the first 1.11.0 open.** Close each owner, confirm it has exited, and copy the whole session directory (`session.sqlite` with any `-wal`/`-shm`). In the test fixtures 1.10.0 could still read and continue sessions 1.11.0 had read, aborted or resumed to a held run. Going back after 1.11.0 finished a new turn was not tested, and reinstalling the older package does not restore session data: restore the whole backup with the SDK set it came from, without the work done since. See the [SDK 1.11.0 boundary](https://github.com/junghan0611/entwurf/blob/v0.81.0/docs/durable-native-support.md#sdk-1110-boundary-185).
+- **Coming from 1.8.0 or older:** in the 1.8.0 → 1.10.0 fixtures the first 1.10.0 write stored `pi.live` 4, which 1.8.0 refused. See the [SDK 1.10.0 boundary](https://github.com/junghan0611/entwurf/blob/v0.81.0/docs/durable-native-support.md#sdk-1100-boundary-184).
+- **Reopening:** `entwurf resume <garden-id>` reopens a dormant Pi, pi-durable or Claude Code sibling in this terminal and submits no prompt. It does not reload an optional native module; for that use `entwurf pi-durable --resume --native-module <file>` (choose from a list) or `--session <native id>`, from the session's project directory.
+- **Known warning:** ordinary Pi may still ask for `peerDependencies` with a `"*"` range. It is not a request to reinstall or edit dependencies.
+
 ### Changed
 
 - **Pi SDK 1.11.0 (#185).** The exact SDK set moves from 1.10.0 to 1.11.0; pi-images stays 0.1.1, which pi-durable 1.11.0 declares exactly, and claude-agent-acp stays 0.117.1. The host floor becomes `>=1.11.0 <1.12`; install pins, the Windows and WSL `PI_INTEGRITY` pairs and the version anchors move with it. No release-age exclude is added: the set matured under pnpm 12.9's strict 1440-minute policy. `Conversation.abort()` now answers the inputs it withdrew, and the carrier discards that answer, so its behavior is unchanged. SDK 1.11.0 stores the versions 1.10.0 does; new sdk1100 goldens (close, kill) and their migration test record that boundary, and in the generator's run SDK 1.10.0 read and continued the files 1.11.0 had read, aborted or resumed to a held run. That is fixture evidence: back up durable sessions before the first 1.11.0 open.
@@ -11,6 +24,22 @@ All notable changes to this project will be documented here. Format follows [Kee
 ### Fixed
 
 - **`check-pi-durable-receive` reads the request id as SQLite schema 3 stores it (#185).** The checkout-only gate still expected the quoted form schema 2 kept in `submissions.request_id`, so its `PRX-ROW` assertion was red on SDK 1.10.0 as well as 1.11.0. It now requires the plain id and refuses the quoted one. Test oracle only; delivery is unchanged.
+
+### Docs
+
+- The README says what a workbench is, that the Herdr App is a view of a Herdr Core terminal rather than a requirement, how to reopen a pi-durable session with its native module, and how to reach a sibling the resume list leaves out. The setup and durable guides pair every restore with the SDK set the backup came from.
+
+### Release evidence
+
+- Pre-version main `d223bd85`: push CI run `51216745583`, four required jobs green; the SDK move `bcb467f7`: push CI run `51214113136`, four required jobs green.
+- Prepare P4, the P5 LIVE release gate and the S6 OpenClaw receipt are recorded in the operator handoff `~/.local/share/entwurf-lab/081/HANDOFF-0.81.0.md`, beside their own receipts. Herdr lock: `herdr-checkout`, no npm re-pin.
+- Candidate floor before landing (the bytes of `bcb467f7`, isolated fixture, not this SHA): `check:full` exit 0 in 1133 s under pinned Node 24.18.1.
+- Operating host (oracle, 2026-12-23; host evidence, not release acceptance): six planned owners exited, fifteen durable session sets and two Pi transcripts backed up and verified, frozen install, host Pi 1.11.0, six doctors green. One existing pi-durable session was reopened under 1.11.0 at the same garden id and answered one message; no restore was exercised.
+- Kill-power re-measured at this shipped SHA: none (all 2371 committed claims not re-proved, #144).
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `cc37d4c0d3ed` surface `0bcb8dfe66bd` -- check-dep-versions 14/14 receipt `93616da51612`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `cc37d4c0d3ed` surface `0bcb8dfe66bd` -- check-pack-pin-matcher 4/4 receipt `34617c01a731`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `cc37d4c0d3ed` surface `0bcb8dfe66bd` -- check-pi-durable-beside 52/52 receipt `27a7d0810dd4`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `cc37d4c0d3ed` surface `0bcb8dfe66bd` -- check-pi-durable-carrier 88/88 receipt `53b7bfc069f7`
 
 ## 0.80.0 — 2026-12-13
 
