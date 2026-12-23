@@ -154,7 +154,9 @@ if isinstance(d, dict) and isinstance(d.get("mcpServers"), dict):
 PY
     exit 0 ;;
   "mcp get"*)
-    printf '%s\n' "Scope: User config" "Status: ✔ Connected"
+    # The rows as Claude Code 2.1.357 prints them (#185), scope suffix and indent included.
+    printf '%s\n' "entwurf-bridge:" "  Scope: ${FAKE_MCP_SCOPE:-User config (available in all your projects)}" \
+      "  Status: ${FAKE_MCP_STATUS:-✔ Connected}" "  Type: stdio" "  Args: ${FAKE_MCP_ARGS:-start.sh}"
     [ "${FAKE_MCP_RC:-0}" != 0 ] && exit "$FAKE_MCP_RC"
     # FAKE_MCP_TAIL keeps the CLI writing past the pipe buffer, so any reader that
     # leaves early would SIGPIPE it — the deterministic form of the flake that a
@@ -584,6 +586,39 @@ export FAKE_MCP_RC=3
 expect_red "mcp get exits nonzero with matching output" "'claude mcp get entwurf-bridge' failed from /tmp (exit 3)"
 unset FAKE_MCP_RC
 
+# M11b — Claude Code skips the connection check in a folder nobody trusted, and /tmp usually is
+# one (#185, status text from 2.1.357). USER scope was read and the connection was not: a named
+# WARN, never the reachable line, and never a red on a healthy host.
+export FAKE_MCP_STATUS='- Not checked (folder not trusted; run `claude` here)'
+run_doctor
+if [ "$DOC_RC" -eq 0 ] &&
+   printf '%s\n' "$DOC_OUT" | grep -E '^  WARN .*connection NOT MEASURED here' >/dev/null &&
+   ! printf '%s\n' "$DOC_OUT" | grep -F 'reachable from a neutral cwd' >/dev/null; then
+  ok "an unchecked connection in an untrusted folder is a named WARN, not a red and not a claimed reach"
+else
+  bad "[QK:DOCTOR-MCP-UNTRUSTED-UNMEASURED] an untrusted-folder status with USER scope must exit 0 with a NOT MEASURED warning and no reach claim (exit $DOC_RC):"$'\n'"$(printf '%s\n' "$DOC_OUT" | grep -E '^  (FAIL|WARN)' | sed 's/^/        /')"
+fi
+
+# M11c/M11d — the two neighbours that must stay red: the same unchecked status under PROJECT scope,
+# and USER scope whose connection Claude did check and failed.
+export FAKE_MCP_SCOPE="Project config (shared via .mcp.json)"
+expect_red "unchecked connection under PROJECT scope" "entwurf-bridge is not USER-scope+Connected from /tmp"
+unset FAKE_MCP_SCOPE
+# The failed one carries both good-looking texts in ANOTHER row: only the Status row may decide.
+export FAKE_MCP_STATUS="✘ Failed to connect" FAKE_MCP_ARGS="Connected Not checked (folder not trusted"
+run_doctor
+if [ "$DOC_RC" -ne 0 ] && printf '%s\n' "$DOC_OUT" | grep -F "entwurf-bridge is not USER-scope+Connected from /tmp" >/dev/null; then
+  ok "a USER-scope connection Claude checked and failed stays red"
+else
+  bad "[QK:DOCTOR-MCP-FAILED-STAYS-RED] a failed USER-scope connection did not turn the doctor red by its own name (exit $DOC_RC)"
+fi
+unset FAKE_MCP_ARGS
+export FAKE_MCP_STATUS="! Connected · tools fetch failed"
+expect_red "connected but its tools could not be fetched" "entwurf-bridge is not USER-scope+Connected from /tmp"
+export FAKE_MCP_STATUS=$'✔ Connected\n  Status: ✘ Failed to connect'
+expect_red "two Status rows" "entwurf-bridge is not USER-scope+Connected from /tmp"
+unset FAKE_MCP_STATUS
+
 # M12 — no --json surface AND `claude plugin list` fails. Plugin state is UNKNOWN, and
 # unknown must not be spelled the same as "not installed".
 export FAKE_NO_JSON=1 FAKE_PLUGIN_LIST_RC=4
@@ -604,6 +639,10 @@ d.get("mcpServers", {}).pop("entwurf-bridge", None)
 json.dump(d, open(p, "w", encoding="utf-8"), indent=2)
 PY
 expect_red "live mcpServers.entwurf-bridge removed" "no live mcpServers.entwurf-bridge in ~/.claude.json"
+# The untrusted-folder WARN (M11b) must not cover for it: the same missing entry is still red.
+export FAKE_MCP_STATUS='- Not checked (folder not trusted; run `claude` here)'
+expect_red "live entry removed while the connection is unmeasured" "no live mcpServers.entwurf-bridge in ~/.claude.json"
+unset FAKE_MCP_STATUS
 cp "$TMP/claude-json.bak" "$LIVE_CLAUDE_JSON"
 
 # M15 — the 0.12.1→0.12.8-repair.0 CORPSE as a live command: a bridge tree complete

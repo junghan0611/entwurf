@@ -93,8 +93,38 @@
 			"signatureSource": "scripts/check-copilot-birth-hook.ts"
 		},
 		{
+			"claim": "DOCTOR-MCP-UNTRUSTED-UNMEASURED",
+			"title": "a doctor that does not know Claude Code's untrusted-folder status reads a correctly wired USER-scope bridge as missing wiring, so every host that never trusted /tmp stays falsely red (#185)",
+			"subject": "scripts/meta-bridge-doctor.sh",
+			"find": ["MCP_UNTRUSTED='- Not checked (folder not trusted;"],
+			"replace": ["MCP_UNTRUSTED='- Not checked (retired status text;"],
+			"gate": ["bash", "run.sh", "check-meta-doctor-oracle"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:DOCTOR-MCP-UNTRUSTED-UNMEASURED]",
+			"signatureSource": "scripts/check-meta-doctor-oracle.sh",
+			"build": {
+				"argv": ["bash", "scripts/build-bridge.sh"],
+				"output": "mcp/entwurf-bridge/dist"
+			}
+		},
+		{
+			"claim": "DOCTOR-MCP-FAILED-STAYS-RED",
+			"title": "matching the whole output instead of the Status row lets another row's text stand in for the connection, a false green on a USER-scope bridge Claude checked and could not connect (#185)",
+			"subject": "scripts/meta-bridge-doctor.sh",
+			"find": ["[[ \"$MCP_STATUS\" == \"$MCP_CONNECTED\" ||"],
+			"replace": ["[[ \"$MCP_GET\" == *Connected* ||"],
+			"gate": ["bash", "run.sh", "check-meta-doctor-oracle"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:DOCTOR-MCP-FAILED-STAYS-RED]",
+			"signatureSource": "scripts/check-meta-doctor-oracle.sh",
+			"build": {
+				"argv": ["bash", "scripts/build-bridge.sh"],
+				"output": "mcp/entwurf-bridge/dist"
+			}
+		},
+		{
 			"claim": "HOOK-LOG-RAIL-SCOPED",
-			"title": "dropping the copilot tag from the shared-hook-log filter lets a Copilot fail-closed refusal redden the CLAUDE doctor forever \u2014 copilot's recovery token cannot exist on that rail",
+			"title": "dropping the copilot tag from the shared-hook-log filter lets a Copilot fail-closed refusal redden the CLAUDE doctor forever — copilot's recovery token cannot exist on that rail",
 			"subject": "scripts/meta-bridge-hook-log.sh",
 			"find": ["  own=\"$(grep -v -e ' \\[copilot\\] ' -e ' \\[omp\\] ' \"$log\" 2>/dev/null || true)\""],
 			"replace": ["  own=\"$(grep -v ' \\[omp\\] ' \"$log\" 2>/dev/null || true)\""],
@@ -102,7 +132,10 @@
 			"timeoutSeconds": 600,
 			"signature": "[QK:HOOK-LOG-RAIL-SCOPED]",
 			"signatureSource": "scripts/check-meta-doctor-oracle.sh",
-			"build": { "argv": ["bash", "scripts/build-bridge.sh"], "output": "mcp/entwurf-bridge/dist" }
+			"build": {
+				"argv": ["bash", "scripts/build-bridge.sh"],
+				"output": "mcp/entwurf-bridge/dist"
+			}
 		},
 		{
 			"claim": "COPILOT-BIRTH-DOES-NOT-ARM-RECEIVER",

@@ -4,6 +4,10 @@ All notable changes to this project will be documented here. Format follows [Kee
 
 ## Unreleased
 
+### Fixed
+
+- **`doctor-meta-bridge` no longer fails a healthy host because `/tmp` is not a trusted folder (#185).** Claude Code skips the connection check in an untrusted folder and prints `Not checked (folder not trusted…)`; the doctor read that as missing USER-scope wiring and exited 1. It is now a named warning that the connection was not measured there; the ownership and delivery sections still judge the live entry. A wrong scope or a connection Claude checked and failed stays a failure, and only the `Scope` and `Status` rows decide it, no longer any matching text in the output. That also closes a false green: Claude Code's `! Connected · tools fetch failed` used to read as reachable and is now a failure. Reported from a consumer install of 0.80.0 and 0.81.0 on a second host.
+
 ### Docs
 
 - The README keeps the first-user path, the four verbs and the backup warning, and links to the page that owns each detail. The resume list, team bookmarks and native-module reopening moved to the setup guide, the ACP direction to the ACP rail.

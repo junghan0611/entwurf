@@ -667,11 +667,32 @@ if command -v claude >/dev/null; then
 	else
 		MCP_GET_RC=$?
 	fi
+	# Judge the Scope and Status ROWS, never the whole output: another row (a command, an argument)
+	# may spell "Connected" while the status says the connection failed. A row that is missing or
+	# printed twice reads as empty and matches nothing, so it stays red.
+	mcp_get_row() { awk -v k="$1:" '{ sub(/^[ \t]+/, "") } index($0, k) == 1 { n++; v = substr($0, length(k) + 1); sub(/^[ \t]+/, "", v) } END { if (n == 1) print v }' <<<"$MCP_GET"; }
+	MCP_SCOPE="$(mcp_get_row Scope)"
+	MCP_STATUS="$(mcp_get_row Status)"
+	MCP_SCOPE_USER_RE='^User config( |$)'
+	# Whole status texts, as Claude Code prints them; √ is its tick on a terminal without the Unicode
+	# one. Its degraded "! Connected · tools fetch failed" is a connection WITHOUT the tools, so
+	# neither text is matched by prefix, and a wording this doctor does not know stays red.
+	MCP_CONNECTED="✔ Connected"
+	MCP_CONNECTED_ASCII="√ Connected"
+	MCP_UNTRUSTED='- Not checked (folder not trusted; run `claude` here)'
 	if [ "$MCP_GET_RC" -ne 0 ]; then
 		bad "'claude mcp get entwurf-bridge' failed from /tmp (exit $MCP_GET_RC) — USER-scope receiver reach is UNKNOWN, not proven. A woken session may have no way to record its receipt."
-	elif case "$MCP_GET" in *"Scope: User config"*) true ;; *) false ;; esac &&
-	     case "$MCP_GET" in *Connected*) true ;; *) false ;; esac; then
+	elif [[ "$MCP_SCOPE" =~ $MCP_SCOPE_USER_RE ]] &&
+	     [[ "$MCP_STATUS" == "$MCP_CONNECTED" || "$MCP_STATUS" == "$MCP_CONNECTED_ASCII" ]]; then
 		ok "entwurf-bridge reachable from a neutral cwd (/tmp) as USER-scope MCP — every native session can entwurf_inbox_read"
+	elif [[ "$MCP_SCOPE" =~ $MCP_SCOPE_USER_RE ]] && [[ "$MCP_STATUS" == "$MCP_UNTRUSTED" ]]; then
+		# Claude Code skips the connection check in a folder the operator never trusted, and /tmp
+		# usually is one (#185, 2.1.357). The USER scope, which is what global reach needs, was read;
+		# the connection was not. That is neither a pass nor a wiring fault, and re-adding the server
+		# would change nothing. Only this exact status lands here: any other one stays red below. The
+		# ownership and delivery sections still judge the live entry; neither one re-proves Claude's
+		# own connection.
+		warn "entwurf-bridge is USER-scope, but Claude Code did not check its connection from /tmp (folder not trusted) — connection NOT MEASURED here. Do not re-add the server because of this status alone; to see Claude's own check, run 'claude mcp get entwurf-bridge' in a folder you already trust."
 	else
 		bad "entwurf-bridge is not USER-scope+Connected from /tmp — a native session outside the wired project cannot entwurf_inbox_read, so a woken receipt is never recorded. A PROJECT-scoped ~/.mcp.json is not enough; wire it USER scope: claude mcp add -s user entwurf-bridge -e ENTWURF_BRIDGE_EXTERNAL_AGENT_ID=external-mcp/claude-code -- bash \"$REPO/mcp/entwurf-bridge/start.sh\""
 	fi

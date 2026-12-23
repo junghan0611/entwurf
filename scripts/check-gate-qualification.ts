@@ -3495,7 +3495,7 @@ let manifestCount: number;
 		"dev-gate-dispatch": 9,
 		"cli-help-source": 36,
 		"claude-launch": 12,
-		"copilot-birth": 19,
+		"copilot-birth": 21,
 		"copilot-launch": 14,
 		"pi-launch": 9,
 		"pi-floor": 14,
