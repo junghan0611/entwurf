@@ -1184,10 +1184,12 @@ Setup re-composes every detected harness; use a single `install-*` only to repai
 one unit, and restart existing native processes. Native plugin caches are not live-reload
 safe across launch-contract changes.
 
-An upgrade that moves the Pi SDK set (0.80.0 moves 1.8.0 → 1.10.0; this package moves on to 1.11.0) also changes what an open writes
-into a stored pi-durable session: close each owner and copy its session directory whole
-(`session.sqlite` with any `-wal`/`-shm`) before the first open under the new set. Downgrading the
-package does not undo a write; restore the copy ([SDK 1.10.0 boundary](./durable-native-support.md#sdk-1100-boundary-184),
+An upgrade that moves the Pi SDK set (0.80.0 moves 1.8.0 → 1.10.0; this package moves on to 1.11.0) can
+write pi-durable session data the older set cannot reopen: close each owner, confirm it has exited, and
+copy its session directory whole (`session.sqlite` with any `-wal`/`-shm`) before the first open under
+the new set. Downgrading the package does not restore session data; with the owner stopped, restore the
+whole copy together with the SDK set it came from ([SDK 1.11.0 boundary](./durable-native-support.md#sdk-1110-boundary-185),
+[SDK 1.10.0 boundary](./durable-native-support.md#sdk-1100-boundary-184),
 [upgrade radius](#default-radius-for-a-requested-pi-sdk-upgrade)).
 
 On Darwin the previously closed install fences

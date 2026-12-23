@@ -549,8 +549,8 @@ wire while the turn answers; blocking and overflow kept, #146), each placed summ
 included, heading the screen's active transcript; the other renders the carrier prompt's skills section with no model, against a fixture
 of both settings scopes, an absolute entry, a same-name pair and a wrong-base decoy.
 
-The SDK 1.8.0 storage and image-paste tests are picked up by `check-tests-beside-behavior`, not by
-those three focused coordinates. `pi-durable-sdk170-migration.test.ts` opens fixtures written by
+The storage migration tests (`pi-durable-sdk*-migration.test.ts`, through the SDK 1.10.0 goldens) and the image-paste test
+are picked up by `check-tests-beside-behavior`, not by those three focused coordinates. `pi-durable-sdk170-migration.test.ts` opens fixtures written by
 1.7.0 and compares logical rows through the schema-2 → schema-3 migration, including the refusal
 that leaves a malformed fixture unchanged. The 1.7.0 refusal of schema 3 is in the fixture manifest,
 not a downgrade run in CI. `pi-durable-image-paste.test.ts` uses synthetic images with the real SDK

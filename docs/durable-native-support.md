@@ -126,14 +126,15 @@ These notes cover what an operator sees differently on the 1.5.0 set. They are r
 
 ## SDK 1.11.0 boundary (#185)
 
-What moving the SDK set from 1.10.0 to 1.11.0 changes for a stored pi-durable session, on synthetic fixtures only.
+What moving the SDK set from 1.10.0 to 1.11.0 changes for a stored pi-durable session: synthetic fixtures, and one operating-host move.
 
 - **Read from the 1.11.0 package.** pi-durable 1.11.0 keeps the SQLite schema at version 3 and the definition versions 1.10.0 stores: `pi.live` 4, `pi.tool` 5, `pi.generation` 3, `pi.compaction` 1. It adds a codemode task kind, `pi.codemode.deadline`, and an optional nested-result field, neither of which the fixtures store.
 - **Measured under the 1.11.0 set, in CI too:** the goldens SDK 1.10.0 wrote (`sdk1100-close`, `sdk1100-kill`), restored and opened by 1.11.0 to read, to abort the held run and to resume it until its next generation holds, store no version 1.10.0 did not (`pi-extensions/lib/pi-durable-sdk1100-migration.test.ts`). The older migration tests (SDK 1.4, 1.5.2, 1.7.0 and 1.8.0 goldens) run under the 1.11.0 set too.
 - **SDK 1.10.0 took those files back.** In the generator's run (one run, faux model, receipts in `pi-extensions/lib/fixtures/pi-durable-sdk1100/golden.manifest.json`, not re-measured in CI), SDK 1.10.0 read each of the six files 1.11.0 left (read, abort, and resume to a held run; close and kill) and, on a copy of each, ended what was left and answered one new turn.
 - **`Conversation.abort()` answers what it withdrew.** 1.11.0 returns the queued inputs an abort withdrew, where 1.10.0 returned nothing; which inputs are withdrawn did not change in the one case measured (a plain followUp is, an `onAbort: "keep"` one stays). The carrier discards the answer, so its screen behaves as before.
 - **Back up all the same.** This is not a rollback promise for a live session: copy the closed session directory whole, with its WAL and SHM, before the first 1.11.0 open. A session coming from 1.8.0 or older crosses the 1.10.0 boundary below, which is one way after the first write.
-- **Not measured.** Whether 1.10.0 takes back a session in which 1.11.0 finished a new turn, or one that stored a codemode deadline task; a live session's file; a real model turn; an operating host.
+- **Not measured.** Whether 1.10.0 takes back a session in which 1.11.0 finished a new turn, or one that stored a codemode deadline task; a return to 1.10.0 on a live session's file.
+- **One operating-host move (oracle, 2026-12-23, n=1).** Six Pi and pi-durable sessions were closed and their exit confirmed; other processes on the host kept running. Fifteen durable session sets and two Pi transcripts, already-dormant ones included, were copied whole and verified. One existing pi-durable session was then reopened under 1.11.0 with the same garden id and session file, and it answered a sibling's nonce message (`185-1110-c7e2`). No restore was exercised, and this is not release acceptance.
 
 ## SDK 1.10.0 boundary (#184)
 

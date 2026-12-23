@@ -9,19 +9,22 @@ delivery, receipts and named lifecycle verbs.
 
 [![npm](https://img.shields.io/npm/v/@junghanacs/entwurf?logo=npm)](https://www.npmjs.com/package/@junghanacs/entwurf) · maintained by [junghanacs.com](https://junghanacs.com/)
 
+**Upgrading with existing pi-durable sessions?** Close each session's owner, confirm it has
+exited, and back up its whole session directory before the first open under a new Pi SDK set: [what to back up, and why](#native-durable-pi-durable).
+
 ## One sibling, any workbench
 
 **물음 부름 불응 부릉**
 *Ask, call a sibling, name the refusal; start only on a separate request.*
 
 Entwurf is the common tool that keeps a conversation going with the same sibling, whichever
-workbench it sits on: tmux, the Herdr TUI, or Herdr Core with its App. It replaces none of them,
-and no terminal, multiplexer or harness. A sibling keeps one garden id: after a successful same-id reopen
+workbench it sits on. A workbench is where you see a sibling's terminal: a tmux window, a Herdr TUI tab,
+or a Herdr Core terminal (which the Herdr App can display). Entwurf replaces none of them, and no terminal, multiplexer or harness. A sibling keeps one garden id: after a successful same-id reopen
 on another workbench, you can address it by the same garden id. Recall and an actual reply are
 separate observations.
 
-All three workbenches now support opening a new sibling and reopening a dormant one for these three
-backends. Herdr Core fresh launch shipped in 0.75.0. On the operating checkout, a separate Core
+All three workbenches support opening a new sibling and reopening a dormant one for three backends:
+Pi, pi-durable and Claude Code. Herdr Core fresh launch shipped in 0.75.0. On the operating checkout, a separate Core
 was used to verify Pi → Claude Code → pi-durable → Pi, once per pair. The other six fresh pairs
 were not measured. [Workbench rails](./docs/workbench-rails.md) separates support from measured evidence.
 
@@ -168,21 +171,34 @@ When you reopen with the direct launcher above (`--continue`, `--resume`, `--ses
 original `--native-module <absolute file>` or `--native-module-dir <absolute directory>` again if
 needed. The garden-id reopens — the `entwurf resume` command and the `entwurf_resume_call` tool — are
 bridge-only: they restore neither those modules nor the old seat. To keep a module, close the old
-owner, confirm it has exited, and run `entwurf pi-durable --session <native id> --native-module <file>`
-in the terminal you choose.
+owner, confirm it has exited, and use one of these from the session's own project directory, under the
+same Pi profile:
+
+```bash
+# choose the session from a list
+entwurf pi-durable --resume --native-module "/absolute/path/to/module.mjs"
+# or name it: its native session id, not its garden id
+entwurf pi-durable --session "$NATIVE_SESSION_ID" --native-module "/absolute/path/to/module.mjs"
+```
+
+Name the module in the list form too: `Enter` opens the chosen session at once. A module is optional,
+and it runs as trusted code: name only one you wrote or have read.
 
 **With the 1.8.0 set (from 0.72.0):** the pi-durable TUI's image-paste action attaches a local clipboard
 image to the draft for an image-capable model. It uses `@earendil-works/pi-images` 0.1.1, not a
 text path substituted for the image. The carrier test observes `image_url` parts alongside any
 text at a loopback provider; that is not a real clipboard or vendor-turn measurement.
 
-**Before moving a durable session to 1.11.0 (after 0.80.0):** close the owner and back up the
-complete SQLite session file set, including any WAL/SHM, before the first 1.11.0 open. 1.11.0 stores the versions 1.10.0 does, and in the test fixtures 1.10.0 read and
-continued a session 1.11.0 had read, aborted or resumed to a held run. That is fixture evidence, not a rollback
-promise for a live session, and coming from 1.8.0 or older the 1.10.0 boundary below applies unchanged. See
+**Before moving a durable session from Pi SDK 1.10.0 to 1.11.0:** close the owner and back up the
+complete SQLite session file set, including any WAL/SHM, before the first 1.11.0 open. 1.11.0 keeps the
+SQLite schema and the stored definition versions of 1.10.0, and in the test fixtures 1.10.0 read and
+continued a session 1.11.0 had read, aborted or resumed to a held run. Going back after 1.11.0 finished a
+new turn was not tested, and reinstalling the older package does not restore session data: with the owner
+stopped, restore the whole backup together with the SDK set it came from. Work done since the backup is
+not in it. Coming from 1.8.0 or older, the 1.10.0 boundary below applies unchanged. See
 [SDK 1.11.0 boundary](./docs/durable-native-support.md#sdk-1110-boundary-185).
 
-**Before moving a durable session to 1.10.0 (from 0.80.0):** close the owner and back up the
+**Before moving a durable session from Pi SDK 1.8.0 to 1.10.0 or later:** close the owner and back up the
 complete SQLite session file set, including any WAL/SHM, before the first 1.10.0 open. In the test
 fixtures, an open that only reads left the file readable by 1.8.0; the first 1.10.0 write (cancelling or resuming work)
 stores `pi.live` 4, which 1.8.0 refuses. Reinstalling the older package is not a rollback: restore
@@ -246,8 +262,9 @@ package is registered); the record mints the garden id, so do not inject a sessi
 session is a citizen through the hooks `entwurf install-meta-bridge` installed
 ([setup §3](./docs/setup-clean-host.md#3-optional-claude-code-native-citizen)), however it started.
 `entwurf pi-durable` is the durable contact above. `entwurf --help` is the quick overview of the
-other entries and `entwurf help all` the full catalog; `entwurf help team` and
-`entwurf help remote-pair` are the two guides.
+other entries and `entwurf help all` the full catalog; `entwurf help <command>`, such as
+`entwurf help resume`, explains one command. `entwurf help team` and `entwurf help remote-pair` are the
+two guides.
 
 On first launch, ordinary Pi may warn that host-provided extension packages must be declared in
 `peerDependencies` with a `"*"` range, not `dependencies`, naming `@earendil-works` packages from
@@ -255,8 +272,9 @@ Entwurf's `package.json`. That is a [known warning](./docs/setup-clean-host.md#w
 Entwurf supplies the exact SDK set for the separate pi-durable process on purpose. It is not Pi's
 update notice and not a request to reinstall or edit dependencies.
 
-When you ask an agent to open a sibling, it helps to keep your preferred backend/model selectors,
-subscription routes and fallbacks in a small `MODELS.md` linked from your home `AGENTS.md`;
+Start with a backend and model your own signed-in harness already offers. If you often ask agents to
+open siblings, it helps to keep your preferred backend/model selectors, subscription routes and
+fallbacks in an optional `MODELS.md` linked from your home `AGENTS.md`;
 [this `MODELS.md`](https://github.com/junghan0611/agent-config/blob/main/MODELS.md) is one example,
 not a list of models or subscriptions Entwurf supplies.
 
@@ -306,9 +324,10 @@ a Herdr Core terminal).
   narrow, arrows to move, `Ctrl-A` for every directory. `Enter` reopens the row under the cursor with
   no confirmation — the screen says it opens here, in this terminal — and `Esc` opens nothing. A row
   is a listing of recorded facts, not a promise that the sibling can be reopened.
-- **What the list leaves out:** siblings quiet for more than seven days and test rooms (a record
-  whose directory is under the OS temp directory) are counted on the screen, not listed. Typing
-  their garden id still reaches them.
+- **What the list leaves out:** unless bookmarked, siblings quiet for more than seven days and test rooms (a
+  record whose directory is under the OS temp directory) are counted on the screen, not listed. Typing
+  only narrows the rows shown. If you know the garden id, press `Esc` and run
+  `entwurf resume <garden-id>`; the same dormancy checks apply.
 - **Bookmarks:** siblings named in that directory's `team.json` come first, under their names,
   whatever their age.
 
