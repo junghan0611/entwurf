@@ -263,6 +263,7 @@ credential mediator or a hidden orchestrator. [AGENTS](./AGENTS.md) owns these i
 | Renewing a Pi chapter (source checkout only) | [Renew guide](https://github.com/junghan0611/entwurf/blob/main/docs/renew-memory-outline.md) |
 | Support and measured evidence by workbench | [Workbench rails](./docs/workbench-rails.md) |
 | Evidence and release protocol | [VERIFY](./VERIFY.md) · [BASELINE](./BASELINE.md) · [CHANGELOG](./CHANGELOG.md) |
+| The story behind the releases (Korean) | [Dialogues](https://github.com/junghan0611/entwurf/tree/main/docs/dialogues) |
 | ACP contract | [ACP backend rail](./docs/acp-backend-rail.md) |
 | Contributing a harness | [Adding a harness](https://github.com/junghan0611/entwurf/blob/main/docs/adding-a-harness.md) · [current ordering](https://github.com/junghan0611/entwurf/blob/main/NEXT.md) |
 
