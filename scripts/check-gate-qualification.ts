@@ -3529,7 +3529,7 @@ let manifestCount: number;
 		"peer-facts": 9,
 		"meta-hook-session-switch": 27,
 		"meta-identity": 9,
-		"meta-retire": 4,
+		"meta-retire": 7,
 		"mux-boundary": 17,
 		"mux-fresh-call": 71,
 		"mux-launcher-fence": 8,

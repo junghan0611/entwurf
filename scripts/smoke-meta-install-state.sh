@@ -448,6 +448,66 @@ cell(
     "and relinquishment preserves the measured live true while consuming the ledger entry",
     turn_duration_cells,
 )
+
+DENY = "permissions.deny"
+DENY_PATH = ["permissions", "deny"]
+RETIRED_DENY = ["Monitor", "TaskOutput", "TaskStop"]
+
+def deny_call(live, added):
+    settings = {"permissions": {"deny": list(live)}}
+    entry = {"kind": "array-items", "path": DENY_PATH, "originalExisted": True, "added": list(added)}
+    state = {"files": {"settings": {"keys": {DENY: entry}}}}
+    m.relinquish_retired_items(state, settings, DENY, DENY_PATH, m.RETIRED_PERMISSION_DENY)
+    return state, settings
+
+def deny_unmanaged_cells():
+    assert m.RETIRED_PERMISSION_DENY == RETIRED_DENY, m.RETIRED_PERMISSION_DENY
+    assert not set(RETIRED_DENY) & set(m.PERMISSION_DENY), m.PERMISSION_DENY
+    assert "Agent" in m.PERMISSION_DENY
+
+def deny_provenance_cells():
+    # We added all three: they go, everything else keeps its order, and the ledger forgets them.
+    state, settings = deny_call(["Mine", "Agent", *RETIRED_DENY, "TaskList"], ["Agent", *RETIRED_DENY, "TaskList"])
+    assert settings["permissions"]["deny"] == ["Mine", "Agent", "TaskList"], settings
+    assert state["files"]["settings"]["keys"][DENY]["added"] == ["Agent", "TaskList"], state
+    before = copy.deepcopy((state, settings))
+    m.relinquish_retired_items(state, settings, DENY, DENY_PATH, m.RETIRED_PERMISSION_DENY)
+    assert (state, settings) == before
+    # The operator had Monitor before our install: only the two we added go.
+    _, settings = deny_call(["Monitor", "TaskOutput", "TaskStop"], ["TaskOutput", "TaskStop"])
+    assert settings["permissions"]["deny"] == ["Monitor"], settings
+    # The operator denied all three themselves: nothing changes.
+    _, settings = deny_call(RETIRED_DENY, ["Agent"])
+    assert settings["permissions"]["deny"] == RETIRED_DENY, settings
+    # No ledger row at all is no provenance.
+    settings = {"permissions": {"deny": list(RETIRED_DENY)}}
+    m.relinquish_retired_items({"files": {"settings": {"keys": {}}}}, settings, DENY, DENY_PATH, RETIRED_DENY)
+    assert settings["permissions"]["deny"] == RETIRED_DENY, settings
+
+def deny_malformed_cells():
+    good = {"kind": "array-items", "path": DENY_PATH, "originalExisted": True, "added": ["Monitor"]}
+    for change in [
+        {"path": ["permissions", "allow"]}, {"added": {"Monitor": True}}, {"added": "Monitor"},
+        {"added": ["Monitor", 1]}, {"kind": "scalar"}, {"originalExisted": 1},
+    ]:
+        for step in ("prepare", "apply"):
+            settings = {"permissions": {"deny": ["Monitor"]}}
+            state = {"files": {"settings": {"keys": {DENY: {**copy.deepcopy(good), **change}}}}}
+            before = copy.deepcopy((state, settings))
+            try:
+                if step == "prepare":
+                    m.snapshot_array_items(state, "settings", DENY, settings, DENY_PATH, m.PERMISSION_DENY)
+                else:
+                    m.relinquish_retired_items(state, settings, DENY, DENY_PATH, m.RETIRED_PERMISSION_DENY)
+            except m.StateError:
+                pass
+            else:
+                raise AssertionError(f"{step} accepted a malformed ledger row: {change}")
+            assert (state, settings) == before, (step, change)
+
+cell("[QK:META-RETIRE-DENY-MALFORMED]", "a damaged deny ledger row is refused before it can prove ownership", deny_malformed_cells)
+cell("[QK:META-RETIRE-DENY-UNMANAGED]", "Monitor, TaskOutput and TaskStop are retired from the managed deny list", deny_unmanaged_cells)
+cell("[QK:META-RETIRE-DENY-PROVENANCE]", "only the retired deny items our ledger added are removed; an operator's own stay", deny_provenance_cells)
 sys.exit(failed)
 PY
 then ok "#71 retirement leaf: provenance, bool strictness, malformed refusal, one-shot convergence"
@@ -701,6 +761,41 @@ PY
 then ok "uninstall restores scalars/maps and removes only managed array additions"; else bad "uninstall restoration check failed"; fi
 
 if py uninstall >/dev/null 2>&1; then bad "state manager uninstall without state should not guess"; else ok "state manager uninstall without state fails instead of guessing"; fi
+
+# The retired deny items through the real CLI, on a host an older Entwurf installed: the operator
+# had denied Monitor themselves, and the old install added the other two.
+# `set -e` is ignored inside an `if` condition, so the subshell runs on its own.
+set +e
+(
+  set -e
+  export HOME="$TMP/deny-home" CLAUDE_CONFIG_DIR="$TMP/deny-home/.claude"
+  mkdir -p "$CLAUDE_CONFIG_DIR"
+  echo '{"permissions":{"deny":["Monitor"]}}' > "$CLAUDE_CONFIG_DIR/settings.json"
+  echo '{}' > "$HOME/.claude.json"
+  py prepare; py apply
+  python3 - <<'PY'
+import json, os
+cfg = os.environ['CLAUDE_CONFIG_DIR']
+for name in ('settings.json', 'entwurf.install-state.json'):
+    d = json.load(open(f'{cfg}/{name}'))
+    items = d['permissions']['deny'] if name == 'settings.json' else d['files']['settings']['keys']['permissions.deny']['added']
+    items += ['TaskOutput', 'TaskStop']
+    json.dump(d, open(f'{cfg}/{name}', 'w'))
+PY
+  if py check 2> "$TMP/deny-check.err"; then echo "check passed before relinquishment"; exit 1; fi
+  grep -q 'still owns retired permissions.deny item(s) TaskOutput, TaskStop' "$TMP/deny-check.err"
+  py prepare; py apply; py check
+  deny() { python3 -c 'import json,os; print(*json.load(open(os.environ["CLAUDE_CONFIG_DIR"]+"/settings.json"))["permissions"]["deny"])'; }
+  after="$(deny)"
+  case " $after " in *" TaskOutput "*|*" TaskStop "*) echo "kept ours: $after"; exit 1 ;; esac
+  case " $after " in *" Monitor Agent "*) ;; *) echo "lost: $after"; exit 1 ;; esac
+  py uninstall
+  [ "$(deny)" = "Monitor" ]
+) > "$TMP/deny-cli.log" 2>&1
+DENY_RC=$?
+set -e
+if [ "$DENY_RC" -eq 0 ]; then ok "an older install's deny items: check red, setup removes ours and keeps the operator's, check green, uninstall leaves the operator's"
+else bad "retired deny items through the CLI: $(tail -3 "$TMP/deny-cli.log" "$TMP/deny-check.err")"; fi
 
 # ⓪ 봉쇄: wrapper-uninstall을 실제 $REPO 스크립트로 직접 돌린다. 이제 uninstall이
 # 지우는 live artifact는 ${XDG_DATA_HOME}/entwurf/meta-bridge 하나뿐이고, 위에서

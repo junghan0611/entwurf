@@ -48,16 +48,20 @@ PERMISSION_DENY = [
     "ExitPlanMode",
     "EnterWorktree",
     "ExitWorktree",
-    "Monitor",
     "NotebookEdit",
     "PushNotification",
     "TaskCreate",
     "TaskGet",
     "TaskList",
-    "TaskOutput",
-    "TaskStop",
     "TaskUpdate",
 ]
+
+# Deny items entwurf used to add and now returns to the operator: waiting on, reading
+# and stopping a background command opens no hidden sibling. append_unique only adds,
+# so apply() takes them back out, but only the ones our ledger says we added. An item
+# that was there before our install is the operator's and stays. The ACP rail has its
+# own four-tool surface (`tool-surface.ts`) and does not read this list.
+RETIRED_PERMISSION_DENY = ["Monitor", "TaskOutput", "TaskStop"]
 
 # Legacy permission-allow items from the pre-rename bridge name (pi-tools-bridge
 # → entwurf-bridge). apply() prunes these so an old install's stale allow does
@@ -131,6 +135,8 @@ _managed_scalar_names = {name for name, _path, _desired in MANAGED_SETTINGS_SCAL
 _retired_scalar_names = {name for name, _path, _last in RETIRED_SETTINGS_SCALARS}
 if overlap := _managed_scalar_names & _retired_scalar_names:
     raise RuntimeError(f"settings scalar cannot be both managed and retired: {sorted(overlap)}")
+if overlap := set(PERMISSION_DENY) & set(RETIRED_PERMISSION_DENY):
+    raise RuntimeError(f"permissions.deny item cannot be both managed and retired: {sorted(overlap)}")
 
 
 class StateError(RuntimeError):
@@ -285,6 +291,21 @@ def snapshot_value(
     keys[name] = {"kind": kind, "path": path, "original": {"existed": existed, "value": copy.deepcopy(value)}}
 
 
+def array_items_entry(entry: Any, name: str, path: list[str]) -> dict[str, Any]:
+    """The ledger row for a managed array, or a refusal. Its `added` list is what lets us
+    delete items, so a damaged row stops here before anything normalises it into proof."""
+    if (
+        not isinstance(entry, dict)
+        or entry.get("kind") != "array-items"
+        or entry.get("path") != path
+        or type(entry.get("originalExisted")) is not bool
+        or not isinstance(entry.get("added"), list)
+        or not all(isinstance(item, str) for item in entry["added"])
+    ):
+        die(f"array state entry {name} is malformed; refusing to use it as ownership evidence")
+    return entry
+
+
 def snapshot_array_items(
     state: dict[str, Any], file_key: str, name: str, obj: dict[str, Any], path: list[str], desired: list[str]
 ) -> None:
@@ -296,10 +317,8 @@ def snapshot_array_items(
     if name in keys:
         # Preserve the first-install additions, but if the managed baseline grew
         # since then, add only the truly new managed entries.
-        entry = keys[name]
-        if entry.get("kind") != "array-items":
-            die(f"state entry {name} kind mismatch")
-        added = list(entry.get("added", []))
+        entry = array_items_entry(keys[name], name, path)
+        added = list(entry["added"])
         original_values = set(current) - set(added)
         for item in desired:
             if item not in original_values and item not in added:
@@ -495,6 +514,7 @@ def apply(repo: Path, asm: Path) -> None:
 
     for name, path_, last_managed_value in RETIRED_SETTINGS_SCALARS:
         relinquish_retired_scalar(state, settings, name, path_, last_managed_value)
+    relinquish_retired_items(state, settings, "permissions.deny", ["permissions", "deny"], RETIRED_PERMISSION_DENY)
 
     set_nested(settings, ["enabledPlugins", PLUGIN_REF], True)
     set_nested(settings, ["extraKnownMarketplaces", MARKETPLACE], desired_marketplace(asm))
@@ -627,6 +647,35 @@ def relinquish_retired_scalar(
     if existed and type(value) is type(last_managed_value) and value == last_managed_value:
         restore_entry(settings, entry)
     keys.pop(name)
+
+
+def owned_retired_items(state: dict[str, Any], name: str, path: list[str], retired: list[str]) -> list[str]:
+    """The retired array items our ledger still says entwurf added."""
+    keys = settings_state_keys(state)
+    if name not in keys:
+        return []
+    entry = array_items_entry(keys[name], name, path)
+    return [item for item in retired if item in entry["added"]]
+
+
+def relinquish_retired_items(
+    state: dict[str, Any], settings: dict[str, Any], name: str, path: list[str], retired: list[str]
+) -> None:
+    """Take back the retired array items entwurf added, and forget them.
+
+    The ledger's `added` list is the only proof that an item is ours; a bare match in
+    the live array is the operator's and is left alone.
+    """
+    owned = owned_retired_items(state, name, path, retired)
+    if not owned:
+        return
+    existed, value = get_nested(settings, path)
+    if existed and not isinstance(value, list):
+        die(f"{'.'.join(path)} exists but is not an array; refusing to remove managed permission items")
+    if existed:
+        set_nested(settings, path, [item for item in value if item not in owned])
+    entry = settings_state_keys(state)[name]
+    entry["added"] = [item for item in entry["added"] if item not in owned]
 
 
 def preflight_uninstall() -> None:
@@ -783,6 +832,11 @@ def check(repo: Path, asm: Path) -> None:
         else desired_marketplace(asm)
     )
     state_settings_keys = settings_state_keys(state)
+    if owned := owned_retired_items(state, "permissions.deny", ["permissions", "deny"], RETIRED_PERMISSION_DENY):
+        failures.append(
+            f"install-state still owns retired permissions.deny item(s) {', '.join(owned)}; "
+            "re-run install-meta-bridge to relinquish them"
+        )
     for name, path_, last_managed_value in RETIRED_SETTINGS_SCALARS:
         if name in state_settings_keys:
             failures.append(f"install-state still owns retired scalar {name}; re-run install-meta-bridge to relinquish it")

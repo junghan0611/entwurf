@@ -4,6 +4,10 @@ All notable changes to this project will be documented here. Format follows [Kee
 
 ## Unreleased
 
+### Changed
+
+- **Native Claude Code: Entwurf stops denying `Monitor`, `TaskOutput` and `TaskStop`.** `entwurf setup` no longer adds them to `permissions.deny` in Claude Code's user settings (`~/.claude/settings.json` by default), and the next setup removes the ones its own install record says an earlier Entwurf added. A denial that was already there before Entwurf stays; remove it by hand if you want the tool. `Agent` and the rest of the list are unchanged, and so is the four-tool Claude ACP surface.
+
 ## 0.82.0 — 2026-12-27
 
 ### Upgrade

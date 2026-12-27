@@ -64,6 +64,42 @@
 			"timeoutSeconds": 300,
 			"signature": "[QK:META-RETIRE-TURN-DURATION-OPERATOR-OWNED]",
 			"signatureSource": "scripts/smoke-meta-install-state.sh"
+		},
+		{
+			"claim": "META-RETIRE-DENY-UNMANAGED",
+			"title": "putting the background-command tools back on the managed deny list makes every setup take Monitor, TaskOutput and TaskStop away again",
+			"subject": "scripts/meta-bridge-state.py",
+			"find": ["RETIRED_PERMISSION_DENY = [\"Monitor\", \"TaskOutput\", \"TaskStop\"]"],
+			"replace": [
+				"PERMISSION_DENY += [\"Monitor\", \"TaskOutput\", \"TaskStop\"]",
+				"RETIRED_PERMISSION_DENY: list[str] = []"
+			],
+			"gate": ["bash", "run.sh", "smoke-meta-install-state"],
+			"timeoutSeconds": 300,
+			"signature": "[QK:META-RETIRE-DENY-UNMANAGED]",
+			"signatureSource": "scripts/smoke-meta-install-state.sh"
+		},
+		{
+			"claim": "META-RETIRE-DENY-PROVENANCE",
+			"title": "removing a retired deny item without ledger proof deletes a denial the operator wrote themselves",
+			"subject": "scripts/meta-bridge-state.py",
+			"find": ["    return [item for item in retired if item in entry[\"added\"]]"],
+			"replace": ["    return list(retired)"],
+			"gate": ["bash", "run.sh", "smoke-meta-install-state"],
+			"timeoutSeconds": 300,
+			"signature": "[QK:META-RETIRE-DENY-PROVENANCE]",
+			"signatureSource": "scripts/smoke-meta-install-state.sh"
+		},
+		{
+			"claim": "META-RETIRE-DENY-MALFORMED",
+			"title": "accepting a ledger row that points at another array turns damaged evidence into permission to delete the operator's own denial",
+			"subject": "scripts/meta-bridge-state.py",
+			"find": ["        or entry.get(\"path\") != path", "        or type(entry.get(\"originalExisted\")) is not bool"],
+			"replace": ["        or type(entry.get(\"originalExisted\")) is not bool"],
+			"gate": ["bash", "run.sh", "smoke-meta-install-state"],
+			"timeoutSeconds": 300,
+			"signature": "[QK:META-RETIRE-DENY-MALFORMED]",
+			"signatureSource": "scripts/smoke-meta-install-state.sh"
 		}
 	]
 }
