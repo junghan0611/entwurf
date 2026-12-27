@@ -1,4 +1,4 @@
-# NEXT — 0.80.0 출하 완료
+# NEXT — 0.82.0 출하 완료 → #170 복귀·전달
 
 # RAIL — 현재 좌표
 
@@ -8,13 +8,16 @@
 - [x] **4. 0.76.0 npm 게시·확인.** GLG 게시. U2: `latest=0.76.0`, `repair=0.12.8-repair.1` 보존. registry TGZ SHA-256이 수용 후보와 같다(`1ec4d9b8…`). U3: sandbox `pi install`이 registry 패키지로 resolve되고 `--list-models entwurf` 6 모델, 오류 없음. 기존 peerDependencies 경고는 남는다.
 - [x] **5. 0.77.0 출하(#183).** `v0.77.0` = `b6a75efa`. core마다 한 번 App을 연결하는 `entwurf hc-app connect|off|check`. 증거: CHANGELOG 0.77.0, `~/.local/share/entwurf-lab/077/`.
 - [x] **6. 0.80.0 출하(#184).** Pi SDK 1.10.0·claude-agent-acp 0.117.1. 착지 `5ca729c0`·`05b9757e`(pi-images 0.1.0 L3 control), prepare `54536801` = `v0.80.0`, [GitHub Release](https://github.com/junghan0611/entwurf/releases/tag/v0.80.0). npm `latest=0.80.0`, `repair=0.12.8-repair.1`.
-- [ ] **7. 다음 두 레인(GLG 2026-12-09).** ← CURRENT: [#170](https://github.com/junghan0611/entwurf/issues/170) 복귀·전달, 그다음 [#156](https://github.com/junghan0611/entwurf/issues/156) 입력 UX. 두 이슈는 묶지 않는다. #182는 1–2주 실사용 기록 뒤 upstream 여부를 본다(이월). Herdr npm 재pin은 별도 요청이다.
+- [x] **7. [#185](https://github.com/junghan0611/entwurf/issues/185) 완료.** Pi 1.11.0 운영 전환 및 0.81.0 출하, 출하 후 README와 doctor 교정 착지.
+- [x] **8. [#186](https://github.com/junghan0611/entwurf/issues/186) 운영 전환·0.82.0 출하 완료.** Pi 1.12.0 · Claude ACP 0.119.2와 Opus/Sonnet 5.6. [종결 기록](https://github.com/junghan0611/entwurf/issues/186#issuecomment-8117270121), CLOSED/COMPLETED.
+- [ ] **9. [#170](https://github.com/junghan0611/entwurf/issues/170) 복귀·전달.** ← CURRENT: 0.82.0에서 재시작 없는 대조와 단일 수신자 복귀 실험을 좁힌다.
+- [ ] **10. [#156](https://github.com/junghan0611/entwurf/issues/156) 입력 UX.** 휴대폰 여러 줄 붙여넣기 실측부터. #170과 인수·완료 조건을 묶지 않는다.
 
 # NOW
 
-- **Current:** npm `latest=0.80.0`(Pi SDK 1.10.0, host Pi `>=1.10.0 <1.11`, claude-agent-acp 0.117.1). oracle 운영 checkout은 2026-12-13 SDK 1.10.0으로 옮겼다: 운영 owner 10개(pi-durable 8, 일반 Pi 2) 종료 증명 → durable 9벌·Pi transcript 2개 통째 백업(manifest MATCH, integrity ok) → 설치 → 사후 점검 green. 세션은 필요할 때만 하나씩 다시 연다(`~/.local/share/entwurf-lab/sdk1100-window/reopen-commands.txt`). 경계와 롤백은 [SDK 1.10.0 boundary](docs/durable-native-support.md#sdk-1100-boundary-184).
+- **Current:** npm `latest=0.82.0`, `repair=0.12.8-repair.1` 유지. Oracle 운영 host Pi·SDK 1.12.0, Claude ACP 0.119.2. 전환 대상 7개 종료·durable 15벌/일반 Pi transcript 4개 백업 뒤 코디 같은 ID·저장소·모듈 재개 및 왕복 n=1. 전환 영수증 `~/.local/share/entwurf-lab/sdk1120-window/backup-20261227T033709Z/`.
 - **pi-durable native module 경계:** garden ID로 다시 여는 `entwurf resume` 명령과 `entwurf_resume_call` 도구는 bridge-only라 `--native-module`을 복원하지 않는다(`pi-extensions/lib/resume-in-place.ts:48-49`, README pi-durable 절). 운영 pi-durable을 기존 agent-config 모듈과 함께 다시 열 때는, 필요할 때만, old owner 종료를 확인한 뒤 `entwurf pi-durable --session <native id> --native-module <absolute path>`로 연다. 어떤 운영 방식을 쓸지, 모듈 자동 복원을 둘지는 후속 고민이다. 모듈 자체는 agent-config 소유다. 다음 레인 순서 #170 → #156은 그대로다.
-- **Next:** 우선순위는 GLG가 정했다(2026-12-09). (1) **#170 복귀·전달:** 아래 #170 카드대로 무재시작 대조 → idle 수신자 복귀 → nonce 한 번 왕복. (2) **#156 입력 UX:** 아래 #156 카드들(휴대폰 텍스트, 원문 회수, 로컬 이미지). 두 레인은 순서·인수·완료 조건을 공유하지 않는다(아래 '별도 레일'). 그 밖: #182 사용 기록(아래), Herdr npm 재pin(0.70.0 → 0.76.0, 별도 요청), Codex birth 런처 node 경로 관찰을 이슈로 열지(아래 열린 관찰). 0.76.0의 #182 실제 셀은 checkout@`55108544` 증거이고 설치본 증거가 아니다. S6는 이번에도 기존 GPT main Home에서 받았다: 1턴은 도구 없이 소비, 회신은 2턴에서 GLG가 직접 요청해 나갔다. 자동 왕복이 아니다.
+- **Next:** [#170](https://github.com/junghan0611/entwurf/issues/170)에 0.82.0 기준의 격리 발신자·수신자, short/long 조건, 반복과 타임아웃을 고정한다. 승인 뒤 무재시작 대조 → idle 수신자만 같은 ID로 복귀 → nonce 왕복; 준비·실수신·회신은 각각 관측한다. 다음 #156은 휴대폰 여러 줄 텍스트부터. #179 Orca는 자동 복원 중복 소유 한 셀을 잴 때, #150 Cloudflare는 승인된 기존 endpoint와 접수/회신 계약이 올 때 재개. agy ACP 비활성화와 Herdr npm re-pin은 별도.
 - **#181 남은 것:** 나머지 6쌍 U, hc 안 retire는 GLG가 대상을 지명할 때만, pi-durable retire는 backend gap(Table 1a).
 - **#182 사용 기록(1–2주, upstream 이월):** 이슈는 닫고, opt-in App 배치를 평소 일에 1–2주 써 본 뒤 upstream(Herdr 쪽) 제안 여부를 정한다. 기록할 것: 배치 결과(`placed:` 값), 탭을 건드려 어긋난 경우, 닫기·전환에서 놀란 일. 실제 셀은 Pi → Claude Code 한 쌍 n=1. 다른 caller×target, 설치본 bridge, pane·space 닫기, detach, 원격 core, App 창 둘은 미측정([workbench](docs/workbench-rails.md) #182 단락). 셀 뒤 시험 탭들은 core 기록상 `killed`(N은 exit 129, 나머지 SIGHUP)로 끝났고 App도 종료됐다. 누가 어떤 동작으로 닫았는지는 기록 밖이다. 시험 core `t182R`(herdr-core serve)은 남아 있고 정리는 GLG 몫이다.
 - **다른 레일:** [#179 후속 댓글](https://github.com/junghan0611/entwurf/issues/179#issuecomment-7253795398)은 첫 Core/App 지원에서 미검증인 칸의 인계다. [작업대 대칭 표](docs/workbench-rails.md)를 따른다. 현재 Herdr lock은 `herdr-checkout` 검증용이며 마지막 npm pin은 0.70.0(아래 RECENT).
@@ -29,6 +32,11 @@
 
 # RECENT
 
+- **2026-12-27 · 네이티브 Claude Code 설정:** `7570bac2`가 Entwurf가 추가한 `Monitor`·`TaskOutput`·`TaskStop` 거부만 다음 setup에서 걷는다. 기존 사용자 거부, `Agent`, Claude ACP 도구 4종은 그대로. npm 0.82.0 이후 변경(`CHANGELOG` Unreleased). 기본 턴/Gmail 커넥터는 유지하기로 했다는 Opus 보고가 있어 작업 레일에서 뺐다. P5에서 관측한 비용 차이는 `082/HANDOFF-0.82.0.md` 참조. 대화형은 미측정.
+- **2026-12-27 · 0.82.0 출하(#186):** 착지 `c36ec343` CI 4/4 → `v0.82.0`=`ba8a34b7` CI 4/4. P5 1차 BLOCKED(Claude 비용·Codex 용량), 승인된 2차 MUST 23/0/0·BEHAVIOR 1/0/0; Windows/Linux 수용 TGZ `270e1c4c…`. GLG npm 게시, Opus registry·격리 설치 검증(`~/.local/share/entwurf-lab/082/u3.log`). ACP 5.5와 0.64.0~0.77.0 Fable의 `/new` 경계는 [릴리즈 노트](https://github.com/junghan0611/entwurf/releases/tag/v0.82.0). 네이티브 Claude Code는 별개.
+- **2026-12-27 · 서사 인계:** `4e226ca5`를 `main`에 올려 [대화 색인](docs/dialogues/README.md)에 ChatGPT 읽기본 두 편을 연결했다. 운영코디·ff0·Sol의 기억이 후편 앞에 있으며, 전체 원본은 추가하지 않았다. 새 계정의 형제에게 넘기는 것은 GLG 몫이다.
+- **2026-12-23 · 0.81.0 출하(#185):** `v0.81.0`=`c6077551`, 준비 SHA CI 4/4, P5 MUST 23/0/0·BEHAVIOR 1/0/0. Windows·Linux 수용 TGZ `c07462c0…`와 registry 바이트 일치, 격리 Pi 1.11.0 설치 및 모델 6개 확인(기존 peer 경고 남음). 증거 `~/.local/share/entwurf-lab/081/HANDOFF-0.81.0.md`.
+- **2026-12-23 · 출하 후:** README 정리 `44fff141`, doctor `97ec4fbc`([CI 4/4](https://github.com/junghan0611/entwurf/actions/runs/51257461040), PARTIAL 4/4, 로컬 FULL 미실행). 미신뢰 폴더의 미검사는 WARN으로, 실제 연결·도구 조회 실패는 FAIL로 분리. 수정은 현재 소스에만 있고 npm 0.81.0에는 없다.
 - **2026-12-13 · 0.80.0 출하(#184):** prepare `54536801`, tag·GitHub Release·npm `latest`. 각 단계 결과:
   - 착지 exact CI: `5ca729c0` 위 L3 control(pi-codemode 1.3.0)이 `ERR_PACKAGE_PATH_NOT_EXPORTED`로 RED(49072721824) → `05b9757e`가 pi-images 0.1.0을 control로 심어 green(49074817130).
   - P4 `check:full` 1108s exit 0(격리 fixture). nm seal 이동은 vitest가 만든 빈 `.vite-temp` 하나로 진단했다(제외 재계산이 전 값과 일치).
