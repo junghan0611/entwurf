@@ -4,14 +4,18 @@ All notable changes to this project will be documented here. Format follows [Kee
 
 ## Unreleased
 
+## 0.82.0 — 2026-12-27
+
 ### Upgrade
 
 This release moves Entwurf's bundled Pi SDK set from 1.11.0 to 1.12.0. If you use ordinary Pi with Entwurf, move it to the Pi 1.12 line (`>=1.12.0 <1.13`); standalone pi-durable uses the bundled SDK.
 
-- **Back up durable sessions before the first 1.12.0 open.** Close each owner, confirm it has exited, and copy the whole session directory (`session.sqlite` with any `-wal`/`-shm`). Going back after 1.12.0 finished a new turn was not tested; restore the whole backup with the SDK set it came from. See the [SDK 1.12.0 boundary](docs/durable-native-support.md#sdk-1120-boundary-186).
+- **Back up durable sessions before the first 1.12.0 open.** Close each owner, confirm it has exited, and copy the whole session directory (`session.sqlite` with any `-wal`/`-shm`). Going back after 1.12.0 finished a new turn was not tested; restore the whole backup with the SDK set it came from. See the [SDK 1.12.0 boundary](https://github.com/junghan0611/entwurf/blob/v0.82.0/docs/durable-native-support.md#sdk-1120-boundary-186).
 - **Claude ACP conversations on Opus 5.5 or Sonnet 5.5 do not continue.** `entwurf/claude-opus-5-5` and `entwurf/claude-sonnet-5-5` are gone; choose `entwurf/claude-opus-5-6` or `entwurf/claude-sonnet-5-6` and start with `/new`. The stop such a session shows still says to switch back to the model it started with, which this release no longer offers.
 - **Fable 5.2 conversations continue** when 0.80.0 or 0.81.0 created them (both ship the same Claude adapter; measured with one 0.81.0 session). One created by 0.77.0 or earlier stops and needs `/new`, even if a later release continued it.
 - This is about the `entwurf` ACP provider only. Native Claude Code siblings keep whatever model Claude Code runs.
+- **Reopening:** `entwurf resume <garden-id>` does not reload an optional native module. For a pi-durable session that needs one, use `entwurf pi-durable --session <native id> --native-module <file>` from the session's project directory.
+- **Known warning:** ordinary Pi may still ask for `peerDependencies` with a `"*"` range. It is not a request to reinstall or edit dependencies.
 
 ### Changed
 
@@ -25,6 +29,36 @@ This release moves Entwurf's bundled Pi SDK set from 1.11.0 to 1.12.0. If you us
 ### Docs
 
 - The README keeps the first-user path, the four verbs and the backup warning, and links to the page that owns each detail. The resume list, team bookmarks and native-module reopening moved to the setup guide, the ACP direction to the ACP rail.
+
+### Release evidence
+
+- Pre-version main `c36ec343`: push CI run `52052085398`, four required jobs green.
+- Prepare P4, the P5 LIVE release gate and the S6 OpenClaw receipt are recorded in the operator handoff `~/.local/share/entwurf-lab/082/HANDOFF-0.82.0.md`, beside their own receipts. Herdr lock: `herdr-checkout`, no npm re-pin.
+- Candidate floor before landing (the bytes of `c36ec343`, isolated fixture, not this SHA): `check:full` exit 0 in 1161 s under pinned Node 24.18.1. The run before it, on the previous candidate, was red at `check-probe-ordering`: its inspector looked for the source shape of claude-agent-acp 0.117.1. The inspector was corrected; product code did not change.
+- Operating host (oracle, 2026-12-27; host evidence, not release acceptance): seven planned owners exited, fifteen durable session sets and four Pi transcripts backed up and verified, frozen install, host Pi 1.12.0, six doctors green. One existing pi-durable session was reopened under 1.12.0 at the same garden id and exchanged messages; no restore was exercised.
+- Kill-power re-measured at this shipped SHA: none (all 2373 committed claims not re-proved, #144).
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `d8a34f51af70` surface `8aa8100bb749` -- check-dep-versions 14/14 receipt `bbf65eb478bd`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `d8a34f51af70` surface `8aa8100bb749` -- check-acp-backend-preflight 1/1 receipt `092a1abfb972`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `d8a34f51af70` surface `8aa8100bb749` -- check-pack-pin-matcher 4/4 receipt `442c518cae9c`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `d8a34f51af70` surface `8aa8100bb749` -- check-acp-provider-surface 2/2 receipt `16fae6794596`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `d8a34f51af70` surface `8aa8100bb749` -- check-acp-prompt-lifecycle 15/15 receipt `984d4748a11b`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `d8a34f51af70` surface `8aa8100bb749` -- check-acp-session-reuse 1/1 receipt `ffcd85bb596f`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `d8a34f51af70` surface `8aa8100bb749` -- check-acp-stop-reason 7/7 receipt `2574d6de667c`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `d8a34f51af70` surface `8aa8100bb749` -- check-acp-stream-hooks 10/10 receipt `74d053624b77`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `d8a34f51af70` surface `8aa8100bb749` -- check-acp-usage-accounting 12/12 receipt `b55a606d977d`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `d8a34f51af70` surface `8aa8100bb749` -- check-acp-foreground-only 2/2 receipt `3a2c243dd068`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `d8a34f51af70` surface `8aa8100bb749` -- check-acp-vendor-rejection 9/9 receipt `d14ec78b866c`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `d8a34f51af70` surface `8aa8100bb749` -- check-acp-steer 16/16 receipt `6fc58711d287`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `d8a34f51af70` surface `8aa8100bb749` -- check-acp-compaction 18/18 receipt `afe3e416d2dc`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `d8a34f51af70` surface `8aa8100bb749` -- check-entwurf-session-identity 9/9 receipt `7ca7e8f7c4a9`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `d8a34f51af70` surface `8aa8100bb749` -- check-fresh-call-dispatch 15/15 receipt `af0cff1aeb6c`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `d8a34f51af70` surface `8aa8100bb749` -- check-herdr-fresh-call 62/62 receipt `2fbc827c079e`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `d8a34f51af70` surface `8aa8100bb749` -- check-resume-launch-identity 12/12 receipt `71187e2521a1`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `d8a34f51af70` surface `8aa8100bb749` -- check-mux-fresh-call 144/144 receipt `da9d4199d4c9`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `d8a34f51af70` surface `8aa8100bb749` -- check-pi-durable-carrier 88/88 receipt `6cb42d8d8607`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `d8a34f51af70` surface `8aa8100bb749` -- check-acp-set-model-readback 263/263 receipt `592c7f17ab72`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `d8a34f51af70` surface `8aa8100bb749` -- check-fresh-call-provider 52/52 receipt `b97008eaa50f`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `d8a34f51af70` surface `2d2e29a3a535` -- check-probe-ordering 1/1 receipt `d57c8958ee87`
 
 ## 0.81.0 — 2026-12-23
 
