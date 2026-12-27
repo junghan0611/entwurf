@@ -40,6 +40,7 @@
 #   ENTWURF_RAW_U26_CLAUDE_PAIR "<stored>:<launched>": the Claude pair U26 must cross, pin and prefix
 #                           in either order (default: the pin, then the prefix)
 #   ENTWURF_RAW_AGY_MODEL       optional: continuity's agy model (default gemini-3.8-flash)
+#   ENTWURF_RAW_CLAUDE_MODEL    optional: continuity's Claude model (default claude-sonnet-5-6)
 #   ENTWURF_RAW_ROWS            optional: continuity's rows, a comma list (default every row)
 #   PROBE_MODEL, PROBE_EFFORT  optional, rail0 and agy only
 #   ENTWURF_RAW_PI_MODEL        optional: the Pi scenarios' entwurf model
@@ -111,6 +112,7 @@ child_env=(
 if [ -n "${PROBE_MODEL:-}" ]; then child_env+=(PROBE_MODEL="$PROBE_MODEL"); fi
 if [ -n "${PROBE_EFFORT:-}" ]; then child_env+=(PROBE_EFFORT="$PROBE_EFFORT"); fi
 if [ -n "${ENTWURF_RAW_AGY_MODEL:-}" ]; then child_env+=(ENTWURF_RAW_AGY_MODEL="$ENTWURF_RAW_AGY_MODEL"); fi
+if [ -n "${ENTWURF_RAW_CLAUDE_MODEL:-}" ]; then child_env+=(ENTWURF_RAW_CLAUDE_MODEL="$ENTWURF_RAW_CLAUDE_MODEL"); fi
 if [ -n "${ENTWURF_RAW_PI_MODEL:-}" ]; then child_env+=(ENTWURF_RAW_PI_MODEL="$ENTWURF_RAW_PI_MODEL"); fi
 if [ -n "${ENTWURF_RAW_ROWS:-}" ]; then child_env+=(ENTWURF_RAW_ROWS="$ENTWURF_RAW_ROWS"); fi
 for name in ENTWURF_RAW_PI_CLI ENTWURF_RAW_PI_RESERVE_TOKENS ENTWURF_RAW_QUIT_VARIANT ENTWURF_RAW_QUIT_KEEPALIVE \

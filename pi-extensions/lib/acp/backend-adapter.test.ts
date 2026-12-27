@@ -56,7 +56,7 @@ describe("ACP session settings — claude idle compaction", () => {
 			skillPlugins: [],
 		} as never;
 		const meta = claudeAdapter.buildSessionMeta(
-			{ modelId: "claude-opus-5-5", nativeModelId: "claude-opus-5-5", config },
+			{ modelId: "claude-opus-5-6", nativeModelId: "claude-opus-5-6", config },
 			null,
 		) as { claudeCode: { options: { settings: Record<string, unknown> } } };
 		const settings = meta.claudeCode.options.settings;
@@ -106,10 +106,10 @@ describe("ACP set-model readback — claude", () => {
 	// Measured 0.85.1 rows (a subset): two alias rows, the exact Fable row, and the rows a wrong
 	// resolution could land on.
 	const MEASURED_ROWS = [
-		{ value: "default", name: "Default (recommended)", description: "Opus 5.5" },
-		{ value: "opus", name: "Opus 5.5", description: "For complex work and everyday tasks" },
+		{ value: "default", name: "Default (recommended)", description: "Opus 5.6" },
+		{ value: "opus", name: "Opus 5.6", description: "For complex work and everyday tasks" },
 		{ value: "claude-fable-5-1", name: "Fable 5.1", description: "For your toughest challenges" },
-		{ value: "sonnet", name: "Sonnet 5.5", description: "Most efficient for simpler tasks" },
+		{ value: "sonnet", name: "Sonnet 5.6", description: "Most efficient for simpler tasks" },
 		{ value: "claude-sonnet-5", name: "Sonnet 5", description: "Efficient for routine tasks" },
 		{ value: "claude-opus-5", name: "Opus 5", description: "Best for everyday, complex tasks" },
 	];
@@ -155,8 +155,8 @@ describe("ACP set-model readback — claude", () => {
 			["claude-fable-5-1", { configOptions: [{ id: "effort", currentValue: "claude-fable-5-1" }] }],
 			["claude-fable-5-1", answer("claude-fable-5")],
 			["claude-fable-5-1", answer(undefined)],
-			["claude-sonnet-5-5", answer("claude-sonnet-5")],
-			["claude-opus-5-5", answer("default")],
+			["claude-sonnet-5-6", answer("claude-sonnet-5")],
+			["claude-opus-5-6", answer("default")],
 		];
 		for (const [id, response] of refused) {
 			const failure = await enforce(id, response).then(
@@ -172,21 +172,21 @@ describe("ACP set-model readback — claude", () => {
 	});
 
 	it("[QK:ACP-CLAUDE-SET-MODEL-ALIAS-EXACT] an alias answer is accepted only as the row measured for the requested id, value and name", async () => {
-		await enforce("claude-sonnet-5-5", answer("sonnet"));
-		await enforce("claude-opus-5-5", answer("opus"));
+		await enforce("claude-sonnet-5-6", answer("sonnet"));
+		await enforce("claude-opus-5-6", answer("opus"));
 		const grouped = [{ group: "all", name: "All", options: MEASURED_ROWS }];
-		await enforce("claude-opus-5-5", answer("opus", grouped));
+		await enforce("claude-opus-5-6", answer("opus", grouped));
 		// The alias value under another generation's name; the 5.5 name on a row that is not the
 		// alias (the default row, a retired id, the other alias); or answering the other id.
 		const renamed = (value: string, name: string) =>
 			MEASURED_ROWS.map((row) => (row.value === value ? { ...row, name } : row));
 		for (const [id, response] of [
-			["claude-sonnet-5-5", answer("sonnet", renamed("sonnet", "Sonnet 6"))],
-			["claude-sonnet-5-5", answer("sonnet", [])],
-			["claude-sonnet-5-5", answer("default", renamed("default", "Sonnet 5.5"))],
-			["claude-sonnet-5-5", answer("claude-sonnet-5", renamed("claude-sonnet-5", "Sonnet 5.5"))],
-			["claude-sonnet-5-5", answer("opus", renamed("opus", "Sonnet 5.5"))],
-			["claude-opus-5-5", answer("sonnet")],
+			["claude-sonnet-5-6", answer("sonnet", renamed("sonnet", "Sonnet 6"))],
+			["claude-sonnet-5-6", answer("sonnet", [])],
+			["claude-sonnet-5-6", answer("default", renamed("default", "Sonnet 5.6"))],
+			["claude-sonnet-5-6", answer("claude-sonnet-5", renamed("claude-sonnet-5", "Sonnet 5.6"))],
+			["claude-sonnet-5-6", answer("opus", renamed("opus", "Sonnet 5.6"))],
+			["claude-opus-5-6", answer("sonnet")],
 			["claude-fable-5-1", answer("opus")],
 		] as const) {
 			await expect(enforce(id, response), `${id} answered ${JSON.stringify(response)}`).rejects.toThrow(
@@ -199,9 +199,9 @@ describe("ACP set-model readback — claude", () => {
 		// Measured 0.109.0 (2026-11-24), the rows of one session: created, then resumed.
 		const CREATED_ROWS = [
 			{ value: "default", name: "Default (recommended)" },
-			{ value: "opus", name: "Opus 5.5" },
+			{ value: "opus", name: "Opus 5.6" },
 			{ value: "claude-fable-5-2", name: "Fable 5.2" },
-			{ value: "sonnet", name: "Sonnet 5.5" },
+			{ value: "sonnet", name: "Sonnet 5.6" },
 			{ value: "haiku", name: "Haiku 5.5" },
 		];
 		const RESUMED_ROWS = CREATED_ROWS.map((row) =>
@@ -232,8 +232,8 @@ describe("ACP set-model readback — claude", () => {
 			// What both kinds of session accepted before is accepted on both still.
 			await onBoth("accepted", [
 				["the id's own row", FABLE, answer(FABLE, CREATED_ROWS)],
-				["the sonnet alias row", "claude-sonnet-5-5", answer("sonnet", RESUMED_ROWS)],
-				["the opus alias row", "claude-opus-5-5", answer("opus", RESUMED_ROWS)],
+				["the sonnet alias row", "claude-sonnet-5-6", answer("sonnet", RESUMED_ROWS)],
+				["the opus alias row", "claude-opus-5-6", answer("opus", RESUMED_ROWS)],
 			]);
 		});
 
@@ -367,14 +367,14 @@ describe("the shared admission rule (#168)", () => {
 });
 
 /**
- * #171 L1 and V5. The two answers below are the `initialize` results the vendors gave, Claude 0.117.1 on
- * 2026-12-12 (#184) and agy on 2026-11-21 (receipts rail0-claude-20261212T230144Z/c1.wire-in.ndjson and all-agy-20261121T071252Z/experiments-agy-20261121T071413Z/agy-01-z2.wire-in.ndjson; protocolVersion,
+ * #171 L1 and V5. The two answers below are the `initialize` results the vendors gave, Claude 0.119.2 on
+ * 2026-12-27 (#186) and agy on 2026-11-21 (receipts rail0-claude-20261226T232138Z/c1.wire-in.ndjson and all-agy-20261121T071252Z/experiments-agy-20261121T071413Z/agy-01-z2.wire-in.ndjson; protocolVersion,
  * promptCapabilities and the fields the reader does not read left out), copied as literals so the reader
  * cannot move its own oracle. The judgement is checked against those facts with the shipped pins.
  */
 const CLAUDE_R1 = {
 	protocolVersion: 1,
-	agentInfo: { name: "@agentclientprotocol/claude-agent-acp", title: "Claude Agent", version: "0.117.1" },
+	agentInfo: { name: "@agentclientprotocol/claude-agent-acp", title: "Claude Agent", version: "0.119.2" },
 	agentCapabilities: {
 		loadSession: true,
 		sessionCapabilities: {
@@ -409,7 +409,7 @@ const at = (answer: { agentInfo: { name: string } }, version: string): AcpAgentF
 describe("the child's initialize facts and the attach judgement (#171 L1, V5)", () => {
 	it("[QK:ACP-L1-FACTS-READ] reads name, version, loadSession, session capabilities and auth method ids as answered, and nothing it was not told", () => {
 		expect(readAgentFacts(CLAUDE_R1)).toEqual({
-			agent: { name: "@agentclientprotocol/claude-agent-acp", version: "0.117.1" },
+			agent: { name: "@agentclientprotocol/claude-agent-acp", version: "0.119.2" },
 			loadSession: true,
 			sessionCapabilities: [
 				"additionalDirectories",
@@ -464,13 +464,13 @@ describe("the child's initialize facts and the attach judgement (#171 L1, V5)", 
 	it("[QK:ACP-V5-ATTACH-OUT-OF-RANGE] an admitted server outside the attach range may not attach — agy 1.6.0 and later, a newer Claude behind CLAUDE_AGENT_ACP_COMMAND, any version that is not X.Y.Z", () => {
 		const saved = process.env.CLAUDE_AGENT_ACP_COMMAND;
 		try {
-			process.env.CLAUDE_AGENT_ACP_COMMAND = "/opt/claude-agent-acp-0.118.0";
+			process.env.CLAUDE_AGENT_ACP_COMMAND = "/opt/claude-agent-acp-0.120.0";
 			const cells = [
 				{ answer: AGY_R1, adapter: agyAdapter, agent: AGY_ACP_AGENT, version: AGY_ACP_AGENT.attachBelow },
 				{ answer: AGY_R1, adapter: agyAdapter, agent: AGY_ACP_AGENT, version: "1.6.1" },
 				{ answer: AGY_R1, adapter: agyAdapter, agent: AGY_ACP_AGENT, version: "2.0.0" },
-				{ answer: CLAUDE_R1, adapter: claudeAdapter, agent: CLAUDE_ACP_AGENT, version: "0.118.0" },
-				{ answer: CLAUDE_R1, adapter: claudeAdapter, agent: CLAUDE_ACP_AGENT, version: "0.117.2" },
+				{ answer: CLAUDE_R1, adapter: claudeAdapter, agent: CLAUDE_ACP_AGENT, version: "0.120.0" },
+				{ answer: CLAUDE_R1, adapter: claudeAdapter, agent: CLAUDE_ACP_AGENT, version: "0.119.3" },
 			];
 			for (const cell of cells) {
 				const answer = { ...cell.answer, agentInfo: { ...cell.answer.agentInfo, version: cell.version } };
@@ -568,32 +568,32 @@ describe("the child's initialize facts and the attach judgement (#171 L1, V5)", 
 		});
 	});
 
-	// Oracle for both: the U26 upgrade crossing of 2026-12-12 (#184 continuity-claude-20261212T184334Z, raw harness):
-	// 0.112.0 built a session and 0.117.1 resumed the same id and recalled its word; no other writer was measured.
+	// Oracle for both: the U26 upgrade crossing of 2026-12-27 (#186 continuity-claude-20261226T232658Z, raw harness):
+	// 0.117.1 built a session and 0.119.2 resumed the same id and recalled its word; no other writer was measured.
 	const upgradeWriter = (version: string, name: string = CLAUDE_ACP_AGENT.name) => ({ name, version });
 
 	it("[QK:ACP-RESUME-UPGRADE-WRITER] a Claude reader in range resumes a session the previous pin wrote", () => {
 		const claude = claudeAdapter.resume;
 		if (!claude) throw new Error("the claude adapter carries resume data");
-		expect(resumeAllowed(readAgentFacts(CLAUDE_R1), claude, upgradeWriter("0.112.0"))).toEqual({ allowed: true });
+		expect(resumeAllowed(readAgentFacts(CLAUDE_R1), claude, upgradeWriter("0.117.1"))).toEqual({ allowed: true });
 	});
 
 	it("[QK:ACP-RESUME-UPGRADE-EXACT] only that exact writer version: another one, another agent or a reader out of range still stops", () => {
 		const claude = claudeAdapter.resume;
 		if (!claude) throw new Error("the claude adapter carries resume data");
 		const writer = upgradeWriter;
-		for (const version of ["0.112.1", "0.113.0", "0.116.0", "0.111.0", "0.109.0", "0.112.0-beta.1", "0.112"]) {
+		for (const version of ["0.117.0", "0.117.2", "0.118.0", "0.119.1", "0.112.0", "0.117.1-beta.1", "0.117"]) {
 			expect(resumeAllowed(readAgentFacts(CLAUDE_R1), claude, writer(version)), version).toEqual({
 				allowed: false,
 				reason: "writer-out-of-range",
 			});
 		}
 		// The writer's name still has to be the pinned agent's, and the reader's own refusals come first.
-		expect(resumeAllowed(readAgentFacts(CLAUDE_R1), claude, writer("0.112.0", AGY_ACP_AGENT.name))).toEqual({
+		expect(resumeAllowed(readAgentFacts(CLAUDE_R1), claude, writer("0.117.1", AGY_ACP_AGENT.name))).toEqual({
 			allowed: false,
 			reason: "writer-out-of-range",
 		});
-		expect(resumeAllowed(at(CLAUDE_R1, "0.112.0"), claude, writer("0.112.0"))).toEqual({
+		expect(resumeAllowed(at(CLAUDE_R1, "0.117.1"), claude, writer("0.117.1"))).toEqual({
 			allowed: false,
 			reason: "version-out-of-range",
 		});

@@ -275,7 +275,7 @@
 			"title": "the production turn resolver falls back to Claude instead of refusing a Cortex model",
 			"subject": "pi-extensions/lib/acp/backend.ts",
 			"find": ["({ adapter, nativeModelId } = resolveAcpBackendAdapter(model.id));"],
-			"replace": ["({ adapter, nativeModelId } = resolveAcpBackendAdapter(\"claude-opus-5-5\"));"],
+			"replace": ["({ adapter, nativeModelId } = resolveAcpBackendAdapter(\"claude-opus-5-6\"));"],
 			"gate": ["bash", "run.sh", "check-acp-set-model-readback"],
 			"timeoutSeconds": 60,
 			"signature": "[QK:ACP-CORTEX-TURN-DISABLED]",

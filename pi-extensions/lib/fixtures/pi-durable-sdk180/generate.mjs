@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Generator of the SDK 1.8.0 SQLite goldens that `pi-durable-sdk180-migration.test.ts` opens with the root SDK (1.10 when written, 1.11 now),
+ * Generator of the SDK 1.8.0 SQLite goldens that `pi-durable-sdk180-migration.test.ts` opens with the root SDK (1.10 when written, 1.12 now),
  * and of the rollback receipts that test cannot make itself because CI never imports SDK 1.8.0 once the root has moved past it.
  * The sdk170 generator's shape (fixtures/pi-durable-sdk170), one SDK generation later.
  *
@@ -56,9 +56,9 @@ import * as path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-// 1110: the root SDK pi-durable-sdk180-migration.test.ts probes with since the move to 1.11 (probe role only; the
+// 1120: the root SDK pi-durable-sdk180-migration.test.ts probes with since the move to 1.12 (probe role only; the
 // goldens and their receipts stay 1.8.0 → 1.10.0, and generate() reads 180 and 1100 alone).
-const VERSIONS = { 180: "1.8.0", 1100: "1.10.0", 1110: "1.11.0" };
+const VERSIONS = { 180: "1.8.0", 1100: "1.10.0", 1120: "1.12.0" };
 const HELD = ["close", "kill"];
 const SCENARIOS = HELD;
 const STEP_MS = 15_000;

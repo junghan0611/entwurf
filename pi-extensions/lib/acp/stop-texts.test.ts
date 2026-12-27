@@ -25,7 +25,7 @@ function probe(errorMessage: string): AssistantMessage {
 		content: [],
 		api: "entwurf",
 		provider: "entwurf",
-		model: "claude-sonnet-5-5",
+		model: "claude-sonnet-5-6",
 		usage: {
 			input: 0,
 			output: 0,

@@ -2,10 +2,10 @@
 #
 # Model id convention (see AGENTS.md Hard Rule #1):
 #   - User-facing examples use the qualified form `entwurf/<backend-model>`
-#     (e.g. `entwurf/claude-sonnet-5-5`); the prefix routes to this provider
+#     (e.g. `entwurf/claude-sonnet-5-6`); the prefix routes to this provider
 #     so `--provider` is redundant and is dropped in docs.
 #   - Smoke helpers that feed `ensureBridgeSession({modelId})` directly (cancel,
-#     model-switch) pass BARE backend ids (`claude-sonnet-5-5`, `gpt-5.4`)
+#     model-switch) pass BARE backend ids (`claude-sonnet-5-6`, `gpt-5.4`)
 #     because the bridge library contract is bare. Smoke helpers that invoke pi
 #     via the CLI still pin `--provider entwurf` and can accept either
 #     bare or qualified model, but we keep bare here to match the bridge-level
@@ -32,7 +32,7 @@ TARGET_PROJECT_DIR=${2:-$PROJECT_DIR_DEFAULT}
 # and install path against the same scope for traceability.
 PACKAGE_NAME="@junghanacs/entwurf"
 # Runtime provider id — DO NOT change. Embedded in model strings
-# (`entwurf/claude-sonnet-5-5`), settings keys (`entwurfProvider`),
+# (`entwurf/claude-sonnet-5-6`), settings keys (`entwurfProvider`),
 # log prefixes (`[entwurf:bootstrap]`), and the `--provider entwurf`
 # CLI surface. Renaming this would break every consumer transcript and every
 # saved session anchor.
@@ -1719,12 +1719,12 @@ check_mux_launch_tmux() {
 smoke_acp_socket_citizen_live() {
   # S1 acceptance smoke (ACP plugin on v2) — OUT of pnpm check, needs LIVE=1.
   # Spawns a REAL `pi --entwurf-control` resident on an ACP model
-  # (entwurf/claude-opus-5-5) and proves it is a first-class socket-citizen:
+  # (entwurf/claude-opus-5-6) and proves it is a first-class socket-citizen:
   # the control socket stands up, get_info answers with the ACP model (model-lock
   # did NOT revert — QM1), idle/cwd are reported, and the fail-loud streamSimple
   # stub never fires (turn-free launch — QM2). No prompt is sent: S1 proves
   # citizenship, never a backend turn (that is S2). Honest skip when LIVE!=1.
-  # Model override: ENTWURF_S1_MODEL (default claude-opus-5-5).
+  # Model override: ENTWURF_S1_MODEL (default claude-opus-5-6).
   #   LIVE=1 ./run.sh smoke-acp-socket-citizen-live
   run_ts scripts/smoke-acp-socket-citizen-live.ts
 }
@@ -1738,7 +1738,7 @@ smoke_acp_raw_turn_live() {
   # plus captured raw NDJSON bytes. NO provider/overlay/streamSimple/_meta — the
   # raw backend pipe only. Launch source must be the package bin (PATH fallback
   # fails acceptance unless ENTWURF_ACP_RAW_TURN_ALLOW_PATH_FALLBACK=1, debug).
-  # Model override: ENTWURF_ACP_RAW_TURN_MODEL (default claude-sonnet-5-5).
+  # Model override: ENTWURF_ACP_RAW_TURN_MODEL (default claude-sonnet-5-6).
   #   LIVE=1 ./run.sh smoke-acp-raw-turn-live
   run_ts scripts/smoke-acp-raw-turn-live.ts
 }
@@ -1756,7 +1756,7 @@ smoke_acp_overlay_live() {
   # meta-store for mailbox absence (flaky — concurrent sessions); the honest
   # claim is overlay-supplies-hooks:{}. Launch must be the package bin (PATH
   # fallback fails acceptance unless ENTWURF_ACP_OVERLAY_ALLOW_PATH_FALLBACK=1).
-  # Model override: ENTWURF_ACP_OVERLAY_MODEL (default claude-sonnet-5-5).
+  # Model override: ENTWURF_ACP_OVERLAY_MODEL (default claude-sonnet-5-6).
   #   LIVE=1 ./run.sh smoke-acp-overlay-live
   run_ts scripts/smoke-acp-overlay-live.ts
 }
@@ -1771,7 +1771,7 @@ smoke_acp_memory_containment_live() {
   # can stop a memory write is the lever — not us. Fails loud if engraving.md is
   # empty (carrier OFF = no containment). Launch must be the package bin (PATH
   # fallback fails acceptance unless ENTWURF_ACP_MEMORY_ALLOW_PATH_FALLBACK=1).
-  # Model override: ENTWURF_ACP_MEMORY_MODEL (default claude-sonnet-5-5).
+  # Model override: ENTWURF_ACP_MEMORY_MODEL (default claude-sonnet-5-6).
   #   LIVE=1 ./run.sh smoke-acp-memory-containment-live
   run_ts scripts/smoke-acp-memory-containment-live.ts
 }
@@ -1798,7 +1798,7 @@ smoke_acp_provider_live() {
   # assistant reply (live model proof) + the removed S0 stub error never appears
   # (provider path actually opened) + pi exits 0. Tool-free prompt; the
   # event-mapper gate owns the tool→notice contract.
-  # Model override: ENTWURF_ACP_PROVIDER_MODEL (default claude-sonnet-5-5).
+  # Model override: ENTWURF_ACP_PROVIDER_MODEL (default claude-sonnet-5-6).
   #   LIVE=1 ./run.sh smoke-acp-provider-live
   run_ts scripts/smoke-acp-provider-live.ts
 }
@@ -1811,7 +1811,7 @@ smoke_acp_session_reuse_live() {
   # notice on turn 2, with no new bootstrap, is the verdict; codeword recall is
   # supporting only (a rebuilt or resumed session could recall it too). The
   # one-shot exit0 half is owned by smoke-acp-provider-live.
-  # Model override: ENTWURF_ACP_PROVIDER_MODEL (default claude-sonnet-5-5).
+  # Model override: ENTWURF_ACP_PROVIDER_MODEL (default claude-sonnet-5-6).
   #   LIVE=1 ./run.sh smoke-acp-session-reuse-live
   run_ts scripts/smoke-acp-session-reuse-live.ts
 }
@@ -1823,7 +1823,7 @@ smoke_acp_carrier_augment_live() {
   # secret (the augment rode the wire to the model) and the EMPTY default carrier
   # must bill clean (exit 0, no HTTP-400 canary — 핀1 live). Optional tiny carrier
   # check via SMOKE_ACP_CARRIER_PRESENT=1 (non-blocking).
-  # Model override: ENTWURF_ACP_PROVIDER_MODEL (default claude-sonnet-5-5).
+  # Model override: ENTWURF_ACP_PROVIDER_MODEL (default claude-sonnet-5-6).
   #   LIVE=1 ./run.sh smoke-acp-carrier-augment-live
   run_ts scripts/smoke-acp-carrier-augment-live.ts
 }
@@ -1909,9 +1909,9 @@ smoke_acp_rgg_live() {
   # birth, record-keyed socket, attach-on-reopen, no pi-session-id socket) holds
   # under the ACP provider too — the logic is provider-agnostic. The POSITIVE cell
   # (one real turn completing transcriptPath/model) is the only model-in-loop part.
-  # Target override: ENTWURF_RGG_TARGET (default entwurf/claude-sonnet-5-5).
+  # Target override: ENTWURF_RGG_TARGET (default entwurf/claude-sonnet-5-6).
   #   ./run.sh smoke-acp-rgg-live
-  local target="${ENTWURF_RGG_TARGET:-entwurf/claude-sonnet-5-5}"
+  local target="${ENTWURF_RGG_TARGET:-entwurf/claude-sonnet-5-6}"
   (cd "$REPO_DIR" && ENTWURF_LIVE_TARGET="$target" SMOKE_RGG_POSITIVE=0 bash scripts/smoke-resident-garden-guard.sh)
 }
 
@@ -2585,20 +2585,20 @@ sameSet(installed, PI_CONSTELLATION, 'run.sh install constellation');
 // (`npm view <name>@<version> time`); `verified` is the strict `pnpm install --lockfile-only`
 // (minimumReleaseAgeStrict) run that passed the pinned set without a new exception. The check is
 // constant arithmetic on these strings: it never reads the clock or the registry.
-// `[측정 2026-12-22]` #185: the 1.11.0 set, npm view time; strict lockfile-only rc=0, 305 entries, no exclude
-// written, 2026-12-22T22:25:38Z.
+// `[측정 2026-12-27]` #186: the 1.12.0 set, npm view time; strict lockfile-only rc=0, 305 entries, no exclude
+// written, 2026-12-26T23:07:39Z.
 const RELEASE_AGE_MINUTES = 1440; // pnpm 12.9's default minimumReleaseAge; the workspace sets none (checked below)
 const RELEASE_AGE_MATURED = {
-  '@earendil-works/chord@1.11.0': { published: '2026-12-21T22:18:56.593Z', verified: '2026-12-22T22:25:38Z' },
-  '@earendil-works/pi-agent-core@1.11.0': { published: '2026-12-21T22:17:58.697Z', verified: '2026-12-22T22:25:38Z' },
-  '@earendil-works/pi-ai@1.11.0': { published: '2026-12-21T22:17:04.877Z', verified: '2026-12-22T22:25:38Z' },
-  '@earendil-works/pi-codemode@1.11.0': { published: '2026-12-21T22:17:07.637Z', verified: '2026-12-22T22:25:38Z' },
-  '@earendil-works/pi-coding-agent@1.11.0': { published: '2026-12-21T22:22:18.640Z', verified: '2026-12-22T22:25:38Z' },
-  '@earendil-works/pi-durable@1.11.0': { published: '2026-12-21T22:18:20.477Z', verified: '2026-12-22T22:25:38Z' },
-  '@earendil-works/pi-mcp@1.11.0': { published: '2026-12-21T22:18:03.337Z', verified: '2026-12-22T22:25:38Z' },
-  '@earendil-works/pi-schema@1.11.0': { published: '2026-12-21T22:20:38.758Z', verified: '2026-12-22T22:25:38Z' },
-  '@earendil-works/pi-telemetry@1.11.0': { published: '2026-12-21T22:18:42.359Z', verified: '2026-12-22T22:25:38Z' },
-  '@earendil-works/pi-tui@1.11.0': { published: '2026-12-21T22:17:15.634Z', verified: '2026-12-22T22:25:38Z' },
+  '@earendil-works/chord@1.12.0': { published: '2026-12-25T18:47:28.053Z', verified: '2026-12-26T23:07:39Z' },
+  '@earendil-works/pi-agent-core@1.12.0': { published: '2026-12-25T18:44:38.806Z', verified: '2026-12-26T23:07:39Z' },
+  '@earendil-works/pi-ai@1.12.0': { published: '2026-12-25T18:46:04.883Z', verified: '2026-12-26T23:07:39Z' },
+  '@earendil-works/pi-codemode@1.12.0': { published: '2026-12-25T18:46:39.043Z', verified: '2026-12-26T23:07:39Z' },
+  '@earendil-works/pi-coding-agent@1.12.0': { published: '2026-12-25T18:49:48.034Z', verified: '2026-12-26T23:07:39Z' },
+  '@earendil-works/pi-durable@1.12.0': { published: '2026-12-25T18:47:51.015Z', verified: '2026-12-26T23:07:39Z' },
+  '@earendil-works/pi-mcp@1.12.0': { published: '2026-12-25T18:45:09.180Z', verified: '2026-12-26T23:07:39Z' },
+  '@earendil-works/pi-schema@1.12.0': { published: '2026-12-25T18:46:03.566Z', verified: '2026-12-26T23:07:39Z' },
+  '@earendil-works/pi-telemetry@1.12.0': { published: '2026-12-25T18:46:38.501Z', verified: '2026-12-26T23:07:39Z' },
+  '@earendil-works/pi-tui@1.12.0': { published: '2026-12-25T18:46:43.392Z', verified: '2026-12-26T23:07:39Z' },
 };
 const workspaceText = readFileSync('pnpm-workspace.yaml', 'utf8');
 if (/^minimumReleaseAge\s*:/m.test(workspaceText)) floorGaps.push('pnpm-workspace.yaml sets minimumReleaseAge, but RELEASE_AGE_MATURED is judged against the pnpm default RELEASE_AGE_MINUTES — make them one number');
@@ -4359,7 +4359,7 @@ check_pack_win32_carrier() {
 #     another member's version, or either at a prerelease. check-dep-versions binds both clauses.
 pack_install_leaked_pi() {
   grep '^@earendil-works+' \
-    | grep -Ev '^@earendil-works\+(chord|pi-agent-core|pi-ai|pi-codemode|pi-coding-agent|pi-durable|pi-mcp|pi-schema|pi-telemetry|pi-tui)@1\.11\.0(_|$)' \
+    | grep -Ev '^@earendil-works\+(chord|pi-agent-core|pi-ai|pi-codemode|pi-coding-agent|pi-durable|pi-mcp|pi-schema|pi-telemetry|pi-tui)@1\.12\.0(_|$)' \
     | grep -Ev '^@earendil-works\+pi-images@0\.1\.1(_|$)' || true
 }
 
@@ -4377,19 +4377,19 @@ check_pack_pin_matcher() {
   # Cell 1 — the version boundary. Every measured peer-hash shape is a fixture: the
   # 0.84.4-era `_@modelcontextprotocol+sdk@…`, the `_ws@8.21.3` observed on a real
   # 0.85.1 tree, and `[측정 2026-09-20]` the combined suffix a 0.86.0 install carries.
-  # None may leak; the two lookalikes must — a PREFIX-EXTENDED version (`1.11.0-beta.1`,
+  # None may leak; the two lookalikes must — a PREFIX-EXTENDED version (`1.12.0-beta.1`,
   # the prerelease shape that an unanchored match would bless) and an off-pin version.
   matcher_probe=$(printf '%s\n' \
-    '@earendil-works+pi-ai@1.11.0' \
-    '@earendil-works+pi-ai@1.11.0_@modelcontextprotocol+sdk@1.29.0_zod@4.3.6' \
-    '@earendil-works+pi-ai@1.11.0_ws@8.21.3' \
-    '@earendil-works+pi-ai@1.11.0_@modelcontextprotocol+sdk@1.29.0_zod@4.3.6__ws@8.21.3_zod@4.3.6' \
-    '@earendil-works+pi-ai@1.11.0_@modelcontextprotocol+sdk@1.29.0_zod@4.3.6__@smithy+signatu_f9449e5a00cd3680a036c6df25d7d89b' \
-    '@earendil-works+pi-ai@1.11.0-beta.1' \
+    '@earendil-works+pi-ai@1.12.0' \
+    '@earendil-works+pi-ai@1.12.0_@modelcontextprotocol+sdk@1.29.0_zod@4.3.6' \
+    '@earendil-works+pi-ai@1.12.0_ws@8.21.3' \
+    '@earendil-works+pi-ai@1.12.0_@modelcontextprotocol+sdk@1.29.0_zod@4.3.6__ws@8.21.3_zod@4.3.6' \
+    '@earendil-works+pi-ai@1.12.0_@modelcontextprotocol+sdk@1.29.0_zod@4.3.6__@smithy+signatu_f9449e5a00cd3680a036c6df25d7d89b' \
+    '@earendil-works+pi-ai@1.12.0-beta.1' \
     '@earendil-works+pi-agent-core@0.87.1' | pack_install_leaked_pi)
-  if [ "$matcher_probe" != '@earendil-works+pi-ai@1.11.0-beta.1
+  if [ "$matcher_probe" != '@earendil-works+pi-ai@1.12.0-beta.1
 @earendil-works+pi-agent-core@0.87.1' ]; then
-    fail "[QK:PACK-INSTALL-PIN-MATCHER-BOUNDED] the pin-leak matcher must flag the prefix-extended 1.11.0-beta.1 and the off-pin 0.87.1 lookalikes, and pass 1.11.0 bare or with any measured peer-hash — got: ${matcher_probe:-<nothing leaked>}"
+    fail "[QK:PACK-INSTALL-PIN-MATCHER-BOUNDED] the pin-leak matcher must flag the prefix-extended 1.12.0-beta.1 and the off-pin 0.87.1 lookalikes, and pass 1.12.0 bare or with any measured peer-hash — got: ${matcher_probe:-<nothing leaked>}"
     return 1
   fi
 
@@ -4397,9 +4397,9 @@ check_pack_pin_matcher() {
   # (0.85.0 onward, still true at 0.99.1). An off-pin chord MUST leak; the pinned one must not. A matcher narrowed
   # back to `^@earendil-works+pi-` sees nothing here and dies at this signature.
   matcher_probe=$(printf '%s\n' \
-    '@earendil-works+chord@1.11.0' \
+    '@earendil-works+chord@1.12.0' \
     '@earendil-works+chord@0.87.1' \
-    '@earendil-works+pi-ai@1.11.0' | pack_install_leaked_pi)
+    '@earendil-works+pi-ai@1.12.0' | pack_install_leaked_pi)
   if [ "$matcher_probe" != '@earendil-works+chord@0.87.1' ]; then
     fail "[QK:PACK-INSTALL-PIN-MATCHER-COVERS-CLOSURE] the pin-leak matcher must cover every @earendil-works closure member, not just the pi-* families — an off-pin @earendil-works/chord has to leak (it was a runtime dependency of pi-coding-agent, pi-agent-core, pi-client and pi-protocol — `[측정 2026-09-20]` at 0.86.0, re-measured `[측정 2026-09-22]` at 0.87.0, `[측정 2026-09-23]` at 0.87.1 and `[측정 2026-09-30]` at 0.99.1, where pi-coding-agent adds pi-codemode and pi-mcp beside them; `[측정 2026-10-13]` at 1.2.0 pi-durable alone declares it) — got: ${matcher_probe:-<nothing leaked>}"
     return 1
@@ -4410,14 +4410,14 @@ check_pack_pin_matcher() {
   # the floor leaks, a generation member at pi-images' version leaks, and so does a member the
   # matcher does not name.
   matcher_probe=$(printf '%s\n' \
-    '@earendil-works+pi-ai@1.11.0' \
-    '@earendil-works+pi-images@1.11.0' \
+    '@earendil-works+pi-ai@1.12.0' \
+    '@earendil-works+pi-images@1.12.0' \
     '@earendil-works+pi-ai@0.1.1' \
-    '@earendil-works+pi-client@1.11.0' | pack_install_leaked_pi)
-  if [ "$matcher_probe" != '@earendil-works+pi-images@1.11.0
+    '@earendil-works+pi-client@1.12.0' | pack_install_leaked_pi)
+  if [ "$matcher_probe" != '@earendil-works+pi-images@1.12.0
 @earendil-works+pi-ai@0.1.1
-@earendil-works+pi-client@1.11.0' ]; then
-    fail "[QK:PACK-INSTALL-PIN-MATCHER-PER-NAME] the pin-leak matcher must hold each generation member to 1.11.0 by name: pi-images at 1.11.0, a generation member at 0.1.1 and a member it does not name all leak — got: ${matcher_probe:-<nothing leaked>}"
+@earendil-works+pi-client@1.12.0' ]; then
+    fail "[QK:PACK-INSTALL-PIN-MATCHER-PER-NAME] the pin-leak matcher must hold each generation member to 1.12.0 by name: pi-images at 1.12.0, a generation member at 0.1.1 and a member it does not name all leak — got: ${matcher_probe:-<nothing leaked>}"
     return 1
   fi
 
@@ -4434,7 +4434,7 @@ check_pack_pin_matcher() {
     return 1
   fi
 
-  echo "[check-pack-pin-matcher] ok — the pin-leak matcher is version-bounded (lookalikes leak, pinned version passes bare and with every measured peer-hash), covers the whole @earendil-works closure (chord included) and holds each name to its own version (pi-images 0.1.1, the rest 1.11.0, unknown names leak)"
+  echo "[check-pack-pin-matcher] ok — the pin-leak matcher is version-bounded (lookalikes leak, pinned version passes bare and with every measured peer-hash), covers the whole @earendil-works closure (chord included) and holds each name to its own version (pi-images 0.1.1, the rest 1.12.0, unknown names leak)"
 }
 
 # The dispatcher-verb leak refusal of check-pack-install's copilot and codex-app-server cells: the
@@ -5527,16 +5527,16 @@ _check_pack_install_impl() {
   local install_log
   install_log=$(cd "$tmp" && pnpm add \
     "$tgz_path" \
-    "@earendil-works/pi-ai@1.11.0" \
-    "@earendil-works/pi-coding-agent@1.11.0" \
-    "@earendil-works/pi-tui@1.11.0" \
-    "@earendil-works/pi-agent-core@1.11.0" \
-    "@earendil-works/pi-telemetry@1.11.0" \
-    "@earendil-works/chord@1.11.0" \
-    "@earendil-works/pi-codemode@1.11.0" \
-    "@earendil-works/pi-mcp@1.11.0" \
-    "@earendil-works/pi-durable@1.11.0" \
-    "@earendil-works/pi-schema@1.11.0" \
+    "@earendil-works/pi-ai@1.12.0" \
+    "@earendil-works/pi-coding-agent@1.12.0" \
+    "@earendil-works/pi-tui@1.12.0" \
+    "@earendil-works/pi-agent-core@1.12.0" \
+    "@earendil-works/pi-telemetry@1.12.0" \
+    "@earendil-works/chord@1.12.0" \
+    "@earendil-works/pi-codemode@1.12.0" \
+    "@earendil-works/pi-mcp@1.12.0" \
+    "@earendil-works/pi-durable@1.12.0" \
+    "@earendil-works/pi-schema@1.12.0" \
     "@earendil-works/pi-images@0.1.1" \
     --ignore-workspace --ignore-scripts 2>&1) || {
     fail "[check-pack-install] pnpm add failed:"
@@ -5546,17 +5546,17 @@ _check_pack_install_impl() {
 
   # A pin is a wish until the resolved tree is read back. Assert it: EVERY
   # @earendil-works package present — direct or transitive, top level or nested,
-  # chord included — must be the pinned 1.11.0, pi-images its own 0.1.1. Anything else means an unpinned caret
+  # chord included — must be the pinned 1.12.0, pi-images its own 0.1.1. Anything else means an unpinned caret
   # floated and the rest of this gate would be exercising a runtime nobody verified,
   # while still printing a pinned runtime. Fail loud instead of proving the wrong floor.
   local leaked_pi
   leaked_pi=$(ls "$tmp/node_modules/.pnpm" 2>/dev/null | pack_install_leaked_pi)
   if [ -n "$leaked_pi" ]; then
-    fail "[check-pack-install] UNVERIFIED pi runtime resolved into the install tree (expected only 1.11.0, and pi-images 0.1.1):"
+    fail "[check-pack-install] UNVERIFIED pi runtime resolved into the install tree (expected only 1.12.0, and pi-images 0.1.1):"
     printf '%s\n' "$leaked_pi" | sed 's/^/    /' >&2
     return 1
   fi
-  echo "[check-pack-install] pi runtime tree pin verified: every @earendil-works package is 1.11.0 (chord, pi-durable and pi-schema included) and pi-images is 0.1.1"
+  echo "[check-pack-install] pi runtime tree pin verified: every @earendil-works package is 1.12.0 (chord, pi-durable and pi-schema included) and pi-images is 0.1.1"
 
   # Resolve the installed package.json and confirm pi.extensions
   # arrived intact. If pi.extensions is empty or missing, the
@@ -5771,8 +5771,8 @@ _check_pack_install_impl() {
   loader_ids=$(awk '$1 == "entwurf" { print $2 }' <<<"$loader_out" | LC_ALL=C sort)
   loader_expected=$(printf '%s\n' \
     claude-fable-5-2 \
-    claude-opus-5-5 \
-    claude-sonnet-5-5 \
+    claude-opus-5-6 \
+    claude-sonnet-5-6 \
     agy-gemini-4-hydrogen \
     agy-gemini-4-argon \
     agy-gemini-3.8-flash | LC_ALL=C sort)
@@ -5977,7 +5977,7 @@ sys.exit(0 if any(isinstance(s,str) and s.endswith('/node_modules/@junghanacs/en
     echo "$foreign_out" | tail -10 | sed 's/^/    /' >&2
     return 1
   }
-  if grep -qi "Unknown option" <<<"$foreign_out" || ! grep -q "claude-opus-5-5" <<<"$foreign_out"; then
+  if grep -qi "Unknown option" <<<"$foreign_out" || ! grep -q "claude-opus-5-6" <<<"$foreign_out"; then
     fail "[check-pack-install] foreign-cwd --entwurf-control did not load the entwurf extension from user scope:"
     echo "$foreign_out" | tail -10 | sed 's/^/    /' >&2
     return 1

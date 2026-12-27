@@ -99,7 +99,7 @@ describe("fresh-call provider contract (#76)", () => {
 			"openai-codex/gpt-5.6-sol",
 			"openai-codex/gpt-6.5-sol:low",
 			"zai/glm-9",
-			"entwurf/claude-opus-5-5",
+			"entwurf/claude-opus-5-6",
 		]) {
 			const seen = await onBothRails("pi", model);
 			expect(PROVIDER_REASONS, model).not.toContain(seen.herdr);

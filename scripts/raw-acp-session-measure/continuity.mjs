@@ -75,6 +75,9 @@ import {
 } from "./harness.mjs";
 import { agySessionEntries, copySessionState, readStoredAgySession } from "./u26-source.mjs";
 
+// A U26 pair needs a model both versions offer; every other row uses the default.
+const CLAUDE_MODEL = process.env.ENTWURF_RAW_CLAUDE_MODEL || "claude-sonnet-5-6";
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ONLY = process.argv[3];
 if (ONLY !== undefined && ONLY !== "claude" && ONLY !== "agy")
@@ -146,7 +149,7 @@ function claudeBackend() {
 		projectSettingsPath: join(RUN, "absent-p.json"),
 	});
 	const carrier = BA.claudeAdapter.loadCarrier({ mcpServerNames: mcpServerNames(config), config });
-	const launch = BA.claudeAdapter.resolveLaunch({ nativeModelId: "claude-sonnet-5-5", config });
+	const launch = BA.claudeAdapter.resolveLaunch({ nativeModelId: CLAUDE_MODEL, config });
 	const env = { ...process.env, ...BA.claudeAdapter.launchEnvDefaults() };
 	// A second production overlay (rail0's overlay B): the same linked auth, none of this run's sessions.
 	const otherOverlayDir = join(RUN, "home/.pi/agent/claude-config-overlay-B");
@@ -154,7 +157,7 @@ function claudeBackend() {
 	return {
 		name: "claude",
 		adapter: BA.claudeAdapter,
-		model: "claude-sonnet-5-5",
+		model: CLAUDE_MODEL,
 		thinking: "low",
 		command: launch.command,
 		args: launch.args.map((a) => claudeLauncherArg(a, SRC_LAUNCHER)),
@@ -163,10 +166,7 @@ function claudeBackend() {
 		env,
 		otherOverlayDir,
 		otherOverlay: () => ({ env: { ...env, CLAUDE_CONFIG_DIR: otherOverlayDir } }),
-		meta: BA.claudeAdapter.buildSessionMeta(
-			{ modelId: "claude-sonnet-5-5", nativeModelId: "claude-sonnet-5-5", config },
-			carrier,
-		),
+		meta: BA.claudeAdapter.buildSessionMeta({ modelId: CLAUDE_MODEL, nativeModelId: CLAUDE_MODEL, config }, carrier),
 		cheaperModel: (values) => values.find((v) => /haiku/i.test(v)),
 		stateDir,
 		reclaim: [],

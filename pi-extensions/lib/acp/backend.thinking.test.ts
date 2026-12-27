@@ -126,7 +126,7 @@ function errorProbe(errorMessage: string): AssistantMessage {
 		content: [],
 		api: "entwurf",
 		provider: "entwurf",
-		model: "claude-sonnet-5-5",
+		model: "claude-sonnet-5-6",
 		usage: ZERO_USAGE,
 		stopReason: "error",
 		errorMessage,
@@ -158,12 +158,12 @@ async function rejected(promise: Promise<unknown>): Promise<Error> {
 }
 
 describe("curated row order — pi's default model when no other auth exists", () => {
-	it("[QK:ACP-ROWS-ANCHOR-FIRST] the first registered row is claude-opus-5-5, the other Claude rows follow, and the agy rows come after them", () => {
+	it("[QK:ACP-ROWS-ANCHOR-FIRST] the first registered row is claude-opus-5-6, the other Claude rows follow, and the agy rows come after them", () => {
 		// With no other auth pi takes the first row of the entwurf provider as its default model, so the
 		// order is an operator-visible fact. The literal is the decision (opus first), not a copy of the code.
 		expect(adapters.allCuratedModels().map((r) => r.id)).toEqual([
-			"claude-opus-5-5",
-			"claude-sonnet-5-5",
+			"claude-opus-5-6",
+			"claude-sonnet-5-6",
 			"claude-fable-5-2",
 			"agy-gemini-4-hydrogen",
 			"agy-gemini-4-argon",
@@ -182,7 +182,7 @@ describe("curated Claude rows — pi's own thinking menu (#142)", () => {
 			refreshOnCreate: false,
 		});
 		const rows = models.curatedClaudeModels();
-		expect(rows.map((r) => r.id).sort()).toEqual(["claude-fable-5-2", "claude-opus-5-5", "claude-sonnet-5-5"].sort());
+		expect(rows.map((r) => r.id).sort()).toEqual(["claude-fable-5-2", "claude-opus-5-6", "claude-sonnet-5-6"].sort());
 		runtime.registerProvider("acp-thinking-oracle", {
 			baseUrl: "x",
 			apiKey: "x",
@@ -229,7 +229,7 @@ describe("level → effort resolution and readback (#142)", () => {
 	it("each supported level resolves to the effort value of the same name", () => {
 		const map = models.claudeAcpThinkingLevelMap({ xhigh: "xhigh", max: "max" });
 		for (const level of ALL_EFFORT) {
-			expect(adapters.resolveClaudeEffort("claude-opus-5-5", level, map)).toBe(level);
+			expect(adapters.resolveClaudeEffort("claude-opus-5-6", level, map)).toBe(level);
 		}
 	});
 
@@ -241,12 +241,12 @@ describe("level → effort resolution and readback (#142)", () => {
 			{ label: "a map value that is not an effort", reasoning: "high", map: { ...map, high: "default" } },
 		];
 		for (const cell of cells) {
-			const err = thrown(() => adapters.resolveClaudeEffort("claude-opus-5-5", cell.reasoning, cell.map));
+			const err = thrown(() => adapters.resolveClaudeEffort("claude-opus-5-6", cell.reasoning, cell.map));
 			expect(err.message, cell.label).toContain(adapters.ACP_THINKING_LEVEL_UNSUPPORTED);
 			expect(err.message, cell.label).toContain("the turn was not sent");
 			assertNoReplay(err.message);
 		}
-		const none = thrown(() => adapters.resolveClaudeEffort("claude-opus-5-5", undefined, map));
+		const none = thrown(() => adapters.resolveClaudeEffort("claude-opus-5-6", undefined, map));
 		expect(none.message).toContain("indistinguishable");
 	});
 
@@ -268,7 +268,7 @@ describe("level → effort resolution and readback (#142)", () => {
 		await enforce({
 			connection: connection((value) => ({ configOptions: [{ id: "effort", currentValue: value }] })),
 			acpSessionId: "S",
-			modelId: "claude-opus-5-5",
+			modelId: "claude-opus-5-6",
 			value: "high",
 		});
 		expect(calls).toEqual([{ sessionId: "S", configId: "effort", value: "high" }]);
@@ -283,7 +283,7 @@ describe("level → effort resolution and readback (#142)", () => {
 				enforce({
 					connection: connection(() => cell.answer),
 					acpSessionId: "S",
-					modelId: "claude-opus-5-5",
+					modelId: "claude-opus-5-6",
 					value: "high",
 				}),
 			);
@@ -302,7 +302,7 @@ describe("level → effort resolution and readback (#142)", () => {
 					},
 				},
 				acpSessionId: "S",
-				modelId: "claude-opus-5-5",
+				modelId: "claude-opus-5-6",
 				value: "high",
 			}),
 		);
@@ -340,7 +340,7 @@ function curated(id: string): Model<Api> {
 	if (!row) throw new Error(`${id} is not curated`);
 	return { ...row, api: "entwurf", provider: "entwurf", baseUrl: "" } as Model<Api>;
 }
-const sonnet = (): Model<Api> => curated("claude-sonnet-5-5");
+const sonnet = (): Model<Api> => curated("claude-sonnet-5-6");
 
 function transcript(...userTurns: string[]): TranscriptContext {
 	const messages: Message[] = [];
@@ -352,7 +352,7 @@ function transcript(...userTurns: string[]): TranscriptContext {
 				content: [{ type: "text", text: `reply ${i}` }],
 				api: "entwurf",
 				provider: "entwurf",
-				model: "claude-sonnet-5-5",
+				model: "claude-sonnet-5-6",
 				usage: ZERO_USAGE,
 				stopReason: "stop",
 				timestamp: i,
@@ -639,7 +639,7 @@ async function reuseAbortDuringEffort(sessionId: string, deferAbort: boolean): P
 	expect(sealed[0].type === "error" && sealed[0].reason).toBe("aborted");
 	// Bounded by the abort, not by the 30s bootstrap timeout.
 	expect(settledMs).toBeLessThan(2_000);
-	expect(world.log).toEqual(["set:model=claude-sonnet-5-5", "set:effort=high", "prompt", "set:effort=low"]);
+	expect(world.log).toEqual(["set:model=claude-sonnet-5-6", "set:effort=high", "prompt", "set:effort=low"]);
 	// Nothing was sent, so the live session is kept; the next turn sends the unsent input with its own (#171 step 8).
 	gate.hold = false;
 	const next = await runTurn(world, transcript("first", "second", "third"), sessionId, "low");
@@ -1017,7 +1017,7 @@ describe("the dispatch marker in the record (#171 L16)", () => {
 					writer: { name: "earlier-agent", version: "0.0.1" },
 					firstPrompt: pendingDispatch ? "dispatched" : "sealed",
 					cwd: process.cwd(),
-					modelId: "claude-sonnet-5-5",
+					modelId: "claude-sonnet-5-6",
 					bridgeConfigSignature: "earlier-process",
 					contextMessageSignatures,
 					pendingDispatch: pendingDispatch && { ...pendingDispatch, contextMessageSignatures },
@@ -1227,7 +1227,7 @@ describe("the dispatch marker in the record (#171 L16)", () => {
 		expect(errorText(elsewhere)).toBe(ACP_STOPS.changed.text);
 		// Another model for the same session.
 		const opts = { sessionId: id, reasoning: "high" } as Parameters<typeof backend.streamAcpTurn>[2];
-		const row = models.curatedClaudeModels().find((r) => r.id !== "claude-sonnet-5-5");
+		const row = models.curatedClaudeModels().find((r) => r.id !== "claude-sonnet-5-6");
 		if (!row) throw new Error("no second curated model");
 		const other = { ...row, api: "entwurf", provider: "entwurf", baseUrl: "" } as Model<Api>;
 		let switched: AssistantMessageEvent | undefined;
@@ -2022,7 +2022,7 @@ describe("the dispatch marker in the record (#171 L16)", () => {
 				options: [
 					{ value: "default", name: "Default (recommended)" },
 					{ value: "fable", name },
-					{ value: "sonnet", name: "Sonnet 5.5" },
+					{ value: "sonnet", name: "Sonnet 5.6" },
 				],
 			},
 		],
@@ -2529,7 +2529,7 @@ describe("streamAcpTurn — effort on the live session (#142)", () => {
 		const world = makeWorld();
 		const sealed = await runTurn(world, transcript("go"), "th-new", "high");
 		expect(sealed.type).toBe("done");
-		expect(world.log).toEqual(["set:model=claude-sonnet-5-5", "set:effort=high", "prompt"]);
+		expect(world.log).toEqual(["set:model=claude-sonnet-5-6", "set:effort=high", "prompt"]);
 	});
 
 	it("[QK:ACP-THINKING-READBACK-NOTICE] the operator sees the effort the driver read back: on a new session, and on reuse only when it changed", async () => {
@@ -2557,7 +2557,7 @@ describe("streamAcpTurn — effort on the live session (#142)", () => {
 		await runTurn(world, transcript("first", "second", "third"), "th-reuse", "low");
 		expect(world.children).toHaveLength(1);
 		expect(world.log).toEqual([
-			"set:model=claude-sonnet-5-5",
+			"set:model=claude-sonnet-5-6",
 			"set:effort=high",
 			"prompt",
 			"prompt",
@@ -2569,7 +2569,7 @@ describe("streamAcpTurn — effort on the live session (#142)", () => {
 	it("a mismatched effort answer fails before the prompt; our text (empty stderr tail) reads as neither transient nor overflow", async () => {
 		const world = makeWorld(() => "default");
 		const sealed = await runTurn(world, transcript("go"), "th-mismatch", "high");
-		expect(world.log).toEqual(["set:model=claude-sonnet-5-5", "set:effort=high"]);
+		expect(world.log).toEqual(["set:model=claude-sonnet-5-6", "set:effort=high"]);
 		assertNoReplay(errorText(sealed));
 	});
 
@@ -2646,7 +2646,7 @@ describe("streamAcpTurn — what a cancel leaves, told to the operator (#142)", 
 		await runTurn(world, transcript("first", "second", "third"), "cx-reuse", "high");
 		expect(world.children).toHaveLength(1);
 		expect(world.log).toEqual([
-			"set:model=claude-sonnet-5-5",
+			"set:model=claude-sonnet-5-6",
 			"set:effort=high",
 			"prompt",
 			"prompt",
@@ -3163,7 +3163,7 @@ describe("#175 the vendor's own compaction after a Pi compaction", () => {
 		expect(new Set(c.world.prompts.map((p) => p.sessionId)).size).toBe(1);
 		// The attach sets the model and the effort before it; the reuse keeps them (no change asked).
 		expect(c.world.log).toEqual(
-			closed ? ["set:model=claude-sonnet-5-5", "set:effort=high", "prompt", "prompt"] : ["prompt", "prompt"],
+			closed ? ["set:model=claude-sonnet-5-6", "set:effort=high", "prompt", "prompt"] : ["prompt", "prompt"],
 		);
 	}
 

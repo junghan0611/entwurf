@@ -96,7 +96,7 @@ describe("agy ACP routing — the reserved prefix and the three measured rows", 
 		}
 		// Models agy offers but this rail does not register, a bare native id, and near-misses.
 		for (const id of [
-			"agy-claude-opus-5-5",
+			"agy-claude-opus-5-6",
 			"agy-gemini-pro-orchestrator-g1-pro",
 			"agy-gpt-oss-120b-medium",
 			"gemini-4-hydrogen",
@@ -107,7 +107,7 @@ describe("agy ACP routing — the reserved prefix and the three measured rows", 
 			expect(agyAdapter.routeModel(id), id).toBeUndefined();
 			expect(() => resolveAcpBackendAdapter(id), id).toThrow(/no ACP backend adapter owns model id/);
 		}
-		expect(resolveAcpBackendAdapter("claude-opus-5-5").adapter.backend).toBe("claude");
+		expect(resolveAcpBackendAdapter("claude-opus-5-6").adapter.backend).toBe("claude");
 	});
 
 	it("[QK:ACP-AGY-ROWS] the provider gains three text-only agy rows with the measured window and per-model levels", () => {
@@ -139,7 +139,7 @@ describe("agy ACP routing — the reserved prefix and the three measured rows", 
 		}
 		for (const id of [
 			"gemini-4-hydrogen",
-			"agy-claude-opus-5-5",
+			"agy-claude-opus-5-6",
 			"agy-gemini-3.8-flash:high",
 			"agy-gemini",
 			"AGY-gemini-4-argon",
@@ -147,7 +147,7 @@ describe("agy ACP routing — the reserved prefix and the three measured rows", 
 			expect(isCuratedAcpModelId(id), id).toBe(false);
 			expect(isAgyAcpModelId(id), id).toBe(false);
 		}
-		expect(isAgyAcpModelId("claude-opus-5-5")).toBe(false);
+		expect(isAgyAcpModelId("claude-opus-5-6")).toBe(false);
 	});
 });
 

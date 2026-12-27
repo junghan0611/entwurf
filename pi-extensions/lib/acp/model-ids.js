@@ -22,13 +22,13 @@ export const PROVIDER_ID = "entwurf";
 // The curated Claude ids. Adding one here is a commitment to verify it across
 // both axes (protocol smoke + agent interview) — do not extend casually.
 export const SUPPORTED_ANTHROPIC_MODEL_IDS = /** @type {const} */ ([
-	"claude-sonnet-5-5",
-	"claude-opus-5-5",
+	"claude-sonnet-5-6",
+	"claude-opus-5-6",
 	"claude-fable-5-2",
 ]);
 
 /** The anchor model whose absence is a hard registry regression, not a soft skip. */
-export const CURATED_ANCHOR_MODEL_ID = "claude-opus-5-5";
+export const CURATED_ANCHOR_MODEL_ID = "claude-opus-5-6";
 
 // These former IDs are retained only as historical refusal inputs. The prefix
 // is reserved so a disabled Cortex request never falls through to Claude.

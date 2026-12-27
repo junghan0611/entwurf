@@ -11,14 +11,14 @@ describe("disabled Cortex ACP admission", () => {
 			expect(() => resolveAcpBackendAdapter(id)).toThrow(/cortex-acp-disabled/);
 		}
 		expect(() => resolveAcpBackendAdapter("CORTEX-unknown")).toThrow(/cortex-acp-disabled/);
-		expect(resolveAcpBackendAdapter("claude-opus-5-5").adapter.backend).toBe("claude");
+		expect(resolveAcpBackendAdapter("claude-opus-5-6").adapter.backend).toBe("claude");
 	});
 
 	it("[QK:ACP-CORTEX-LEGACY-NOT-CURATED] excludes each retired Cortex model from the launch admission set", () => {
 		for (const id of ["cortex-auto", "cortex-claude-opus-5", "cortex-claude-sonnet-5", "cortex-openai-gpt-5.4"]) {
 			expect(isCuratedAcpModelId(id)).toBe(false);
 		}
-		expect(isCuratedAcpModelId("claude-opus-5-5")).toBe(true);
+		expect(isCuratedAcpModelId("claude-opus-5-6")).toBe(true);
 	});
 
 	it("[QK:ACP-CORTEX-DIRECT-DISABLED] refuses the exported retired adapter before launch or overlay", () => {

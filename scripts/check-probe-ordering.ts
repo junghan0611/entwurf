@@ -1895,21 +1895,27 @@ function intervention(
 {
 	// claude-agent-acp 0.103.0+ split the resolver out of the agent: `claudeCliPath` lives in
 	// `dist/claude-cli.js` (`cliSrc`) and the query-options literal in `dist/v1/acp-agent.js`
-	// (`acpSrc`), which now passes `await claudeCliPath()` alone — the env check moved inside
-	// the resolver, so the verbatim-override premise is judged there.
+	// (`acpSrc`) — the env check moved inside the resolver, so the verbatim-override premise is
+	// judged there. 0.119.2 resolves the path into a `const` before the literal and passes that
+	// binding by shorthand; its resolver returns the override verbatim except a win32 batch file,
+	// which it maps or refuses. The probe refuses any ambient override before either branch.
 	const inspect = (cliSrc: string, acpSrc: string, sdkSrc: string): string[] => {
 		const violations: string[] = [];
 		if (!cliSrc.includes("export async function claudeCliPath()")) {
 			violations.push("claudeCliPath export missing from claude-cli.js");
 		}
-		if (!/if \(process\.env\.CLAUDE_CODE_EXECUTABLE\) \{\s*return process\.env\.CLAUDE_CODE_EXECUTABLE;/.test(cliSrc)) {
+		if (
+			!/claudeCliPath\(\) \{\s*const named = process\.env\.CLAUDE_CODE_EXECUTABLE;\s*if \(named\) \{\s*if \(process\.platform === "win32" && \/\\\.\(cmd\|bat\)\$\/i\.test\(named\)\)\s*return windowsBatchCliPath\(named\);\s*return named;\s*\}/.test(
+				cliSrc,
+			)
+		) {
 			violations.push(
 				"claudeCliPath no longer returns the ambient override VERBATIM — the refusal precondition's premise moved",
 			);
 		}
-		const overrideLine = "pathToClaudeCodeExecutable: await claudeCliPath(),";
-		const iOverride = acpSrc.indexOf(overrideLine);
-		if (iOverride === -1) {
+		const iResolve = acpSrc.indexOf("const pathToClaudeCodeExecutable = await claudeCliPath();");
+		const iOverride = acpSrc.search(/^\s*pathToClaudeCodeExecutable,$/m);
+		if (iResolve === -1 || iOverride < iResolve) {
 			violations.push("the claudeCliPath resolution at the query options literal is gone");
 		} else {
 			const iSpread = acpSrc.indexOf("...userProvidedOptions,");
@@ -1917,6 +1923,15 @@ function intervention(
 				violations.push(
 					"the explicit pathToClaudeCodeExecutable key no longer follows ...userProvidedOptions — the key-order assumption (override wins) is broken",
 				);
+			}
+			// First occurrences alone miss a LATER key that takes the override back.
+			const rest = acpSrc.slice(iOverride).replace(/^\s*pathToClaudeCodeExecutable,/, "");
+			const iEnd = rest.search(/\n {0,8}\};/);
+			if (
+				iEnd === -1 ||
+				/\bpathToClaudeCodeExecutable\b|\.\.\.[^\n]*\buserProvidedOptions\b(?!\??\.)/.test(rest.slice(0, iEnd))
+			) {
+				violations.push("a key after pathToClaudeCodeExecutable can take the override back");
 			}
 		}
 		if (!sdkSrc.includes(JSON.stringify(SDK_SCRIPT_SUFFIXES))) {
@@ -1951,15 +1966,17 @@ function intervention(
 	// exists for is no inspector.
 	const goodCli =
 		"export async function claudeCliPath() {\n" +
-		"    if (process.env.CLAUDE_CODE_EXECUTABLE) {\n        return process.env.CLAUDE_CODE_EXECUTABLE;\n    }\n}\n";
+		"    const named = process.env.CLAUDE_CODE_EXECUTABLE;\n    if (named) {\n" +
+		'        if (process.platform === "win32" && /\\.(cmd|bat)$/i.test(named))\n' +
+		"            return windowsBatchCliPath(named);\n        return named;\n    }\n}\n";
 	const goodAcp =
-		"const options = {\n            ...userProvidedOptions,\n" +
-		"            pathToClaudeCodeExecutable: await claudeCliPath(),\n};\n";
+		"const pathToClaudeCodeExecutable = await claudeCliPath();\n" +
+		"const options = {\n            ...userProvidedOptions,\n            pathToClaudeCodeExecutable,\n};\n";
 	const goodSdk = `x=![".js",".mjs",".tsx",".ts",".jsx"].some((r)=>e.endsWith(r));y=Cs()?"bun":"node";spawnLocalProcess(e){let{command:t,args:r,cwd:n,env:o,signal:i}=e,s=cxe(t,r,{cwd:n,stdio:["pipe","pipe","pipe"],signal:i,env:o,windowsHide:!0})}`;
 	assert.deepEqual(inspect(goodCli, goodAcp, goodSdk), [], "inspector passes the correct synthetic fixture");
 	const invertedAcp = goodAcp.replace(
-		"            ...userProvidedOptions,\n            pathToClaudeCodeExecutable: await claudeCliPath(),\n",
-		"            pathToClaudeCodeExecutable: await claudeCliPath(),\n            ...userProvidedOptions,\n",
+		"            ...userProvidedOptions,\n            pathToClaudeCodeExecutable,\n",
+		"            pathToClaudeCodeExecutable,\n            ...userProvidedOptions,\n",
 	);
 	assert.ok(
 		inspect(goodCli, invertedAcp, goodSdk).some((v) => v.includes("key-order")),
@@ -1972,6 +1989,35 @@ function intervention(
 			goodSdk,
 		).some((v) => v.includes("export missing")),
 		"inspector catches the claudeCliPath export disappearing",
+	);
+	for (const later of [
+		"...userProvidedOptions,",
+		"...(x && userProvidedOptions),",
+		"pathToClaudeCodeExecutable: other,",
+	]) {
+		const taken = goodAcp.replace("Executable,\n};", `Executable,\n            ${later}\n};`);
+		assert.ok(
+			taken !== goodAcp && inspect(goodCli, taken, goodSdk).some((v) => v.includes("take the override back")),
+			`inspector catches a later key winning over the resolved path: ${later}`,
+		);
+	}
+	assert.ok(
+		inspect(goodCli.replace("        return named;", "        return realpathSync(named);"), goodAcp, goodSdk).some(
+			(v) => v.includes("VERBATIM"),
+		) &&
+			inspect(goodCli.replace('process.platform === "win32" && ', ""), goodAcp, goodSdk).some((v) =>
+				v.includes("VERBATIM"),
+			),
+		"inspector catches the override being rewritten, and the batch-file branch leaving win32",
+	);
+	assert.ok(
+		inspect(goodCli, goodAcp.replace("await claudeCliPath()", "await installedClaudeCliPath()"), goodSdk).some((v) =>
+			v.includes("resolution"),
+		) &&
+			inspect(goodCli, goodAcp.replace("            pathToClaudeCodeExecutable,\n", ""), goodSdk).some((v) =>
+				v.includes("resolution"),
+			),
+		"inspector catches the options literal losing the resolved path, or resolving it another way",
 	);
 	assert.ok(
 		inspect(goodCli, goodAcp, goodSdk.replace('".mjs",', "")).some((v) => v.includes("discriminator")),

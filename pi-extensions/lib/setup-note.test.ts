@@ -294,6 +294,16 @@ describe("the setup note on same-id resume receipts (#178)", () => {
 	it("[QK:SETUP-NOTE-REFUSALS-UNCHANGED] every refusal and every failed launch renders the bytes it rendered before the note existed", () => {
 		const texts = REFUSALS.map(text);
 		for (const t of texts) expect(t).not.toContain(MARK);
-		expect(createHash("sha256").update(texts.join("\n\u0000\n")).digest("hex")).toBe(REFUSALS_SHA256_AT_BC772E22);
+		// #186 replaced two curated ids in the one refusal that lists them. That row names the current ids and no
+		// retired one; it alone is read back to the ids of bc772e22, and every other byte is still bc772e22's.
+		const listing = texts.filter((t) => t.includes("claude-opus-5-6") || t.includes("claude-sonnet-5-6"));
+		expect(listing).toHaveLength(1);
+		expect(listing[0]).toContain("claude-sonnet-5-6");
+		expect(listing[0]).toContain("claude-opus-5-6");
+		for (const t of texts) expect(t).not.toMatch(/claude-(opus|sonnet)-5-5/);
+		const asThen = texts
+			.map((t) => (t === listing[0] ? t.replace(/claude-(opus|sonnet)-5-6/g, "claude-$1-5-5") : t))
+			.join("\n\u0000\n");
+		expect(createHash("sha256").update(asThen).digest("hex")).toBe(REFUSALS_SHA256_AT_BC772E22);
 	});
 });

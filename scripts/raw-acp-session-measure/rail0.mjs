@@ -8,7 +8,7 @@ import { appendFileSync, existsSync, lstatSync, mkdirSync, readdirSync, writeFil
 import { join } from "node:path";
 import { agyBin, claudeLauncherArg, credMtimes, D, REAL_CLAUDE, REPO, RUN } from "./common.mjs";
 
-const MODEL = process.env.PROBE_MODEL ?? "claude-sonnet-5-5";
+const MODEL = process.env.PROBE_MODEL ?? "claude-sonnet-5-6";
 const EFFORT = process.env.PROBE_EFFORT ?? "low";
 // Optional backend filter from run.sh (#184): "claude" starts no agy, "agy" starts no Claude.
 const ONLY = process.argv[3];

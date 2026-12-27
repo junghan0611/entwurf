@@ -80,7 +80,7 @@ const FIXTURE_THINKING_LEVEL_MAP = {
 	xhigh: "xhigh",
 	max: "max",
 };
-const claude = { id: "claude-sonnet-5-5", thinkingLevelMap: FIXTURE_THINKING_LEVEL_MAP } as unknown as Model<Api>;
+const claude = { id: "claude-sonnet-5-6", thinkingLevelMap: FIXTURE_THINKING_LEVEL_MAP } as unknown as Model<Api>;
 
 type Stream = AsyncIterable<AssistantMessageEvent>;
 

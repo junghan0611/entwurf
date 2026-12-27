@@ -194,10 +194,10 @@ if (ONLY !== "agy") {
 		projectSettingsPath: join(RUN, "absent-p.json"),
 	});
 	const cMeta = claudeAdapter.buildSessionMeta(
-		{ modelId: "claude-sonnet-5-5", nativeModelId: "claude-sonnet-5-5", config: cCfg },
+		{ modelId: "claude-sonnet-5-6", nativeModelId: "claude-sonnet-5-6", config: cCfg },
 		claudeAdapter.loadCarrier({ mcpServerNames: mcpServerNames(cCfg), config: cCfg }),
 	);
-	const cl = claudeAdapter.resolveLaunch({ nativeModelId: "claude-sonnet-5-5", config: cCfg });
+	const cl = claudeAdapter.resolveLaunch({ nativeModelId: "claude-sonnet-5-6", config: cCfg });
 	const SRC_LAUNCHER = join(REPO, "pi-extensions/lib/acp/claude-acp-launch.js");
 	const cArgs = cl.args.map((a) => claudeLauncherArg(a, SRC_LAUNCHER));
 	await one(

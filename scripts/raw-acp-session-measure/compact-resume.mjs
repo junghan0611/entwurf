@@ -49,7 +49,7 @@ import {
 const BACKEND = process.argv[3] === "agy" ? "agy" : "claude";
 if (process.argv[3] !== undefined && process.argv[3] !== "claude" && process.argv[3] !== "agy")
 	throw new Error(`backend filter must be claude or agy: ${process.argv[3]}`);
-const MODEL = process.env.PROBE_MODEL ?? (BACKEND === "agy" ? "gemini-3.8-flash" : "claude-sonnet-5-5");
+const MODEL = process.env.PROBE_MODEL ?? (BACKEND === "agy" ? "gemini-3.8-flash" : "claude-sonnet-5-6");
 if (!/^[\w.-]+$/.test(MODEL)) throw new Error(`PROBE_MODEL must be a model id: ${MODEL}`);
 const FILLER_TOKENS = Number(process.env.ENTWURF_RAW_FILLER_TOKENS ?? 40_000);
 // agy took about 57k tokens of one prompt block whatever its length (#175, 2026-11-25, n=2): a larger context

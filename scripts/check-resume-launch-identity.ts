@@ -225,7 +225,7 @@ function main(): void {
 				minted("0199b5b5-1111-4222-8333-444455556666", "acp-routed.jsonl", "anthropic", "claude-opus-5"),
 			);
 			const current = settle(
-				minted("0199c5c5-1111-4222-8333-444455556666", "acp-current.jsonl", "entwurf", "claude-sonnet-5-5"),
+				minted("0199c5c5-1111-4222-8333-444455556666", "acp-current.jsonl", "entwurf", "claude-sonnet-5-6"),
 			);
 			ok(
 				"4d: an entwurf-provider resume of a non-curated id is a TYPED refusal — recorded under entwurf, or a bare Claude id the launch would route to entwurf — while the exact 5.5 id resolves unchanged [QK:RESUME-ID-ACP-EXACT-CURATION]",
@@ -236,7 +236,7 @@ function main(): void {
 					routed.err.model === "claude-opus-5" &&
 					current.identity?.backend === "pi" &&
 					current.identity.provider === "entwurf" &&
-					current.identity.model === "claude-sonnet-5-5",
+					current.identity.model === "claude-sonnet-5-6",
 			);
 		}
 
@@ -270,8 +270,8 @@ function main(): void {
 					writeTranscript(
 						"acp-mapped-change.jsonl",
 						sessionLine("0199d6d6-1111-4222-8333-444455556666") +
-							mcLine("anthropic", "claude-opus-5-5") +
-							mcLine("anthropic", "claude-sonnet-5-5"),
+							mcLine("anthropic", "claude-opus-5-6") +
+							mcLine("anthropic", "claude-sonnet-5-6"),
 					),
 				),
 			);
@@ -303,7 +303,7 @@ function main(): void {
 				mintRecord(native, writeTranscript(name, sessionLine(native) + acpModelLine("entwurf", modelId)));
 			const agy = settle(minted("0199e5e5-1111-4222-8333-444455556666", "acp-agy.jsonl", "agy-gemini-3.8-flash"));
 			const unregistered = settle(
-				minted("0199f5f5-1111-4222-8333-444455556666", "acp-agy-unregistered.jsonl", "agy-claude-opus-5-5"),
+				minted("0199f5f5-1111-4222-8333-444455556666", "acp-agy-unregistered.jsonl", "agy-claude-opus-5-6"),
 			);
 			ok(
 				"4d: an entwurf-provider resume of a curated agy row resolves on that exact id, and an agy model this rail does not register is the typed refusal [QK:RESUME-ID-ACP-AGY-ADMITTED]",
@@ -311,7 +311,7 @@ function main(): void {
 					agy.identity.provider === "entwurf" &&
 					agy.identity.model === "agy-gemini-3.8-flash" &&
 					unregistered.err instanceof AcpModelNotCuratedError &&
-					unregistered.err.model === "agy-claude-opus-5-5",
+					unregistered.err.model === "agy-claude-opus-5-6",
 			);
 		}
 

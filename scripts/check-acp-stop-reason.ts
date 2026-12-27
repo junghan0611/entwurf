@@ -74,7 +74,7 @@ const FIXTURE_THINKING_LEVEL_MAP = {
 	xhigh: "xhigh",
 	max: "max",
 };
-const sonnet = { id: "claude-sonnet-5-5", thinkingLevelMap: FIXTURE_THINKING_LEVEL_MAP } as unknown as Model<Api>;
+const sonnet = { id: "claude-sonnet-5-6", thinkingLevelMap: FIXTURE_THINKING_LEVEL_MAP } as unknown as Model<Api>;
 
 type Stream = AsyncIterable<AssistantMessageEvent> & {
 	result: () => Promise<{ stopReason: string; errorMessage?: string }>;

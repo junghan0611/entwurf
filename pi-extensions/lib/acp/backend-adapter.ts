@@ -393,9 +393,9 @@ export const ACP_AGY_VERSION_UNSUPPORTED = "acp-agy-version-unsupported";
  *  1.5 line from the floor, measured or not; 1.6.0 waits for a review (GLG 2026-11-22). */
 export const CLAUDE_ACP_AGENT = Object.freeze({
 	name: "@agentclientprotocol/claude-agent-acp",
-	floor: "0.117.1",
-	measured: "0.117.1",
-	attachBelow: "0.117.2",
+	floor: "0.119.2",
+	measured: "0.119.2",
+	attachBelow: "0.119.3",
 });
 export const AGY_ACP_AGENT = Object.freeze({
 	name: "Antigravity ACP Server",
@@ -657,18 +657,18 @@ export const CLAUDE_FOREGROUND_ONLY_ENV = { CLAUDE_CODE_DISABLE_BACKGROUND_TASKS
 /**
  * The set-model answer is read back before the prompt (#128). claude-agent-acp resolves the
  * requested id onto one of the rows it offers and answers with that row's `value` as the model
- * option's `currentValue` (0.85.1 `dist/acp-agent.js:5459-5499`). `[측정 2026-10-12]` 0.85.1, no
- * prompt: `claude-fable-5-1` answers its own row (and, at 0.106.0 #142, so does `claude-fable-5-2`; 2026-11-17: only on a session created with that model), while `claude-sonnet-5-5` and `claude-opus-5-5`
- * answer the alias rows `sonnet` and `opus`, named `Sonnet 5.5` and `Opus 5.5`. The id an alias row
- * resolves to (`ModelInfo.resolvedModel`) is not on the ACP wire, so an alias answer is accepted
- * only as the exact measured row, value AND name, declared here for the requested id. No other
- * spelling is matched. After `session/resume` the same driver answers differently (#174), which is
- * the separate table below.
+ * option's `currentValue`. `[측정 2026-12-27]` 0.119.2 (#186), a created session, no prompt:
+ * `claude-sonnet-5-6` and `claude-opus-5-6` answer the alias rows `sonnet` and `opus`, named
+ * `Sonnet 5.6` and `Opus 5.6`, while `claude-fable-5-2` has its own row on a session created with
+ * that model. The id an alias row resolves to (`ModelInfo.resolvedModel`) is not on the ACP wire, so
+ * an alias answer is accepted only as the exact measured row, value AND name, declared here for the
+ * requested id. No other spelling is matched. After `session/resume` the same driver may answer
+ * differently (#174), which is the separate table below.
  */
 export const CLAUDE_SET_MODEL_ALIAS_ROWS: Readonly<Record<string, Readonly<{ value: string; name: string }>>> =
 	Object.freeze({
-		"claude-sonnet-5-5": Object.freeze({ value: "sonnet", name: "Sonnet 5.5" }),
-		"claude-opus-5-5": Object.freeze({ value: "opus", name: "Opus 5.5" }),
+		"claude-sonnet-5-6": Object.freeze({ value: "sonnet", name: "Sonnet 5.6" }),
+		"claude-opus-5-6": Object.freeze({ value: "opus", name: "Opus 5.6" }),
 	});
 
 /**
@@ -679,6 +679,7 @@ export const CLAUDE_SET_MODEL_ALIAS_ROWS: Readonly<Record<string, Readonly<{ val
  * bootstrap resumed, as the exact measured value AND name, and only while the offered rows hold no
  * row of the requested id: a driver that offers the id and still selects the alias is refused. The
  * name is the measured shape of the row, not evidence of which model it resolves to.
+ * `[측정 2026-12-27]` 0.119.2 (#186): the resumed session offered and answered `claude-fable-5-2` itself.
  */
 export const CLAUDE_RESUMED_SET_MODEL_ALIAS_ROWS: Readonly<Record<string, Readonly<{ value: string; name: string }>>> =
 	Object.freeze({
@@ -896,17 +897,18 @@ export const claudeAdapter: AcpBackendAdapter = {
 	// #168: the server that answered initialize must be claude-agent-acp at the bundled pin or newer.
 	admitAgent: (answer) =>
 		admitAcpAgent(answer, "claude", ACP_CLAUDE_VERSION_UNSUPPORTED, CLAUDE_ACP_AGENT, "CLAUDE_AGENT_ACP_COMMAND"),
-	// #171 step 7 receipts, re-measured on 0.117.1 for #184 (Claude only): the pin resumes its own sessions, and the attach range is that pin alone. A
+	// #171 step 7 receipts, re-measured on 0.119.2 for #186 (Claude only): the pin resumes its own sessions, and the attach range is that pin alone. A
 	// record an earlier Entwurf build wrote names no last answer and never reaches this judgement (GLG
 	// 2026-11-22). An input of an unanswered prompt may be in the session's history (G2a), so it is
 	// never sent twice.
 	resume: Object.freeze({
 		agent: CLAUDE_ACP_AGENT,
 		// A session the previous pin wrote is resumed, not refused: a version bump alone does not ask for
-		// `/new` (GLG 2026-11-26). `[측정 2026-12-12]` U26, 0.112.0 built and 0.117.1 resumed the same id
-		// and recalled its word (#184 continuity-claude-20261212T184334Z, the raw harness; the product resume
-		// path across this pair is unmeasured). Another version is not measured.
-		upgradesFrom: Object.freeze(["0.112.0"]),
+		// `/new` (GLG 2026-11-26). `[측정 2026-12-27]` U26, 0.117.1 built and 0.119.2 resumed the same id
+		// and recalled its word, on `claude-fable-5-2` (#186 continuity-claude-20261226T232658Z, the raw harness;
+		// pi-upgrade-claude-20261226T232910Z, a session the published 0.81.0 opened, through Pi).
+		// A record keeps the writer that created it, so a session 0.112.0 created stops even if 0.117.1 used it since.
+		upgradesFrom: Object.freeze(["0.117.1"]),
 		unknownDispatch: "skip",
 	}),
 };

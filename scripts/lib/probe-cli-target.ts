@@ -6,8 +6,9 @@
 // "operator override meaning is preserved" in general. Measured facts the
 // narrowing rests on (installed dists, pinned by check-probe-ordering):
 //
-//   - `claudeCliPath()` returns an ambient CLAUDE_CODE_EXECUTABLE VERBATIM —
-//     no resolution, no validation (acp-agent.js:204-207). Only with the env
+//   - `claudeCliPath()` (dist/claude-cli.js) returns an ambient
+//     CLAUDE_CODE_EXECUTABLE VERBATIM — no resolution, no validation, except a
+//     win32 `.cmd`/`.bat`, which 0.119.2 maps or refuses. Only with the env
 //     unset does it resolve the platform native binary to an ABSOLUTE path.
 //   - The SDK picks its launch branch off a pure suffix test: a path ending in
 //     one of SDK_SCRIPT_SUFFIXES is run as `node|bun <path> <flags>`, anything

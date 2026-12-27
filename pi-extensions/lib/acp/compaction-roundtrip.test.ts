@@ -109,8 +109,8 @@ function c2Frames(id: string, summary = SUMMARY) {
 }
 
 function sonnet(): Model<Api> {
-	const row = models.curatedClaudeModels().find((r) => r.id === "claude-sonnet-5-5");
-	if (!row) throw new Error("claude-sonnet-5-5 is not curated");
+	const row = models.curatedClaudeModels().find((r) => r.id === "claude-sonnet-5-6");
+	if (!row) throw new Error("claude-sonnet-5-6 is not curated");
 	return { ...row, api: "entwurf", provider: "entwurf", baseUrl: "" } as Model<Api>;
 }
 

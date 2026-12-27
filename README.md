@@ -73,7 +73,7 @@ This page describes this source and ref; an installed release can differ, see it
 
 Bring your own harnesses, subscriptions and logins. Entwurf installs its own bytes and composes the
 harnesses it finds. It needs Node 24 or newer, Python 3 for `setup`, and whichever harnesses you
-use, already installed and signed in. Ordinary Pi must be on the `>=1.11.0 <1.12` line;
+use, already installed and signed in. Ordinary Pi must be on the `>=1.12.0 <1.13` line;
 [Requirements](./docs/setup-clean-host.md#requirements) lists the other versions and what earlier
 releases used.
 
@@ -171,6 +171,7 @@ upstream SDK's ([Hard Rule 17](./AGENTS.md#hard-rules)).
 the whole session directory (`session.sqlite` with any `-wal`/`-shm`). Reinstalling the older package
 does not restore session data: with the owner stopped, restore the whole backup together with the SDK
 set it came from. Work done since the backup is not in it. What each move changes, and what was not tested:
+[1.11.0 → 1.12.0](./docs/durable-native-support.md#sdk-1120-boundary-186) ·
 [1.10.0 → 1.11.0](./docs/durable-native-support.md#sdk-1110-boundary-185) ·
 [1.8.0 → 1.10.0](./docs/durable-native-support.md#sdk-1100-boundary-184) ·
 [1.7.0 → 1.8.0](./docs/durable-native-support.md#sdk-180-boundary).

@@ -294,19 +294,19 @@ function claudeBackend() {
 		projectSettingsPath: join(RUN, "absent-p.json"),
 	});
 	const carrier = BA.claudeAdapter.loadCarrier({ mcpServerNames: mcpServerNames(config), config });
-	const launch = BA.claudeAdapter.resolveLaunch({ nativeModelId: "claude-sonnet-5-5", config });
+	const launch = BA.claudeAdapter.resolveLaunch({ nativeModelId: "claude-sonnet-5-6", config });
 	const SRC = join(REPO, "pi-extensions/lib/acp/claude-acp-launch.js");
 	return {
 		name: "claude",
 		adapter: BA.claudeAdapter,
-		model: "claude-sonnet-5-5",
+		model: "claude-sonnet-5-6",
 		thinking: "low",
 		thinkingId: "effort",
 		command: launch.command,
 		args: launch.args.map((a) => claudeLauncherArg(a, SRC)),
 		env: { ...process.env, ...BA.claudeAdapter.launchEnvDefaults() },
 		meta: BA.claudeAdapter.buildSessionMeta(
-			{ modelId: "claude-sonnet-5-5", nativeModelId: "claude-sonnet-5-5", config },
+			{ modelId: "claude-sonnet-5-6", nativeModelId: "claude-sonnet-5-6", config },
 			carrier,
 		),
 		stateDir,

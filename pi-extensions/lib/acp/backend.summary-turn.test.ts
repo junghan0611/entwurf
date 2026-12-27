@@ -116,8 +116,8 @@ const PI_TOOLS = ["read", "bash", "edit", "write"].map((name) => ({
 const SUMMARY_BODY = "## Goal\nKeep the summary exactly as the model wrote it.";
 
 function sonnet(): Model<Api> {
-	const row = models.curatedClaudeModels().find((r) => r.id === "claude-sonnet-5-5");
-	if (!row) throw new Error("claude-sonnet-5-5 is not curated");
+	const row = models.curatedClaudeModels().find((r) => r.id === "claude-sonnet-5-6");
+	if (!row) throw new Error("claude-sonnet-5-6 is not curated");
 	return { ...row, api: "entwurf", provider: "entwurf", baseUrl: "" } as Model<Api>;
 }
 
@@ -130,7 +130,7 @@ function conversation(...userTurns: string[]): Message[] {
 			content: [{ type: "text", text: `reply ${i}` }],
 			api: "entwurf",
 			provider: "entwurf",
-			model: "claude-sonnet-5-5",
+			model: "claude-sonnet-5-6",
 			usage: ZERO_USAGE,
 			stopReason: "stop",
 			timestamp: i,

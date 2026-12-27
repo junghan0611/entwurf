@@ -1,5 +1,6 @@
 /**
- * pi-durable storage written by SDK 1.10.0 (schema version 3), opened by the root SDK 1.11 (schema version 3).
+ * pi-durable storage written by SDK 1.10.0 (schema version 3), opened by the root SDK (1.11 when written, 1.12.0 now;
+ * schema version 3).
  *
  * The goldens are logical dumps SDK 1.10.0 wrote through its public API (fixtures/pi-durable-sdk1100, made by its
  * generate.mjs, which ran both SDKs; provenance and every expected reading are in golden.manifest.json). CI never
@@ -61,9 +62,14 @@ interface ScenarioManifest {
 }
 
 const manifest = JSON.parse(fs.readFileSync(path.join(FIXTURE, "golden.manifest.json"), "utf8")) as {
-	forwardSdk: { version: string; distDigest: { files: number; sha256: string } };
 	scenarios: Record<Scenario, ScenarioManifest>;
 };
+
+const rootSdk = (
+	JSON.parse(
+		fs.readFileSync(path.join(import.meta.dirname, "fixtures", "pi-durable-sdk1110", "golden.manifest.json"), "utf8"),
+	) as { forwardSdk: { version: string; distDigest: { files: number; sha256: string } } }
+).forwardSdk;
 
 const sha256 = (data: Buffer | string): string => createHash("sha256").update(data).digest("hex");
 
@@ -177,7 +183,7 @@ function forward(scenario: Scenario, action: Action): Forward {
 	const before = logicalRows(file);
 	const run = spawnSync(
 		process.execPath,
-		[GENERATOR, "--role", "probe", "--sdk", "1110", "--sdk-root", SDK_ROOT, "--db", file, "--action", action],
+		[GENERATOR, "--role", "probe", "--sdk", "1120", "--sdk-root", SDK_ROOT, "--db", file, "--action", action],
 		{ cwd: "/", encoding: "utf8", timeout: 90_000, env: { PATH: process.env.PATH ?? "", HOME: home, TMPDIR: home } },
 	);
 	expect(run.status, run.stderr).toBe(0);
@@ -202,7 +208,7 @@ function forward(scenario: Scenario, action: Action): Forward {
 	};
 }
 
-describe("pi-durable storage SDK 1.10.0 wrote, opened by the root SDK 1.11 (goldens restored from fixtures/pi-durable-sdk1100)", () => {
+describe("pi-durable storage SDK 1.10.0 wrote, opened by the root SDK (goldens restored from fixtures/pi-durable-sdk1100)", () => {
 	beforeAll(() => {
 		sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "pi-durable-sdk1100-migration-"));
 	});
@@ -210,7 +216,7 @@ describe("pi-durable storage SDK 1.10.0 wrote, opened by the root SDK 1.11 (gold
 		fs.rmSync(sandbox, { recursive: true, force: true });
 	});
 
-	it("[QK:PI-DURABLE-SDK1100-MIGRATION-INPUTS] each dump is the one the manifest names and restores to what SDK 1.10.0 stored; the root SDK is the 1.11.0 the goldens were read with", () => {
+	it("[QK:PI-DURABLE-SDK1100-MIGRATION-INPUTS] each dump is the one the manifest names and restores to what SDK 1.10.0 stored; the root SDK is the one the sdk1110 goldens were read forward with", () => {
 		for (const scenario of ["close", "kill"] as const) {
 			const entry = manifest.scenarios[scenario];
 			expect(sha256(fs.readFileSync(path.join(FIXTURE, entry.file))), scenario).toBe(entry.sha256);
@@ -219,8 +225,8 @@ describe("pi-durable storage SDK 1.10.0 wrote, opened by the root SDK 1.11 (gold
 			expect(indexedStrings(file), scenario).toEqual(entry.indexed);
 		}
 		const root = JSON.parse(fs.readFileSync(path.join(SDK_ROOT, "package.json"), "utf8")) as { version: string };
-		expect(root.version).toBe(manifest.forwardSdk.version);
-		expect(distDigest(SDK_ROOT)).toEqual(manifest.forwardSdk.distDigest);
+		expect(root.version).toBe(rootSdk.version);
+		expect(distDigest(SDK_ROOT)).toEqual(rootSdk.distDigest);
 	});
 
 	it("[QK:PI-DURABLE-SDK1100-MIGRATION-READ] an open that only reads stores no new document or task version, a closed and a killed writer alike", () => {

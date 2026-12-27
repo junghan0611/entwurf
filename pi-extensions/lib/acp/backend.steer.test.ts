@@ -75,8 +75,8 @@ const MEASURED_INITIALIZE_META = { steering: { supported: true } };
 const CELL_A_INJECTED = { outcome: "injected" };
 
 function sonnet(): Model<Api> {
-	const row = models.curatedClaudeModels().find((r) => r.id === "claude-sonnet-5-5");
-	if (!row) throw new Error("claude-sonnet-5-5 is not curated");
+	const row = models.curatedClaudeModels().find((r) => r.id === "claude-sonnet-5-6");
+	if (!row) throw new Error("claude-sonnet-5-6 is not curated");
 	return { ...row, api: "entwurf", provider: "entwurf", baseUrl: "" } as Model<Api>;
 }
 
@@ -102,7 +102,7 @@ function withEarlierTurns<M>(sessionId: string | undefined, input: string, now: 
 				content: [{ type: "text", text: "ok" }],
 				api: "entwurf",
 				provider: "entwurf",
-				model: "claude-sonnet-5-5",
+				model: "claude-sonnet-5-6",
 				usage: {
 					input: 0,
 					output: 0,

@@ -141,7 +141,7 @@ describe("the tmux rail's bytes did not move when the code did", () => {
 		}
 		// A model agy offers but this rail does not register, a native id and a suffixed id keep the
 		// pi table here and are refused at the dispatch root, so none can launch misnamed.
-		for (const model of ["entwurf/agy-claude-opus-5-5", "entwurf/gemini-4-argon", "entwurf/agy-gemini-4-argon:high"]) {
+		for (const model of ["entwurf/agy-claude-opus-5-6", "entwurf/gemini-4-argon", "entwurf/agy-gemini-4-argon:high"]) {
 			expect(freshCallToolDialect("pi", model)).toBe("pi");
 			expect(isUncuratedEntwurfPiModel("pi", model)).toBe(true);
 		}
@@ -157,7 +157,7 @@ describe("the tmux rail's bytes did not move when the code did", () => {
 		// `mcp__entwurf-bridge__*` while its framing named Pi's `mcp__entwurf_bridge__*`.
 		const framing = (backend: (typeof FRESH_CALL_BACKENDS)[number], model: string) =>
 			composeFreshCallFraming({ backend, model, callerGardenId: GID, nonce: NONCE, openingLine: "X" }).join("\n");
-		for (const model of ["entwurf/claude-opus-5-5", "entwurf/claude-sonnet-5-5", " entwurf/claude-fable-5-2 "]) {
+		for (const model of ["entwurf/claude-opus-5-6", "entwurf/claude-sonnet-5-6", " entwurf/claude-fable-5-2 "]) {
 			expect(freshCallToolDialect("pi", model)).toBe("claude-code");
 			const text = framing("pi", model);
 			expect(text).toContain(FRESH_CALL_CALLBACK_TOOL["claude-code"]);
@@ -170,10 +170,10 @@ describe("the tmux rail's bytes did not move when the code did", () => {
 		// The retired Cortex ID is separately refused by admission before this framing can launch.
 		for (const model of [
 			"openai-codex/gpt-5.6",
-			"anthropic/claude-opus-5-5",
+			"anthropic/claude-opus-5-6",
 			"entwurf/cortex-claude-opus-5",
 			"entwurf/claude-opus-5",
-			"claude-opus-5-5",
+			"claude-opus-5-6",
 		]) {
 			expect(freshCallToolDialect("pi", model)).toBe("pi");
 			expect(framing("pi", model)).toContain(FRESH_CALL_CALLBACK_TOOL.pi);
@@ -181,7 +181,7 @@ describe("the tmux rail's bytes did not move when the code did", () => {
 		expect(isUncuratedEntwurfPiModel("pi", "entwurf/cortex-claude-opus-5")).toBe(true);
 		// Suffixed or fuzzy ACP ids keep the pi table here AND are refused at the dispatch root (#128),
 		// so no launch can reach this leaf with an ACP Claude child it would misname.
-		for (const model of ["entwurf/claude-opus-5-5:high", "entwurf/opus"]) {
+		for (const model of ["entwurf/claude-opus-5-6:high", "entwurf/opus"]) {
 			expect(freshCallToolDialect("pi", model)).toBe("pi");
 			expect(isUncuratedEntwurfPiModel("pi", model)).toBe(true);
 		}
@@ -189,7 +189,7 @@ describe("the tmux rail's bytes did not move when the code did", () => {
 		expect(
 			buildFreshCallPrompt({
 				backend: "pi",
-				model: "entwurf/claude-opus-5-5",
+				model: "entwurf/claude-opus-5-6",
 				task: TASK,
 				callerGardenId: GID,
 				nonce: NONCE,
@@ -198,7 +198,7 @@ describe("the tmux rail's bytes did not move when the code did", () => {
 		// The model never moves another backend's dialect.
 		for (const backend of FRESH_CALL_BACKENDS) {
 			if (backend === "pi") continue;
-			expect(freshCallToolDialect(backend, "entwurf/claude-opus-5-5")).toBe(backend);
+			expect(freshCallToolDialect(backend, "entwurf/claude-opus-5-6")).toBe(backend);
 		}
 	});
 

@@ -4,6 +4,20 @@ All notable changes to this project will be documented here. Format follows [Kee
 
 ## Unreleased
 
+### Upgrade
+
+This release moves Entwurf's bundled Pi SDK set from 1.11.0 to 1.12.0. If you use ordinary Pi with Entwurf, move it to the Pi 1.12 line (`>=1.12.0 <1.13`); standalone pi-durable uses the bundled SDK.
+
+- **Back up durable sessions before the first 1.12.0 open.** Close each owner, confirm it has exited, and copy the whole session directory (`session.sqlite` with any `-wal`/`-shm`). Going back after 1.12.0 finished a new turn was not tested; restore the whole backup with the SDK set it came from. See the [SDK 1.12.0 boundary](docs/durable-native-support.md#sdk-1120-boundary-186).
+- **Claude ACP conversations on Opus 5.5 or Sonnet 5.5 do not continue.** `entwurf/claude-opus-5-5` and `entwurf/claude-sonnet-5-5` are gone; choose `entwurf/claude-opus-5-6` or `entwurf/claude-sonnet-5-6` and start with `/new`. The stop such a session shows still says to switch back to the model it started with, which this release no longer offers.
+- **Fable 5.2 conversations continue** when 0.80.0 or 0.81.0 created them (both ship the same Claude adapter; measured with one 0.81.0 session). One created by 0.77.0 or earlier stops and needs `/new`, even if a later release continued it.
+- This is about the `entwurf` ACP provider only. Native Claude Code siblings keep whatever model Claude Code runs.
+
+### Changed
+
+- **Opus 5.6 and Sonnet 5.6 over the Claude ACP provider (#186).** They replace the 5.5 rows; Opus 5.6 is the first registered row and Fable 5.2 stays. claude-agent-acp moves from 0.117.1 to 0.119.2, with ACP SDK 2.15.0 and claude-agent-sdk 0.3.355. Each of the three models was measured once with real turns on Pi 1.12.0: birth, reuse, a cancel, a compaction, quit and resume with recall.
+- **Pi SDK 1.12.0 (#186).** The exact SDK set moves from 1.11.0 to 1.12.0; pi-images stays 0.1.1. The host floor becomes `>=1.12.0 <1.13`; install pins, the Windows and WSL `PI_INTEGRITY` pairs and the version anchors move with it. No release-age exclude is added. The durable schema and definition versions do not change; new sdk1110 goldens cover closed and killed 1.11.0 sessions opened by 1.12.0.
+
 ### Fixed
 
 - **`doctor-meta-bridge` no longer fails a healthy host because `/tmp` is not a trusted folder (#185).** Claude Code skips the connection check in an untrusted folder and prints `Not checked (folder not trusted…)`; the doctor read that as missing USER-scope wiring and exited 1. It is now a named warning that the connection was not measured there; the ownership and delivery sections still judge the live entry. A wrong scope or a connection Claude checked and failed stays a failure, and only the `Scope` and `Status` rows decide it, no longer any matching text in the output. That also closes a false green: Claude Code's `! Connected · tools fetch failed` used to read as reachable and is now a failure. Reported from a consumer install of 0.80.0 and 0.81.0 on a second host.

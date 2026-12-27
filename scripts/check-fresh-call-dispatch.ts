@@ -149,7 +149,7 @@ async function main(): Promise<void> {
 		const herdrRetired = await dispatchFreshCall(pi("entwurf/claude-sonnet-5"), HERDR_ENV, herdrSpawn.spawn);
 		const tmuxRetired = await dispatchFreshCall(pi(" entwurf/claude-opus-5 "), {}, recordingSpawn().spawn);
 		const current = recordingSpawn();
-		const herdrCurrent = await dispatchFreshCall(pi("entwurf/claude-opus-5-5"), HERDR_ENV, current.spawn);
+		const herdrCurrent = await dispatchFreshCall(pi("entwurf/claude-opus-5-6"), HERDR_ENV, current.spawn);
 		const cortexSpawn = recordingSpawn();
 		const cortex = await dispatchFreshCall(pi("entwurf/cortex-claude-sonnet-5"), {}, cortexSpawn.spawn);
 		const cortexHerdrSpawn = recordingSpawn();

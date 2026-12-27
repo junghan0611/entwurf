@@ -8,15 +8,15 @@
 			"subject": "pi-extensions/lib/acp/model-ids.js",
 			"find": [
 				"export const SUPPORTED_ANTHROPIC_MODEL_IDS = /** @type {const} */ ([",
-				"\t\"claude-sonnet-5-5\",",
-				"\t\"claude-opus-5-5\",",
+				"\t\"claude-sonnet-5-6\",",
+				"\t\"claude-opus-5-6\",",
 				"\t\"claude-fable-5-2\",",
 				"]);"
 			],
 			"replace": [
 				"export const SUPPORTED_ANTHROPIC_MODEL_IDS = /** @type {const} */ ([",
-				"\t\"claude-sonnet-5-5\",",
-				"\t\"claude-opus-5-5\",",
+				"\t\"claude-sonnet-5-6\",",
+				"\t\"claude-opus-5-6\",",
 				"]);"
 			],
 			"gate": ["bash", "run.sh", "check-acp-provider-surface"],

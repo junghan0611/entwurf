@@ -26,7 +26,7 @@ function answer(responseId: string, totalTokens: number, stopReason: "stop" | "e
 		content: [{ type: "text", text: "ok" }],
 		api: "entwurf",
 		provider: "entwurf",
-		model: "claude-sonnet-5-5",
+		model: "claude-sonnet-5-6",
 		usage: {
 			input: 0,
 			output: 0,

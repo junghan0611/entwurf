@@ -13,7 +13,7 @@ import { CLAUDE_CRED, mt, REAL_CLAUDE, REAL_GEMINI, REPO, RUN, TOKEN } from "./c
 
 export const backend = process.argv[3] === "agy" ? "agy" : "claude";
 export const MODEL =
-	process.env.ENTWURF_RAW_PI_MODEL || (backend === "agy" ? "agy-gemini-3.8-flash" : "claude-sonnet-5-5");
+	process.env.ENTWURF_RAW_PI_MODEL || (backend === "agy" ? "agy-gemini-3.8-flash" : "claude-sonnet-5-6");
 const HOME = process.env.HOME;
 export const AGENT = process.env.PI_CODING_AGENT_DIR;
 const WORK = join(RUN, "work");

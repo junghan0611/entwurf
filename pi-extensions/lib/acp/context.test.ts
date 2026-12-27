@@ -31,7 +31,7 @@ function assistant(stopReason: AssistantMessage["stopReason"], content: Assistan
 		content,
 		api: "entwurf",
 		provider: "entwurf",
-		model: "claude-opus-5-5",
+		model: "claude-opus-5-6",
 		usage: ZERO_USAGE,
 		stopReason,
 		timestamp: 1,

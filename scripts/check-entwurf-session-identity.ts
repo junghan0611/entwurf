@@ -228,8 +228,8 @@ try {
 	const fileMM = write(
 		idMM,
 		session3(idMM, "/identity/mm") +
-			mc3("m1", null, "entwurf", "claude-opus-5-5") +
-			mc3("m2", "m1", "entwurf", "claude-sonnet-5-5"),
+			mc3("m1", null, "entwurf", "claude-opus-5-6") +
+			mc3("m2", "m1", "entwurf", "claude-sonnet-5-6"),
 	);
 	refuses(
 		() => readSessionIdentity(fileMM),

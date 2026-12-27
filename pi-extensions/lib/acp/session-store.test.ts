@@ -473,8 +473,8 @@ describe("a stored session a build before #176 opened under mcp__* (GLG 2026-11-
 		over: { appendSystemPrompt?: string; mcpServersHash?: string } = {},
 	) => ({
 		backend: "claude",
-		modelId: "claude-sonnet-5-5",
-		nativeModelId: "claude-sonnet-5-5",
+		modelId: "claude-sonnet-5-6",
+		nativeModelId: "claude-sonnet-5-6",
 		appendSystemPrompt: over.appendSystemPrompt ?? "carrier",
 		mcpServersHash: over.mcpServersHash ?? "servers",
 		settingSources: [],
