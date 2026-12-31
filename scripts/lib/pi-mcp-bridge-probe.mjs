@@ -12,7 +12,8 @@
 // decides. The only thing it reads beyond Pi's own answers is /proc (children of THIS process).
 //
 // Usage: node pi-mcp-bridge-probe.mjs <repoRoot> <cwd>
-import { readdirSync, readFileSync, readlinkSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, readlinkSync } from "node:fs";
+import { createServer } from "node:net";
 import { join } from "node:path";
 import { fauxAssistantMessage, fauxProvider, fauxText, fauxToolCall, getCurrentTools } from "@earendil-works/pi-ai";
 import {
@@ -23,6 +24,9 @@ import {
 	ModelRuntime,
 	SessionManager,
 } from "@earendil-works/pi-coding-agent";
+
+import { controlSocketPathIn, defaultControlSocketDir } from "../../pi-extensions/lib/control-socket-path.js";
+import { upsertMetaSession } from "../../pi-extensions/lib/meta-session.ts";
 
 const [repo, cwd] = process.argv.slice(2);
 const agentDir = process.env.PI_CODING_AGENT_DIR;
@@ -69,7 +73,34 @@ function children() {
 	return kids;
 }
 
-const faux = fauxProvider();
+// The receiver of the send made after the model switch (#190): a second pi record whose control socket
+// this process answers itself, so the sender label is read off the wire and not from the sender.
+const receiver = { gardenId: null, lines: [] };
+const listen = () => {
+	receiver.gardenId = upsertMetaSession({
+		input: { backend: "pi", nativeSessionId: "01900000-0000-7000-8000-000000000190", cwd, model: "gate/receiver" },
+		dir: join(agentDir, "meta-sessions"),
+	}).record.gardenId;
+	const server = createServer((socket) => {
+		let text = "";
+		socket.on("error", () => {});
+		socket.on("data", (chunk) => {
+			text += chunk;
+			for (let at = text.indexOf("\n"); at >= 0; at = text.indexOf("\n")) {
+				const line = text.slice(0, at);
+				text = text.slice(at + 1);
+				receiver.lines.push(line);
+				const { type, id } = JSON.parse(line);
+				socket.write(`${JSON.stringify({ type: "response", command: type, success: true, data: {}, id })}\n`);
+			}
+		});
+	});
+	const dir = defaultControlSocketDir(process.env.HOME);
+	mkdirSync(dir, { recursive: true });
+	return new Promise((resolve) => server.listen(controlSocketPathIn(dir, receiver.gardenId), resolve));
+};
+
+const faux = fauxProvider({ models: [{ id: "model-a" }, { id: "model-b" }] });
 const callSelf = (ctx) => {
 	out.declaredPerCall.push(getCurrentTools(ctx.messages).map((t) => t.name));
 	return fauxAssistantMessage(
@@ -82,6 +113,18 @@ const callSelf = (ctx) => {
 faux.setResponses([
 	callSelf,
 	fauxAssistantMessage([fauxText("s1 done")]),
+	(ctx) => {
+		const asked = callSelf(ctx);
+		asked.content.push(
+			fauxToolCall(
+				"mcp__entwurf_bridge__entwurf_v2",
+				{ target: receiver.gardenId, intent: "fire-and-forget", message: "after the switch" },
+				{ id: "pmb-send" },
+			),
+		);
+		return asked;
+	},
+	fauxAssistantMessage([fauxText("s1 switched done")]),
 	callSelf,
 	fauxAssistantMessage([fauxText("s2 done")]),
 ]);
@@ -119,6 +162,9 @@ try {
 		sessionManager: SessionManager.create(cwd),
 	});
 
+	// Bound once per session: binding again fires session_start, which registers a fresh child and would
+	// hide a label that only a respawn refreshes.
+	let bound = null;
 	async function turn(tag) {
 		const session = runtime.session;
 		const unsubscribe = session.subscribe((ev) => {
@@ -131,10 +177,13 @@ try {
 			}
 		});
 		try {
-			await session.bindExtensions({
-				mode: "rpc",
-				onError: (e) => out.errors.push(`${tag} ${e.event ?? ""}: ${e.error}`),
-			});
+			if (bound !== session) {
+				await session.bindExtensions({
+					mode: "rpc",
+					onError: (e) => out.errors.push(`${tag} ${e.event ?? ""}: ${e.error}`),
+				});
+				bound = session;
+			}
 			await session.prompt(`probe ${tag}`);
 		} catch (err) {
 			out.errors.push(`${tag} prompt: ${err instanceof Error ? err.message : String(err)}`);
@@ -147,6 +196,10 @@ try {
 	const native1 = await turn("s1");
 	const s1Children = children();
 	out.phases.s1 = { native: native1, children: s1Children };
+	await listen();
+	await runtime.session.setModel(faux.getModel("model-b"));
+	await turn("s1b");
+	out.phases.switched = { children: children(), received: receiver.lines };
 	out.phases.newSession = await runtime.newSession();
 	out.phases.afterNew = {
 		parentAlive: proc(process.pid) !== null,

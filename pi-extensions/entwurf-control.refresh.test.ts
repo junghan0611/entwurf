@@ -22,6 +22,14 @@ interface HarnessOut {
 	errors: string[];
 	bridgeMissing: number;
 	gardenId: string | null;
+	modelSwitch: {
+		switched: { record: string | null; env: string | null };
+		quick: { record: string | null; env: string | null };
+		gardenId: string | null;
+		records: number;
+		lines: string[];
+	};
+	unbornSwitch: { recordUnchanged: boolean; env: string | null };
 	readsEventSession: { n1Records: number; n0Transcript: string | null };
 	lockBusy: { elapsedMs: number; lines: string[]; recordUnchanged: boolean };
 	afterShutdownStatus: string[];
@@ -75,6 +83,21 @@ describe("the turn_end refresh (#151 b1)", () => {
 		expect(out.otherFailure).toHaveLength(1);
 		expect(out.otherFailure[0]).toMatch(/^\[entwurf-control\] meta-record refresh failed: /);
 		expect(out.otherFailure[0]).not.toMatch(/lock busy/);
+	});
+
+	it("[QK:PI-MODEL-SWITCH-RECORDED] a model switched mid-session is in the record and the carrier env before any turn ends, under the same garden id", () => {
+		expect(out.modelSwitch.switched).toEqual({ record: "gate-b/switched", env: "gate-b/switched" });
+		expect(out.modelSwitch.gardenId).toBe(out.gardenId);
+		expect(out.modelSwitch.records).toBe(1);
+	});
+
+	it("of two switches in a row the later one is what stays recorded, and neither is skipped on the other's lock", () => {
+		expect(out.modelSwitch.quick).toEqual({ record: "gate-b/quick-2", env: "gate-b/quick-2" });
+		expect(out.modelSwitch.lines).toEqual([]);
+	});
+
+	it("[QK:PI-MODEL-SWITCH-NO-ADDRESS-NO-WRITE] a switch in a session that holds no garden address writes no record and exports no carrier", () => {
+		expect(out.unbornSwitch).toEqual({ recordUnchanged: true, env: null });
 	});
 
 	it("[QK:RENEW-B1-REFRESH-STALE-WRITES-NO-STATE] a refresh still waiting at session_shutdown writes no status for the session that left", () => {

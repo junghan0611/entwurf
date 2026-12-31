@@ -1928,6 +1928,28 @@
 			"timeoutSeconds": 600,
 			"signature": "[QK:PIOWN-RENEW-TOLERANT]",
 			"signatureSource": "pi-extensions/lib/renew-transition.test.ts"
+		},
+		{
+			"claim": "PI-MODEL-SWITCH-RECORDED",
+			"title": "a model switch waits for turn_end to reach the record, so the first turn on the new model is sent under the old one",
+			"subject": "pi-extensions/entwurf-control.ts",
+			"find": ["\t\tawait refreshRecord(ctx, \"model_select refresh\");"],
+			"replace": [""],
+			"gate": ["bash", "run.sh", "check-renew-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:PI-MODEL-SWITCH-RECORDED]",
+			"signatureSource": "pi-extensions/entwurf-control.refresh.test.ts"
+		},
+		{
+			"claim": "PI-MODEL-SWITCH-NO-ADDRESS-NO-WRITE",
+			"title": "a model switch in a session without an address refreshes anyway and gives it one",
+			"subject": "pi-extensions/entwurf-control.ts",
+			"find": ["\t\tif (pi.getFlag(ENTWURF_FLAG) !== true || residentGardenId === null) return;"],
+			"replace": ["\t\tif (pi.getFlag(ENTWURF_FLAG) !== true) return;"],
+			"gate": ["bash", "run.sh", "check-renew-beside"],
+			"timeoutSeconds": 600,
+			"signature": "[QK:PI-MODEL-SWITCH-NO-ADDRESS-NO-WRITE]",
+			"signatureSource": "pi-extensions/entwurf-control.refresh.test.ts"
 		}
 	]
 }

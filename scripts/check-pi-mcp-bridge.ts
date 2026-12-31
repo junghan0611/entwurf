@@ -30,6 +30,9 @@
  *                        Pi's own node; its PI_SESSION_ID is the gardenId of the record for this
  *                        native session, and `entwurf_self` answered from that child names the same
  *                        id and the session's cwd, which is also the child's kernel cwd.
+ *   CURRENT-MODEL        after setModel in session 1 (#190) the SAME child, still carrying the startup
+ *                        PI_AGENT_ID, answers entwurf_self and sends entwurf_v2 with the new model; the
+ *                        label is read from the record file and from the bytes a receiving socket got.
  * Then, not a QK claim — VENDOR CONFORMANCE of `runtime.newSession()` (reason "new", the CLI /new
  * contract): the old child is gone, the parent lives, the new session has its own record and a new
  * child carrying it, and the old record is preserved. These are Pi's lifecycle facts, observed; there
@@ -79,6 +82,7 @@ interface ProbeOut {
 	execPath: string;
 	phases: {
 		s1?: { native: string; children: Child[] };
+		switched?: { children: Child[]; received: string[] };
 		newSession?: { cancelled: boolean };
 		afterNew?: {
 			parentAlive: boolean;
@@ -98,6 +102,7 @@ interface RecordFile {
 	nativeSessionId: string;
 	backend: string;
 	cwd?: string;
+	model?: string | null;
 }
 
 if (!fs.existsSync(ENTRY)) {
@@ -129,11 +134,16 @@ function sessionFilesFor(nativeSessionId: string): string[] {
 	if (!fs.existsSync(dir)) return [];
 	return (fs.readdirSync(dir, { recursive: true }) as string[]).filter((f) => f.endsWith(`_${nativeSessionId}.jsonl`));
 }
-function selfAnswer(out: ProbeOut, tag: string): { sessionId: string | null; cwd: string | null; raw: string } {
+function selfAnswer(
+	out: ProbeOut,
+	tag: string,
+): { sessionId: string | null; cwd: string | null; agentId: string | null; raw: string } {
 	const hit = out.toolResults.filter((r) => r.tag === tag && r.toolName === `${PREFIX}entwurf_self`);
-	if (hit.length !== 1 || hit[0].isError) return { sessionId: null, cwd: null, raw: JSON.stringify(hit) };
+	if (hit.length !== 1 || hit[0].isError)
+		return { sessionId: null, cwd: null, agentId: null, raw: JSON.stringify(hit) };
 	return {
 		sessionId: /^sessionId:\s+(\S+)$/m.exec(hit[0].text)?.[1] ?? null,
+		agentId: /^agentId:\s+(\S+)$/m.exec(hit[0].text)?.[1] ?? null,
 		cwd: /^cwd:\s+(.+)$/m.exec(hit[0].text)?.[1]?.trim() ?? null,
 		raw: hit[0].text,
 	};
@@ -168,12 +178,16 @@ try {
 	assert.ok(last !== undefined && last.startsWith("{"), `probe printed no JSON report\n${run.stdout}\n${run.stderr}`);
 	const out = JSON.parse(last) as ProbeOut;
 	assert.deepEqual(out.errors, [], `probe reported errors:\n${out.errors.join("\n")}\n${run.stderr}`);
-	assert.equal(out.fauxCalls, 4, `faux model: expected 4 calls (tool call + terminal, twice), got ${out.fauxCalls}`);
+	assert.equal(
+		out.fauxCalls,
+		6,
+		`faux model: expected 6 calls (tool call + terminal, three times), got ${out.fauxCalls}`,
+	);
 	assert.equal(out.fauxPending, 0, `faux model: ${out.fauxPending} scripted responses were never consumed`);
 	assert.equal(
 		out.declaredPerCall.length,
-		2,
-		`faux model saw ${out.declaredPerCall.length} tool-calling turns, expected 2`,
+		3,
+		`faux model saw ${out.declaredPerCall.length} tool-calling turns, expected 3`,
 	);
 
 	// --- DECLARED-SURFACE ---
@@ -208,6 +222,25 @@ try {
 		`[QK:PI-MCP-BRIDGE-SAME-CHILD-IDENTITY] session 1: one pi record and one Pi session file for native ${s1.native}; exactly one child running [pi's node, compiled entry]; child PI_SESSION_ID = record gardenId = entwurf_self sessionId; self cwd = child cwd = session cwd ${cwd} — got records=${JSON.stringify(r1)} sessionFiles=${JSON.stringify(sessionFilesFor(s1.native))} children=${JSON.stringify(kid1)} self=${JSON.stringify(self1)}`,
 	);
 	const g1 = r1[0].gardenId;
+
+	// --- CURRENT-MODEL (session 1, model switched in place, #190) ---
+	const switched = out.phases.switched;
+	const selfB = selfAnswer(out, "s1b");
+	const wire = (switched?.received ?? []).filter((line) => line.includes("after the switch"));
+	assert.ok(
+		self1.agentId === "faux/model-a" &&
+			switched?.children.length === 1 &&
+			switched.children[0].pid === kid1[0].pid &&
+			switched.children[0].env.PI_AGENT_ID === "faux/model-a" &&
+			r1[0].model === "faux/model-b" &&
+			selfB.sessionId === g1 &&
+			selfB.agentId === "faux/model-b" &&
+			wire.length === 1 &&
+			wire[0].includes("faux/model-b") &&
+			!wire[0].includes("faux/model-a") &&
+			wire[0].includes(g1),
+		`[QK:PI-MCP-BRIDGE-CURRENT-MODEL] a model switched in the live session is the label its record, entwurf_self and a receiver's wire envelope all give, from the SAME bridge child still carrying the startup label, under the same garden id — got record=${r1[0].model} before=${self1.agentId} self=${JSON.stringify(selfB)} children=${JSON.stringify(switched?.children)} wire=${JSON.stringify(switched?.received)}`,
+	);
 
 	// --- vendor conformance: runtime.newSession() (not a QK claim; see header) ---
 	const after = out.phases.afterNew;
@@ -245,7 +278,7 @@ try {
 	assert.equal(recordsFor(s1.native)[0].gardenId, g1, "newSession: the session-1 record keeps its gardenId");
 
 	console.log(
-		`check-pi-mcp-bridge: PASS (${elapsed}ms) — declared ${expectedDeclared.length} verbs ×2 turns; s1 ${g1} child ${kid1[0].pid}; new → s2 ${r2[0].gardenId} child ${s2.children[0].pid}; s1 record preserved`,
+		`check-pi-mcp-bridge: PASS (${elapsed}ms) — declared ${expectedDeclared.length} verbs ×3 turns; s1 ${g1} child ${kid1[0].pid}; new → s2 ${r2[0].gardenId} child ${s2.children[0].pid}; s1 record preserved`,
 	);
 } finally {
 	fs.rmSync(root, { recursive: true, force: true });

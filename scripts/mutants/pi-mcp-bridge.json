@@ -31,6 +31,18 @@
 			"signature": "[QK:PI-MCP-BRIDGE-SAME-CHILD-IDENTITY]",
 			"signatureSource": "scripts/check-pi-mcp-bridge.ts",
 			"build": { "argv": ["bash", "scripts/build-bridge.sh"], "output": "mcp/entwurf-bridge/dist" }
+		},
+		{
+			"claim": "PI-MCP-BRIDGE-CURRENT-MODEL",
+			"title": "the sender label is the model this bridge child was spawned with, so a live model switch never reaches a receiver",
+			"subject": "mcp/entwurf-bridge/src/index.ts",
+			"find": ["\treturn { ...envelope, agentId: identity.model || \"pi/unknown-model\" };"],
+			"replace": ["\treturn envelope;"],
+			"gate": ["bash", "run.sh", "check-pi-mcp-bridge"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:PI-MCP-BRIDGE-CURRENT-MODEL]",
+			"signatureSource": "scripts/check-pi-mcp-bridge.ts",
+			"build": { "argv": ["bash", "scripts/build-bridge.sh"], "output": "mcp/entwurf-bridge/dist" }
 		}
 	]
 }

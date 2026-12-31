@@ -402,6 +402,12 @@ async function resolveAuthoritativeSender(
  * its own cause; a record of another backend throws here. None of it falls back to another rail
  * or to anonymous. Socket presence stays what it was: replyability, never admission.
  *
+ * The LABEL comes from the record too (#190). `PI_AGENT_ID` is what this child was spawned with, and
+ * Pi keeps one child across model switches; entwurf-control writes the switched model to the record,
+ * the same place `entwurf peer-facts` reads. So it is the model last RECORDED: a switch whose refresh
+ * was skipped shows here after a later one. A record that names none is labelled as unknown, never with
+ * the spawn value, which would pass off the starting model as the current one.
+ *
  * What it does NOT prove: that a trusted host which deliberately exports ANOTHER real pi
  * citizen's id is that citizen. Carrier integrity below the record is the host's.
  */
@@ -413,7 +419,7 @@ function requirePiSenderRecord(envelope: SenderEnvelope): SenderEnvelope {
 				"the pi-session carrier must name the record this pi session was born with",
 		);
 	}
-	return envelope;
+	return { ...envelope, agentId: identity.model || "pi/unknown-model" };
 }
 
 // Async only when the selected sender rides native-push: replyability is the adapter's live fact.

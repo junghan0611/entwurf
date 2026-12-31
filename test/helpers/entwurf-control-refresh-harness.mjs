@@ -94,6 +94,25 @@ await run("session_start", { type: "session_start", reason: "startup" });
 const gardenId = recordOf(N0)?.record.gardenId ?? null;
 out.gardenId = gardenId;
 
+// 0. A model switched mid-session (#190): the record and the carrier env name the new one at once, on
+//    the same garden and before any turn ends; of two quick switches the later one stays.
+const modelSelect = (id) => {
+	ctx.model = { provider: "gate-b", id };
+	return start("model_select", { type: "model_select", model: ctx.model, source: "set" });
+};
+const modelNow = () => ({ record: recordOf(N0)?.record.model ?? null, env: process.env.PI_AGENT_ID ?? null });
+const linesBeforeSwitch = stderrLines.length;
+await settle("model_select", modelSelect("switched"));
+const switched = modelNow();
+await settle("model_select", [...modelSelect("quick-1"), ...modelSelect("quick-2")]);
+out.modelSwitch = {
+	switched,
+	quick: modelNow(),
+	gardenId: recordOf(N0)?.record.gardenId ?? null,
+	records: records().length,
+	lines: stderrLines.slice(linesBeforeSwitch).filter((l) => l.startsWith("[entwurf-control]")),
+};
+
 // 1. A refresh whose session is replaced while it waits: the handler's synchronous prefix sees N0,
 //    everything after its first wait would see N1.
 liveFile = fileN0;
@@ -135,6 +154,14 @@ await settle("turn_end", waiting);
 await settle("session_shutdown", shutdown);
 const mark = statusLog.indexOf("<<shutdown>>");
 out.afterShutdownStatus = statusLog.slice(mark + 1).filter((v) => v !== null);
+
+// 3b. With no address held, a model switch mints none and exports no carrier.
+const beforeUnborn = readFileSync(recordOf(N0).file);
+await settle("model_select", modelSelect("no-address"));
+out.unbornSwitch = {
+	recordUnchanged: readFileSync(recordOf(N0).file).equals(beforeUnborn),
+	env: process.env.PI_SESSION_ID ?? process.env.PI_AGENT_ID ?? null,
+};
 
 // 4. Any other refresh failure is reported as that failure, not as the busy skip.
 await run("session_start", { type: "session_start", reason: "startup" });

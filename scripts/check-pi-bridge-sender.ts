@@ -35,9 +35,9 @@ const home = path.join(tmp, "home");
 const sessionsDir = path.join(tmp, "meta-sessions");
 fs.mkdirSync(home, { recursive: true });
 
-function born(backend: "pi" | "claude-code", nativeSessionId: string): string {
+function born(backend: "pi" | "claude-code", nativeSessionId: string, model: string | null = "gate/model"): string {
 	return upsertMetaSession({
-		input: { backend, nativeSessionId, cwd: "/gate/pi-bridge-sender", model: "gate/model" },
+		input: { backend, nativeSessionId, cwd: "/gate/pi-bridge-sender", ...(model === null ? {} : { model }) },
 		dir: sessionsDir,
 	}).record.gardenId;
 }
@@ -112,6 +112,12 @@ try {
 	assert.ok(
 		foreign.isError && /names a claude-code record, not a pi citizen/.test(foreign.text),
 		`[QK:PI-BRIDGE-SENDER-BACKEND-REFUSED] a PI_SESSION_ID naming another backend's record refuses by name (got: ${foreign.text})`,
+	);
+
+	const unlabelled = await selfAs(born("pi", "01900000-0000-7000-8000-00000000a003", null));
+	assert.ok(
+		/^agentId:\s+gate\/model$/m.test(self.text) && /^agentId:\s+pi\/unknown-model$/m.test(unlabelled.text),
+		`[QK:PI-BRIDGE-SENDER-LABEL-UNKNOWN] the label is the record's model, and a record that names none is labelled unknown; the model the child was spawned with is neither (#190) (got: ${self.text} / ${unlabelled.text})`,
 	);
 
 	const brokenId = born("pi", "01900000-0000-7000-8000-00000000a002");

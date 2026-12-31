@@ -12,6 +12,10 @@ All notable changes to this project will be documented here. Format follows [Kee
 
 - **Native Claude Code: Entwurf stops denying `Monitor`, `TaskOutput` and `TaskStop`.** `entwurf setup` no longer adds them to `permissions.deny` in Claude Code's user settings (`~/.claude/settings.json` by default), and the next setup removes the ones its own install record says an earlier Entwurf added. A denial that was already there before Entwurf stays; remove it by hand if you want the tool. `Agent` and the rest of the list are unchanged, and so is the four-tool Claude ACP surface.
 
+### Fixed
+
+- **Pi: new messages show the model you switched to, not the starting model (#190).** Restart running Pi sessions once to pick up the fix. Switching models updates the label used by `entwurf_self`, outgoing messages and `entwurf peer-facts`, without changing the garden ID. If the update cannot be saved, the last recorded label stays until a later turn successfully saves it. With no recorded model, `entwurf_self` and outgoing messages say `pi/unknown-model`, and the record's model stays empty. Measured once with a real Pi session switching from Terra to Sol.
+
 ## 0.82.0 — 2026-12-27
 
 ### Upgrade

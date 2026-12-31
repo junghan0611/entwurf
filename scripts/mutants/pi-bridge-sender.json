@@ -49,6 +49,17 @@
 			"timeoutSeconds": 60,
 			"signature": "[QK:PI-BRIDGE-SENDER-UNREADABLE-CAUSE]",
 			"signatureSource": "scripts/check-pi-bridge-sender.ts"
+		},
+		{
+			"claim": "PI-BRIDGE-SENDER-LABEL-UNKNOWN",
+			"title": "a record that names no model falls back to the model the child was spawned with, which then reads as the current one",
+			"subject": "mcp/entwurf-bridge/src/index.ts",
+			"find": ["\treturn { ...envelope, agentId: identity.model || \"pi/unknown-model\" };"],
+			"replace": ["\treturn { ...envelope, agentId: identity.model || envelope.agentId };"],
+			"gate": ["bash", "run.sh", "check-pi-bridge-sender"],
+			"timeoutSeconds": 60,
+			"signature": "[QK:PI-BRIDGE-SENDER-LABEL-UNKNOWN]",
+			"signatureSource": "scripts/check-pi-bridge-sender.ts"
 		}
 	]
 }

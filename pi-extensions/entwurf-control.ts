@@ -1442,14 +1442,28 @@ export default function (pi: ExtensionAPI) {
 		await stopControlServer(state);
 	});
 
+	// A model switched mid-session changes what this citizen's sends say about it (#190), and the
+	// record is where the bridge and `entwurf peer-facts` both read that. Waiting for turn_end would
+	// label the whole first turn on the new model with the old one. The address does not move, and a
+	// session that holds none is not given one here.
+	pi.on("model_select", async (_event, ctx) => {
+		if (pi.getFlag(ENTWURF_FLAG) !== true || residentGardenId === null) return;
+		updateSessionEnv(ctx, true, residentGardenId);
+		await refreshRecord(ctx, "model_select refresh");
+	});
+
 	// turn_end refreshes the RECORD, not a name (#50 C2). pi writes the session file
-	// at the first assistant turn and the model is locked by then, so this is where
-	// `transcriptPath` (the resume target) and `model` become known — an idempotent
+	// at the first assistant turn, so this is where `transcriptPath` (the resume target)
+	// becomes known, and where a model_select refresh that was skipped is caught up — an idempotent
 	// attach on the same `nativeSessionId`, so the gardenId never moves. It also
-	// flips the 🪛 label from `ready` to the garden id (file-exists = model locked).
+	// flips the 🪛 label from `ready` to the garden id (the file exists).
 	// This is NOT a send/delivery channel — send-is-throw still holds; it never sends.
 	pi.on("turn_end", async (_event, ctx) => {
 		if (pi.getFlag(ENTWURF_FLAG) !== true) return;
+		await refreshRecord(ctx, "turn_end refresh");
+	});
+
+	const refreshRecord = async (ctx: ExtensionContext, where: string): Promise<void> => {
 		const epoch = sessionEpoch;
 		const input = residentBirthInput(ctx);
 		let birth: PiCitizenBirth;
@@ -1470,11 +1484,11 @@ export default function (pi: ExtensionAPI) {
 			if (epoch === sessionEpoch) updateStatus(ctx, true, residentGardenId);
 			return;
 		}
-		reportArmLockRelease(birth, "turn_end refresh");
+		reportArmLockRelease(birth, where);
 		if (epoch !== sessionEpoch) return;
 		residentGardenId = birth.gardenId;
 		updateStatus(ctx, true, birth.gardenId);
-	});
+	};
 }
 
 // ============================================================================
