@@ -2242,7 +2242,7 @@ describe("the carrier on the pinned SDK, driven through the real bootstrap (#141
 				keys: ["continueSession", "cwd", "extensions", "fence", "session"],
 				session: older.id,
 				continueSession: false,
-				extensions: ["entwurf"],
+				extensions: ["entwurf", "entwurf-recall"],
 			},
 		]);
 		expect(chosen.events).toEqual(["loadTui", "open"]);
@@ -2268,10 +2268,10 @@ describe("the carrier on the pinned SDK, driven through the real bootstrap (#141
 		});
 		expect(withFile.reason).toBe("returned");
 		expect(withFile.events).toEqual(["eval:session-file", "loadTui", "open"]);
-		expect(withFile.opened).toEqual([named(["entwurf", "session-file"])]);
+		expect(withFile.opened).toEqual([named(["entwurf", "entwurf-recall", "session-file"])]);
 		expect(withDir.reason).toBe("returned");
 		expect(withDir.events).toEqual(["eval:session-dir-00", "eval:session-dir-10", "loadTui", "open"]);
-		expect(withDir.opened).toEqual([named(["entwurf", "session-dir-00", "session-dir-10"])]);
+		expect(withDir.opened).toEqual([named(["entwurf", "entwurf-recall", "session-dir-00", "session-dir-10"])]);
 		for (const run of [withFile, withDir]) {
 			expect([run.tuiLoads, run.picked, run.submitted]).toEqual([1, 0, 0]);
 			expect(run.views).toHaveLength(1);
@@ -2423,7 +2423,7 @@ if (mode === "file") {
 report.positive = await launch(["--session", session, ...ingress]);
 const defaults = [];
 for (const file of files) defaults.push((await import(pathToFileURL(fs.realpathSync(file)).href)).default);
-report.positive.byReference = handed.length === defaults.length + 1 && defaults.every((extension, i) => handed[i + 1] === extension);
+report.positive.byReference = handed.length === defaults.length + 2 && defaults.every((extension, i) => handed[i + 2] === extension);
 const config = await import(new URL("config.js", new URL(".", import.meta.resolve("@earendil-works/pi-coding-agent"))).href);
 report.config = { name: config.PACKAGE_NAME, version: config.VERSION };
 console.log(JSON.stringify(report));
@@ -2494,10 +2494,10 @@ describe("--session ahead of the operator's environment preparation (#157 G3 B-L
 			packagePrepared: true,
 		});
 		const want = {
-			file: { evaluated: ["eval:order-file"], extensions: ["entwurf", "order-file"] },
+			file: { evaluated: ["eval:order-file"], extensions: ["entwurf", "entwurf-recall", "order-file"] },
 			dir: {
 				evaluated: ["eval:order-dir-00", "eval:order-dir-10"],
-				extensions: ["entwurf", "order-dir-00", "order-dir-10"],
+				extensions: ["entwurf", "entwurf-recall", "order-dir-00", "order-dir-10"],
 			},
 		};
 		for (const [mode, expected] of Object.entries(want)) {

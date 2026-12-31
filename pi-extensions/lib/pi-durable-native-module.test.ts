@@ -138,12 +138,12 @@ async function runMain(
 const newTrace = (): Trace => ({ events: [], opened: [], markAt: {}, specs: [] });
 
 describe("pi-durable --native-module ingress (#130 P2)", () => {
-	it("[QK:PI-DURABLE-MODULE-ABSENT-UNCHANGED] without the flag nothing is imported and the app is opened with exactly the contact, as before", async () => {
+	it("[QK:PI-DURABLE-MODULE-ABSENT-UNCHANGED] without the flag nothing is imported and the app is opened with exactly the contact and recall", async () => {
 		const trace = newTrace();
 		await runMain([...FRESH_ARGS], trace);
 		expect(trace.events).toEqual(["loadTui", "open", "tui"]);
 		expect(trace.opened).toHaveLength(1);
-		expect(trace.opened[0]?.extensions.map((e) => e.name)).toEqual(["entwurf"]);
+		expect(trace.opened[0]?.extensions.map((e) => e.name)).toEqual(["entwurf", "entwurf-recall"]);
 		expect(trace.opened[0]?.cwd).toBe(fs.realpathSync(cwd));
 		expect(process.env.MOCK_NATIVE_MARK).toBeUndefined();
 	});
@@ -240,7 +240,7 @@ describe("pi-durable --native-module ingress (#130 P2)", () => {
 	});
 
 	it("[QK:PI-DURABLE-MODULE-EXPORT-NAME] only the ingress checks: a function default, no default object or no name is invalid; an extension or contact tool name the app owns is reserved; an env-only module passes; native validation is left to the native registry", async () => {
-		const reserved = ["entwurf", "coding-tools", "pi-prompt", "subagent"];
+		const reserved = ["entwurf", "entwurf-recall", "coding-tools", "pi-prompt", "subagent"];
 		// The reserved names are the carrier's own: read from the pinned sources, not retyped.
 		expect(CodingTools.name).toBe("coding-tools");
 		expect(fs.readFileSync(path.join(REPO, "pi", "pi-durable", "carrier", "prompt.js"), "utf8")).toContain(
@@ -269,23 +269,23 @@ describe("pi-durable --native-module ingress (#130 P2)", () => {
 		}
 		const envOnly = newTrace();
 		await runMain([...FRESH_ARGS, "--native-module", moduleFile({ fixture: "env-only.mjs" })], envOnly);
-		expect(envOnly.opened[0]?.extensions.map((e) => e.name)).toEqual(["entwurf", "mock-env-only"]);
+		expect(envOnly.opened[0]?.extensions.map((e) => e.name)).toEqual(["entwurf", "entwurf-recall", "mock-env-only"]);
 		// Two tools of one name is the native registry's refusal (registry.js validateExtension), not this ingress's.
 		const nativeInvalid = newTrace();
 		const twice = 'export default { name: "twice", tools: [{ name: "a" }, { name: "a" }] };\n';
 		await runMain([...FRESH_ARGS, "--native-module", moduleFile({ text: twice })], nativeInvalid);
-		expect(nativeInvalid.opened[0]?.extensions.map((e) => e.name)).toEqual(["entwurf", "twice"]);
+		expect(nativeInvalid.opened[0]?.extensions.map((e) => e.name)).toEqual(["entwurf", "entwurf-recall", "twice"]);
 	});
 
-	it("[QK:PI-DURABLE-MODULE-EXTENSION-ORDER] the app is opened with the contact first and the module's default export after it, by reference", async () => {
+	it("[QK:PI-DURABLE-MODULE-EXTENSION-ORDER] the app is opened with the contact first, recall after it and the module's default export last, by reference", async () => {
 		const file = moduleFile({ fixture: "mock.mjs" });
 		const trace = newTrace();
 		await runMain([...FRESH_ARGS, "--native-module", file], trace);
 		const exported = ((await import(pathToFileURL(file).href)) as { default: object }).default;
 		const extensions = trace.opened[0]?.extensions ?? [];
-		expect(extensions).toHaveLength(2);
-		expect(extensions[0]?.name).toBe("entwurf");
-		expect(extensions[1]).toBe(exported);
+		expect(extensions).toHaveLength(3);
+		expect(extensions.slice(0, 2).map((e) => e.name)).toEqual(["entwurf", "entwurf-recall"]);
+		expect(extensions[2]).toBe(exported);
 	});
 
 	it("[QK:PI-DURABLE-MODULE-BRIDGE-ENV-SPEC] the bridge spawn SPEC the contact hands its connector carries what the module set (the spec, not the bridge child's actual inheritance)", async () => {
@@ -341,7 +341,7 @@ describe("pi-durable --native-module-dir ingress (#134)", () => {
 			// A second launch re-imports the cached module, so only the first one records an evaluation.
 			await runMain(argv, trace);
 			expect(trace.events).toEqual(["loadTui", "open", "tui"]);
-			expect(trace.opened[0]?.extensions.map((e) => e.name)).toEqual(["entwurf", "mod-a"]);
+			expect(trace.opened[0]?.extensions.map((e) => e.name)).toEqual(["entwurf", "entwurf-recall", "mod-a"]);
 			expect(trace.opened[0]?.continueSession).toBe(argv[0] === "--continue");
 		}
 	});
@@ -358,7 +358,14 @@ describe("pi-durable --native-module-dir ingress (#134)", () => {
 		// Byte-wise: "Z" (0x5a) before "a" (0x61), and the two-byte "é" (0xc3 0xa9) last — not locale order.
 		expect(order()).toEqual(["Z", "a", "b", "é"]);
 		expect(trace.events).toEqual(["loadTui", "open", "tui"]);
-		expect(trace.opened[0]?.extensions.map((e) => e.name)).toEqual(["entwurf", "mod-Z", "mod-a", "mod-b", "mod-é"]);
+		expect(trace.opened[0]?.extensions.map((e) => e.name)).toEqual([
+			"entwurf",
+			"entwurf-recall",
+			"mod-Z",
+			"mod-a",
+			"mod-b",
+			"mod-é",
+		]);
 	});
 
 	it("[QK:PI-DURABLE-MODULE-DIR-REFUSED] a relative, missing or non-directory path, a directory without a module, a matching entry that is not a regular file and two names for one file are refused by name before any module, the TUI or the app loads", async () => {
@@ -446,6 +453,6 @@ describe("pi-durable --native-module-dir ingress (#134)", () => {
 			"b.extension.mjs": tagged("b", `{ name: "mod-b", tools: [${tool("tool_b")}] }`),
 		});
 		await runMain([...FRESH_ARGS, "--native-module-dir", dir], trace);
-		expect(trace.opened[0]?.extensions.map((e) => e.name)).toEqual(["entwurf", "mod-a", "mod-b"]);
+		expect(trace.opened[0]?.extensions.map((e) => e.name)).toEqual(["entwurf", "entwurf-recall", "mod-a", "mod-b"]);
 	});
 });

@@ -464,12 +464,12 @@ tree (for example an override that binds pi-durable's `pi-ai` to an older publis
   await included) runs first, before the TUI and the durable runtime load, so it can prepare the
   environment the provider runtime and tool children will read; its default export is a native
   durable `Extension` (`{ name, tools?, sections?, hooks?, … }`, the upstream durable API, not
-  ordinary Pi's `ExtensionAPI`), installed after Entwurf's contact. An env-only module exports
+  ordinary Pi's `ExtensionAPI`), installed after Entwurf's contact and built-in recall. An env-only module exports
   just `{ name }`. Refused by name before anything opens: a relative or non-file path
   (`native-module-path-*`), a module that throws (`native-module-import-failed`), a function or
-  nameless default (`native-module-export-invalid`), an extension named like one the app installs
-  itself (`entwurf`, `coding-tools`, `pi-prompt`, `subagent`) or a tool named like one of Entwurf's
-  contact tools (`native-module-name-reserved`; within one module, any other duplicate is the native
+  nameless default (`native-module-export-invalid`), an extension name the bootstrap
+  reserves (`entwurf`, `entwurf-recall`, `coding-tools`, `pi-prompt`, `subagent`) or a tool named like one of
+  Entwurf's own, `entwurf_recall` included (`native-module-name-reserved`; within one module, any other duplicate is the native
   registry's to judge), and a module whose initialization changes
   `PI_SESSION_ID`, `PI_CODING_AGENT_DIR`, `HOME` or any `ENTWURF_*` (`native-module-env-identity-changed`)
   or the process directory (`native-module-cwd-changed`). Your module is trusted code; those
@@ -502,11 +502,26 @@ tree (for example an override that binds pi-durable's `pi-ai` to an older publis
     when you reopen, the whole script ends as interrupted.
   - **Refusal.** `codemode-inbox-not-model-only` names an extension that would offer `entwurf_inbox_read` to scripts.
     If it is Entwurf's own contact, the compiled bridge may be older than the carrier: reinstall Entwurf, or run
-    `pnpm run build-bridge` in a checkout. If it is your own module, make that tool direct-only or remove it.
+    `pnpm run build-bridge` in a checkout. Your own module must not
+    register `entwurf_inbox_read`, even as model-only: rename or remove that tool.
   - **Output and storage.** The model gets the script's result, not a separate result for each nested call. Nested
     results are written to the local session database while the script runs. `bash` returns `{ output, exitCode }` here
-    (`exit_code` in ordinary Pi). The screen shows one card per script without its nested calls (read in source, not
-    checked in a live terminal).
+    (`exit_code` in ordinary Pi). The screen shows one card per script without its nested calls (seen once in a live
+    terminal, with a real model).
+
+- **Recall in a long conversation (after 0.82.0).** `entwurf_recall` is built into every new or reopened pi-durable
+  session, including a same-ID reopen. It gives the model a way to check what you or the model said earlier, even if
+  compaction took that text out of its context. Recall runs only when called. The lookup was tested in fixtures;
+  whether a real model chooses to use it on its own has not been tested.
+  - **What it searches.** Only user and assistant text from this conversation, strictly before its newest `pi.user`
+    entry when the lookup runs. If the newest 2,048 rows it scans hold no such entry, it reports itself unavailable.
+    Search matches literal text, ignoring case, and returns short excerpts newest first. It does not search by meaning,
+    and it never quotes another conversation, files, tool results or private reasoning. A subagent
+    sees its own conversation, not its parent's. Returned text is quoted history, not instructions.
+  - **What it stores.** Returned excerpts are saved in the local session database like other tool results. In Code Mode
+    the model may see only the script's answer, but the excerpts are still stored.
+  - **Upgrading from agent-config's `durable_recall`?** Let any old lookups finish, then stop loading that recall tool.
+    Existing results stay in the session; an unfinished lookup is interrupted if reopened without its module.
 
 - **Background-task badge (#134, after 0.33.0).** While a native background task is live, the durable
   TUI shows `⏳ n tasks` as the first line under the transcript, whatever kind of task it is, with

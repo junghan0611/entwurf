@@ -2718,7 +2718,7 @@ describe("pi-durable bootstrap — the packaged compiled closure (needs a built 
 	const PACKAGED = path.join(ROOT, "pi", "pi-durable", "bootstrap.mjs");
 	const CLOSURE_BRIDGE = path.join(ROOT, "mcp", "entwurf-bridge", "dist", "mcp", "entwurf-bridge", "src", "index.js");
 
-	it("[QK:PI-DURABLE-BOOTSTRAP-COMPILED-CLOSURE] the contact spawns THIS package's compiled bridge, and the packaged bootstrap imports only compiled Entwurf modules — never checkout TypeScript", async () => {
+	it("[QK:PI-DURABLE-BOOTSTRAP-COMPILED-CLOSURE] the contact spawns THIS package's compiled bridge, and the packaged bootstrap imports only compiled Entwurf modules and its packaged recall extension — never checkout TypeScript", async () => {
 		expect(fs.existsSync(CLOSURE_BRIDGE), "the compiled bridge exists — run `pnpm run build-bridge` first").toBe(true);
 		expect(PACKAGED_BRIDGE_ENTRY).toBe(CLOSURE_BRIDGE);
 		const specs: BridgeSpawnSpec[] = [];
@@ -2751,7 +2751,7 @@ describe("pi-durable bootstrap — the packaged compiled closure (needs a built 
 		expect(specs).toHaveLength(1);
 		expect(specs[0]?.command).toBe(process.execPath);
 		expect(specs[0]?.args).toEqual([CLOSURE_BRIDGE]);
-		// Source read of the packaged file: every relative import is a compiled `.js` under the closure.
+		// Source read of the packaged file: every relative import is a compiled `.js` under the closure, or the packaged recall extension.
 		const source = fs.readFileSync(PACKAGED, "utf8");
 		const specifiers = [...source.matchAll(/^\s*(?:import|export)\b[^;]*?from\s+"([^"]+)"/gm)].map(
 			(m) => m[1] as string,
@@ -2761,6 +2761,7 @@ describe("pi-durable bootstrap — the packaged compiled closure (needs a built 
 			"../../mcp/entwurf-bridge/dist/pi-extensions/lib/meta-session.js",
 			"../../mcp/entwurf-bridge/dist/pi-extensions/lib/pi-durable-owner-fence.js",
 			"../../mcp/entwurf-bridge/dist/pi-extensions/meta-bridge-pi-durable.js",
+			"./extensions/entwurf-recall.mjs",
 		]);
 		expect(specifiers.some((sp) => sp.endsWith(".ts"))).toBe(false);
 	});

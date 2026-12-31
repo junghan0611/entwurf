@@ -1590,7 +1590,8 @@ check_pi_durable_beside() {
   # bootstrap, the installed carrier/SDK-set verifier (which also reads the three checkout gates as
   # SOURCE), the fresh preflight, and the owner join that admits the durable host. The carrier and the
   # bootstrap's native-module ingress have their own coordinates, check-pi-durable-carrier and
-  # check-pi-durable-native-module (#144), and so has Code Mode, check-pi-durable-codemode (#189).
+  # check-pi-durable-native-module (#144), and so have Code Mode, check-pi-durable-codemode (#189), and the
+  # built-in recall extension, check-pi-durable-recall.
   run_vitest pi-extensions/meta-bridge-pi-durable.test.ts pi-extensions/lib/pi-durable-runtime.test.ts pi-extensions/lib/pi-durable-fresh-preflight.test.ts pi-extensions/lib/entwurf-deliverability.owner-join.test.ts
 }
 
@@ -1617,6 +1618,12 @@ check_pi_durable_codemode() {
   # carrier, and entwurf_inbox_read kept to the model's direct call. Every claim on it carries its QK only
   # in this one file, so its mutants run this file alone and declare the bridge build. Not a discovery path.
   run_vitest pi-extensions/lib/pi-durable-codemode.test.ts
+}
+
+check_pi_durable_recall() {
+  # The execution coordinate for the built-in entwurf-recall extension: its lookup, and the real carrier across a
+  # compaction and a reopen. Declares the bridge build. Not a discovery path.
+  run_vitest pi-extensions/lib/pi-durable-recall.test.ts
 }
 
 check_remote_pair_beside() {
@@ -4099,6 +4106,7 @@ check_pack() {
     "pi/pi-durable/overlay/upstream-pin.json"
     "pi/pi-durable/carrier-resolver.mjs"
     "pi/pi-durable/carrier-relocation.mjs"
+    "pi/pi-durable/extensions/entwurf-recall.mjs"
     "pi/pi-durable/carrier/runtime.js"
     "pi/pi-durable/carrier/tui.js"
     "pi/pi-durable/carrier/harness-setup.js"
@@ -4774,6 +4782,21 @@ ORACLE
   fi
   echo "[check-pack-install] pi-durable module directory: the installed bootstrap initialized only the named directory's one top-level *.extension.mjs before the carrier's runtime (then the same model refusal), and refused a directory without a module before anything opened"
 
+  # (c4) recall is built in: the INSTALLED bootstrap refuses a module that takes its extension or tool name before
+  # anything opens, reading both names from the packaged file. The launches above already opened with it.
+  printf 'export default { name: "entwurf-recall" };\n' > "$mod_dir/recall-name.mjs"
+  printf 'export default { name: "own", tools: [{ name: "entwurf_recall" }] };\n' > "$mod_dir/recall-tool.mjs"
+  local recall_case
+  for recall_case in recall-name:entwurf-recall recall-tool:entwurf_recall; do
+    rc=0; out=$(cd "$launch_cwd" && env "${mod_env[@]}" PI_OFFLINE=1 "$l1s/node_modules/.bin/entwurf" pi-durable --provider entwurf-pack-probe --model no-such-model --width task-wide --native-module "$mod_dir/${recall_case%%:*}.mjs" 2>&1 </dev/null) || rc=$?
+    if [ "$rc" -eq 0 ] || ! grep -q "native-module-name-reserved: .*${recall_case#*:}" <<<"$out" || grep -q "Unknown provider" <<<"$out" || [ -e "$mod_home/.pi/agent/experimental" ]; then
+      fail "[QK:PACK-INSTALL-DURABLE-RECALL] [check-pack-install] the installed launch did not refuse a module that takes the built-in ${recall_case#*:} name (rc=$rc):"
+      echo "$out" | tail -15 | sed 's/^/    /' >&2
+      return 1
+    fi
+  done
+  echo "[check-pack-install] pi-durable recall: the installed bootstrap holds the built-in extension and tool names, and refused a module that takes either before anything opened"
+
   # (d) Host vs native are two subjects. The installed package's native SDK set is the pin (above);
   # the ordinary Pi HOST on PATH is judged by its OWN real `pi --version` against the derived range.
   # Real host binaries, no forged version: a sandbox install of the previous pi generation must make the
@@ -5349,6 +5372,7 @@ _check_pack_install_impl() {
     "pi/pi-durable/overlay/upstream-pin.json"
     "pi/pi-durable/carrier-resolver.mjs"
     "pi/pi-durable/carrier-relocation.mjs"
+    "pi/pi-durable/extensions/entwurf-recall.mjs"
     "pi/pi-durable/carrier/runtime.js"
     "pi/pi-durable/carrier/tui.js"
     "pi/pi-durable/carrier/harness-setup.js"

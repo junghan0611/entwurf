@@ -303,6 +303,7 @@ const DIRECT = [
 	"entwurf_fresh_call",
 	"entwurf_resume_call",
 	"entwurf_retire_call",
+	"entwurf_recall",
 ].sort();
 const ONLY = /codemode\.mode "only" is not supported/;
 

@@ -161,6 +161,8 @@ entwurf pi-durable --resume                        # choose one from a list
 entwurf pi-durable --session "$NATIVE_SESSION_ID"  # exactly that one
 ```
 
+Every pi-durable session includes `entwurf_recall`. The model can find and quote earlier text from this conversation by matching words or phrases, even after compaction. [What it reads and stores](./docs/setup-clean-host.md#2b-optional-native-durable-pi-durable).
+
 Put your own provider, model and native session id in the variables.
 
 The package supplies a thin app/TUI carrier and the exact Pi SDK set it declares, so no separate

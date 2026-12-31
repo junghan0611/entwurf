@@ -514,9 +514,10 @@ Do not collapse source, package, fixture, and native-host evidence into one “g
   - the declaration schema or root resolution;
   - either host's Node or Pi.
 
-**Native durable contact (#129, #130 carrier).** Four deterministic beside-test/mutant
+**Native durable contact (#129, #130 carrier).** Five deterministic beside-test/mutant
 coordinates in `check:contracts` split the durable contact by the file that carries each claim's QK
-(#144): a carrier, native-module or Code Mode mutant runs its one file, the rest run four. `check-pi-durable-beside` holds the adapter, the installed
+(#144): `check-pi-durable-beside` runs four files, and the
+carrier, native-module, Code Mode and recall coordinates run one file each. `check-pi-durable-beside` holds the adapter, the installed
 carrier/SDK-set verifier, the preflight and the owner join. `check-pi-durable-carrier` holds the
 carrier's relocation grammar, resolver and maintainer emitter (its `--check` reads only the owned
 in-repo source, #141; the overlay patch is retired, and `--origin <clone>` checks provenance only)
@@ -531,6 +532,11 @@ sandboxed child with a faux model. It checks profile and project opt-in and opt-
 calls, that a nested inbox read leaves mail unread while a direct read stamps the receipt, a same-id reopen after a normal close with and
 without Code Mode while a script waits, and the refusal of a contact built before Code Mode. The reopen covers one
 completed `bash` and one unsafe held call, not a crash or every tool. It is a wiring fixture, not an installed-consumer, real-model or TUI check.
+
+`check-pi-durable-recall` checks the built-in `entwurf-recall` extension: its lookup over stubbed entry pages, then one
+sandboxed child with a faux model that drives the packaged argv — text a compaction dropped is found after a reopen, by a
+direct call and from a Code Mode script, and a session chosen from the list beside an operator module has the tool once.
+It does not show that a real model decides to look.
 
 In
 `check-pi-durable-carrier`, the carrier's task footer (#134) is observed in ONE sandboxed child that loads the committed carrier

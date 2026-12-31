@@ -65,7 +65,7 @@
 // the runtime creates the provider runtime before it installs any extension (carrier/runtime.js
 // 153-159), so an extension object cannot carry an environment phase. Entwurf checks only what the
 // ingress needs: a default export object with a name, no extension name the app installs itself (a
-// same-name install REPLACES), and no tool name of the contact. Every other field is the native
+// same-name install REPLACES), and no tool name of the contact or of recall. Every other field is the native
 // registry's to validate. The module is trusted operator code: the identity carriers and the
 // process directory are compared across its initialization and a change is refused by name — a
 // mistake guard, not a sandbox, and nothing is rolled back. Nothing is discovered: no ambient or
@@ -107,6 +107,8 @@ import {
 	piDurableGardenIds,
 	withGardenIdentity,
 } from "../../mcp/entwurf-bridge/dist/pi-extensions/meta-bridge-pi-durable.js";
+
+import recall from "./extensions/entwurf-recall.mjs";
 
 const RUNTIME = "./carrier/runtime.js";
 const TUI = "./carrier/tui.js";
@@ -150,11 +152,13 @@ const ADOPT_ROOTS = {
 };
 
 /**
- * Extension names the durable app installs itself — the contact, then the carrier's own
+ * Extension names the durable app installs itself — the contact, recall, then the carrier's own
  * (`coding-tools` pi-durable/tools, `pi-prompt` carrier/prompt.js:70, `subagent`
  * carrier/subagent.js:25). The native registry REPLACES an installed extension of the same name.
  */
-const RESERVED_EXTENSION_NAMES = [PI_DURABLE_EXTENSION_NAME, "coding-tools", "pi-prompt", "subagent"];
+const RESERVED_EXTENSION_NAMES = [PI_DURABLE_EXTENSION_NAME, recall.name, "coding-tools", "pi-prompt", "subagent"];
+/** Tool names Entwurf's own extensions register: the contact's, then recall's. */
+const RESERVED_TOOL_NAMES = [...PI_DURABLE_TOOL_NAMES, ...recall.tools.map((tool) => tool.name)];
 /** A directory entry that is an operator module: `*.extension.mjs`, not a dotfile. */
 const MODULE_ENTRY = /^[^.].*\.extension\.mjs$/;
 /** The identity carriers a module's initialization must leave as it found them, every ENTWURF_* included. */
@@ -322,9 +326,9 @@ function nativeExtensionOf(extension, file) {
 	}
 	const taken = (Array.isArray(extension.tools) ? extension.tools : [])
 		.map((tool) => tool?.name)
-		.filter((name) => PI_DURABLE_TOOL_NAMES.includes(name));
+		.filter((name) => RESERVED_TOOL_NAMES.includes(name));
 	if (taken.length > 0) {
-		throw refuse("native-module-name-reserved", `${file} registers ${taken.join(", ")}, the contact's own tool name`);
+		throw refuse("native-module-name-reserved", `${file} registers ${taken.join(", ")}, Entwurf's own tool name`);
 	}
 	return extension;
 }
@@ -395,7 +399,8 @@ async function loadNativeModules(files) {
  * `bridgeEntry` defaults to this package's own compiled bridge; only a programmatic caller (the
  * checkout-only gates, which drive a private bundle) passes another one — never the launch argv.
  * `extensions` are the operator's native extensions (`--native-module` or `--native-module-dir`),
- * installed after the contact, by reference.
+ * installed after the contact and recall, by reference. Recall (`extensions/entwurf-recall.mjs`) is part of every
+ * open — new, continued, chosen, named or adopted — with nothing to turn on.
  * `adopt` is a decoded `--entwurf-adopt` context (#157 B3 I-3). Its fence admits the open, in place of the ordinary
  * one, and its `metaRoot`'s four standard roots are the contact's, spread last so no seam replaces them.
  *
@@ -458,7 +463,7 @@ export async function openDurableCitizen({
 			cwd,
 			continueSession,
 			...(session === undefined ? {} : { session }),
-			extensions: [contact.extension, ...extensions],
+			extensions: [contact.extension, recall, ...extensions],
 			...(model === undefined ? {} : { model }),
 			fence,
 		});

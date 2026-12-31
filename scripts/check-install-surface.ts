@@ -740,6 +740,13 @@ const operatorCmds = [...targets].filter(([cmd, ts]) => !isDevGate(cmd) && ts.le
 			line: "  entwurf check-pi-durable-codemode   # #189 mutant gate (VERIFY rule 3): run only the pi-durable Code Mode beside test (opt-in, direct-only inbox read, and waiting-script reopen).",
 			receipt: "run.sh check_pi_durable_codemode -> run_vitest pi-extensions/lib/pi-durable-codemode.test.ts (#189)",
 		},
+		// The built-in recall extension's coordinate, right after the Code Mode one — receipt: run.sh
+		// check_pi_durable_recall.
+		{
+			after: "  entwurf check-pi-durable-codemode   # ",
+			line: "  entwurf check-pi-durable-recall     # Mutant gate (VERIFY rule 3): run only the built-in entwurf-recall beside test (its lookup, and the real carrier across a compaction and a reopen).",
+			receipt: "run.sh check_pi_durable_recall -> run_vitest pi-extensions/lib/pi-durable-recall.test.ts",
+		},
 		// #173 (GLG 2026-11-24, contract issuecomment-7130851749): the operator's terminal entry to the
 		// same-id visible resume, right after renew-recover — receipt: the run.sh `resume)` arm.
 		// #178 (GLG via 885314, 2026-11-28): the literal names the Herdr Core rail and the two-marker

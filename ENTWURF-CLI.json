@@ -354,6 +354,11 @@
 					"summary": "#189 mutant gate (VERIFY rule 3): run only the pi-durable Code Mode beside test (opt-in, direct-only inbox read, and waiting-script reopen)."
 				},
 				{
+					"synopsis": "check-pi-durable-recall",
+					"column": 38,
+					"summary": "Mutant gate (VERIFY rule 3): run only the built-in entwurf-recall beside test (its lookup, and the real carrier across a compaction and a reopen)."
+				},
+				{
 					"synopsis": "check-remote-pair-beside",
 					"column": 38,
 					"summary": "#149 mutant execution coordinate (VERIFY rule 3): run_vitest over the five remote-pair beside tests (send, receive, roundtrip, transport, mailbox body) — the gate argv of the remote-pair claims. Same files check-tests-beside-behavior already runs."

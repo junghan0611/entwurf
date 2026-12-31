@@ -903,8 +903,8 @@
 			"claim": "PI-DURABLE-MODULE-EXTENSION-ORDER",
 			"title": "the module's extension is installed before the contact",
 			"subject": "pi/pi-durable/bootstrap.mjs",
-			"find": ["\t\t\textensions: [contact.extension, ...extensions],"],
-			"replace": ["\t\t\textensions: [...extensions, contact.extension],"],
+			"find": ["\t\t\textensions: [contact.extension, recall, ...extensions],"],
+			"replace": ["\t\t\textensions: [...extensions, contact.extension, recall],"],
 			"gate": ["bash", "run.sh", "check-pi-durable-native-module"],
 			"timeoutSeconds": 300,
 			"signature": "[QK:PI-DURABLE-MODULE-EXTENSION-ORDER]",
@@ -2891,6 +2891,126 @@
 			"signature": "[QK:PI-DURABLE-CODEMODE-STALE-CONTACT]",
 			"signatureSource": "pi-extensions/lib/pi-durable-codemode.test.ts",
 			"build": { "argv": ["bash", "scripts/build-bridge.sh"], "output": "mcp/entwurf-bridge/dist" }
+		},
+		{
+			"claim": "RECALL-SAME-CONVERSATION-TEXT",
+			"title": "another conversation's text is quoted",
+			"subject": "pi/pi-durable/extensions/entwurf-recall.mjs",
+			"find": ["\t\t\tif (row.conversationId !== conversation) continue;"],
+			"replace": [""],
+			"gate": ["bash", "run.sh", "check-pi-durable-recall"],
+			"timeoutSeconds": 300,
+			"signature": "[QK:RECALL-SAME-CONVERSATION-TEXT]",
+			"signatureSource": "pi-extensions/lib/pi-durable-recall.test.ts",
+			"build": {
+				"argv": ["bash", "scripts/build-bridge.sh"],
+				"output": "mcp/entwurf-bridge/dist"
+			}
+		},
+		{
+			"claim": "RECALL-CUT-BEFORE-NEWEST-USER",
+			"title": "the newest user message itself is quoted back as earlier text",
+			"subject": "pi/pi-durable/extensions/entwurf-recall.mjs",
+			"find": ["Math.min(boundary.id - 1, "],
+			"replace": ["Math.min(boundary.id, "],
+			"gate": ["bash", "run.sh", "check-pi-durable-recall"],
+			"timeoutSeconds": 300,
+			"signature": "[QK:RECALL-CUT-BEFORE-NEWEST-USER]",
+			"signatureSource": "pi-extensions/lib/pi-durable-recall.test.ts",
+			"build": {
+				"argv": ["bash", "scripts/build-bridge.sh"],
+				"output": "mcp/entwurf-bridge/dist"
+			}
+		},
+		{
+			"claim": "RECALL-CONTINUES-EXCLUSIVE",
+			"title": "a continuation repeats the entry it continues from",
+			"subject": "pi/pi-durable/extensions/entwurf-recall.mjs",
+			"find": [": before - 1)"],
+			"replace": [": before)"],
+			"gate": ["bash", "run.sh", "check-pi-durable-recall"],
+			"timeoutSeconds": 300,
+			"signature": "[QK:RECALL-CONTINUES-EXCLUSIVE]",
+			"signatureSource": "pi-extensions/lib/pi-durable-recall.test.ts",
+			"build": {
+				"argv": ["bash", "scripts/build-bridge.sh"],
+				"output": "mcp/entwurf-bridge/dist"
+			}
+		},
+		{
+			"claim": "RECALL-ENTRY-WINDOWS",
+			"title": "a cut entry does not say where it continues",
+			"subject": "pi/pi-durable/extensions/entwurf-recall.mjs",
+			"find": ["{ nextOffset: end }"],
+			"replace": ["{}"],
+			"gate": ["bash", "run.sh", "check-pi-durable-recall"],
+			"timeoutSeconds": 300,
+			"signature": "[QK:RECALL-ENTRY-WINDOWS]",
+			"signatureSource": "pi-extensions/lib/pi-durable-recall.test.ts",
+			"build": {
+				"argv": ["bash", "scripts/build-bridge.sh"],
+				"output": "mcp/entwurf-bridge/dist"
+			}
+		},
+		{
+			"claim": "RECALL-BUDGET-PROGRESS",
+			"title": "a search stopped by its budget reads as a complete miss",
+			"subject": "pi/pi-durable/extensions/entwurf-recall.mjs",
+			"find": ["return done(scanned, page.items.at(-1).id);"],
+			"replace": ["return done(scanned);"],
+			"gate": ["bash", "run.sh", "check-pi-durable-recall"],
+			"timeoutSeconds": 300,
+			"signature": "[QK:RECALL-BUDGET-PROGRESS]",
+			"signatureSource": "pi-extensions/lib/pi-durable-recall.test.ts",
+			"build": {
+				"argv": ["bash", "scripts/build-bridge.sh"],
+				"output": "mcp/entwurf-bridge/dist"
+			}
+		},
+		{
+			"claim": "RECALL-NAMES",
+			"title": "the task keeps the name of the module it moved from",
+			"subject": "pi/pi-durable/extensions/entwurf-recall.mjs",
+			"find": ["name: \"entwurf.recall\""],
+			"replace": ["name: \"agent-config.recall\""],
+			"gate": ["bash", "run.sh", "check-pi-durable-recall"],
+			"timeoutSeconds": 300,
+			"signature": "[QK:RECALL-NAMES]",
+			"signatureSource": "pi-extensions/lib/pi-durable-recall.test.ts",
+			"build": {
+				"argv": ["bash", "scripts/build-bridge.sh"],
+				"output": "mcp/entwurf-bridge/dist"
+			}
+		},
+		{
+			"claim": "RECALL-BUILT-IN",
+			"title": "a session opens without recall",
+			"subject": "pi/pi-durable/bootstrap.mjs",
+			"find": ["extensions: [contact.extension, recall, ...extensions],"],
+			"replace": ["extensions: [contact.extension, ...extensions],"],
+			"gate": ["bash", "run.sh", "check-pi-durable-recall"],
+			"timeoutSeconds": 300,
+			"signature": "[QK:RECALL-BUILT-IN]",
+			"signatureSource": "pi-extensions/lib/pi-durable-recall.test.ts",
+			"build": {
+				"argv": ["bash", "scripts/build-bridge.sh"],
+				"output": "mcp/entwurf-bridge/dist"
+			}
+		},
+		{
+			"claim": "RECALL-COMPACTED-REOPENED",
+			"title": "only the current context's entries are searched, so compacted text is a miss",
+			"subject": "pi/pi-durable/extensions/entwurf-recall.mjs",
+			"find": ["const range = { maxEntryId,"],
+			"replace": ["const range = { minEntryId: maxEntryId - 2, maxEntryId,"],
+			"gate": ["bash", "run.sh", "check-pi-durable-recall"],
+			"timeoutSeconds": 300,
+			"signature": "[QK:RECALL-COMPACTED-REOPENED]",
+			"signatureSource": "pi-extensions/lib/pi-durable-recall.test.ts",
+			"build": {
+				"argv": ["bash", "scripts/build-bridge.sh"],
+				"output": "mcp/entwurf-bridge/dist"
+			}
 		}
 	]
 }
