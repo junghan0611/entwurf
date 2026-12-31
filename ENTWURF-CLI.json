@@ -341,7 +341,7 @@
 				{
 					"synopsis": "check-pi-durable-carrier",
 					"column": 38,
-					"summary": "#144 mutant execution coordinate (VERIFY rule 3): run_vitest over the carrier test alone (relocation/resolver, owned-source emission and typecheck fence, package file list, task footer, the real bootstrap on the 1.2 SDK, stream transport, skills prompt) — the gate argv of the carrier claims, whose QKs live only in that file. Same file check-tests-beside-behavior already runs."
+					"summary": "#144 mutant execution coordinate (VERIFY rule 3): run_vitest over the carrier and external-editor tests (relocation/resolver, owned-source emission and typecheck fence, package file list, task footer, the real bootstrap on the pinned SDK, stream transport, skills prompt, the external editor key) — the gate argv of the carrier claims, whose QKs live only in those two files. Same files check-tests-beside-behavior already runs."
 				},
 				{
 					"synopsis": "check-pi-durable-native-module",

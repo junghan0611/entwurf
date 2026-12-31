@@ -605,6 +605,11 @@ const operatorCmds = [...targets].filter(([cmd, ts]) => !isDevGate(cmd) && ts.le
 			receipt:
 				"pi/pi-durable/bootstrap.mjs parseArgs: --session in VALUE_FLAGS; session-continue-exclusive, session-resume-exclusive and fresh-only-argument-with-session beside resume-continue-exclusive and the --resume/--continue fresh-only refusals (#157 G3 B-L1)",
 		},
+		{
+			old: "run_vitest over the carrier test alone (relocation/resolver, owned-source emission and typecheck fence, package file list, task footer, the real bootstrap on the 1.2 SDK, stream transport, skills prompt) — the gate argv of the carrier claims, whose QKs live only in that file. Same file",
+			next: "run_vitest over the carrier and external-editor tests (relocation/resolver, owned-source emission and typecheck fence, package file list, task footer, the real bootstrap on the pinned SDK, stream transport, skills prompt, the external editor key) — the gate argv of the carrier claims, whose QKs live only in those two files. Same files",
+			receipt: "run.sh check_pi_durable_carrier runs both files; package.json pins the SDK set the child runs on",
+		},
 		// OMP removal (2026-11-29): the two kept inverses say what they are now, and three pages stop
 		// naming a harness that is no longer composed, installed or admitted.
 		{

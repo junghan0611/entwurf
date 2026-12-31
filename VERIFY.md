@@ -516,8 +516,8 @@ Do not collapse source, package, fixture, and native-host evidence into one “g
 
 **Native durable contact (#129, #130 carrier).** Five deterministic beside-test/mutant
 coordinates in `check:contracts` split the durable contact by the file that carries each claim's QK
-(#144): `check-pi-durable-beside` runs four files, and the
-carrier, native-module, Code Mode and recall coordinates run one file each. `check-pi-durable-beside` holds the adapter, the installed
+(#144): `check-pi-durable-beside` runs four files, `check-pi-durable-carrier` runs the carrier and external-editor
+tests, and the native-module, Code Mode and recall coordinates run one file each. `check-pi-durable-beside` holds the adapter, the installed
 carrier/SDK-set verifier, the preflight and the owner join. `check-pi-durable-carrier` holds the
 carrier's relocation grammar, resolver and maintainer emitter (its `--check` reads only the owned
 in-repo source, #141; the overlay patch is retired, and `--origin <clone>` checks provenance only)
@@ -537,6 +537,13 @@ completed `bash` and one unsafe held call, not a crash or every tool. It is a wi
 sandboxed child with a faux model that drives the packaged argv — text a compaction dropped is found after a reopen, by a
 direct call and from a Code Mode script, and a session chosen from the list beside an operator module has the tool once.
 It does not show that a real model decides to look.
+
+`check-pi-durable-carrier` runs the external-editor test in a sandboxed child using the committed carrier, a fake terminal
+and real fixture editor processes. It checks that saved text returns to the draft with images still attached, opening and
+closing the editor does not submit the draft, editor failure preserves it, large pastes reach the editor as text, and the
+editor keeps control of the terminal while open. Separately, one PTY check of an installed tarball exercised Vim: the draft
+returned, no request was sent before Enter, and an error exit left the original draft intact. The Vim check covers that
+editor and build only; editor precedence comes from the pinned SDK's `getExternalEditorCommand`, not that PTY run.
 
 In
 `check-pi-durable-carrier`, the carrier's task footer (#134) is observed in ONE sandboxed child that loads the committed carrier

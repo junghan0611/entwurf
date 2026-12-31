@@ -8,6 +8,7 @@ All notable changes to this project will be documented here. Format follows [Kee
 
 - **pi-durable: an existing `+codemode` opt-in takes effect on the first launch or reopen after upgrade (#189).** Direct tools stay available, and scripts can call session tools, including `bash`, `edit` and `write`, without a separate approval step. Only a direct model call can use `entwurf_inbox_read`, because it marks mail as read. Without the opt-in nothing changes. See [settings and reopen behavior](./docs/setup-clean-host.md#2b-optional-native-durable-pi-durable).
 - **pi-durable: `entwurf_recall` is built into every session.** The model can search for exact words and quote earlier messages from the current conversation, including text no longer in its context after compaction. It is available on the first launch or reopen after upgrading, with no setup. If you loaded agent-config's `durable_recall`, stop loading that older tool to avoid offering both. See [what recall reads and stores](./docs/setup-clean-host.md#2b-optional-native-durable-pi-durable).
+- **pi-durable: edit your draft in an external editor with `Ctrl+G`.** Save and quit to return to pi-durable with the edited text. Closing the editor does not send the draft; press Enter when you're ready. If the editor fails, your original draft stays in the input. See [editor settings](./docs/setup-clean-host.md#2b-optional-native-durable-pi-durable).
 
 ### Changed
 

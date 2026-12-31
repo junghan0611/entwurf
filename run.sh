@@ -1598,11 +1598,11 @@ check_pi_durable_beside() {
 check_pi_durable_carrier() {
   # #144: the execution coordinate for the carrier — its relocation grammar, resolver, owned-source
   # emitter (#130, #141), source fence and package file list, its task footer (#134), and the real
-  # bootstrap driving it on the 1.2 SDK, the stream transport and the skills prompt (#141, #143). Every
-  # claim on it carries its QK only in this one file, and a kill is attributed from the mutant's own QK,
-  # so its mutants run this file alone. The file reaches the bridge through the bootstrap, so its
-  # mutants still declare the bridge build. Not a discovery path either.
-  run_vitest pi-extensions/lib/pi-durable-carrier.test.ts
+  # bootstrap driving it on the pinned SDK, the stream transport and the skills prompt (#141, #143), and the
+  # external editor key of its screen. Every claim on it carries its QK only in these two files, and a kill
+  # is attributed from the mutant's own QK, so its mutants run these files alone. They reach the bridge
+  # through the bootstrap, so the mutants still declare the bridge build. Not a discovery path either.
+  run_vitest pi-extensions/lib/pi-durable-carrier.test.ts pi-extensions/lib/pi-durable-external-editor.test.ts
 }
 
 check_pi_durable_native_module() {

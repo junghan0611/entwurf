@@ -76,8 +76,8 @@
 			{
 				"name": "tui.js",
 				"source": "pi/pi-durable/src/experimental/durable/tui.ts",
-				"blob": "aa0656462553c03129d91ec8d81c6fd4ec926836",
-				"sha256": "d7d493a78be353d99136081ad4e8e429fbd154107efa2912064915fdcdee0a21"
+				"blob": "727c1a38bb24c7ab62208274e393b37c353925e5",
+				"sha256": "d0693ad55fe9e50b2a8a051ff2202e1c31a2afddb25d4ebeeb7e4f4803c1d5eb"
 			},
 			{
 				"name": "harness-setup.js",
@@ -139,6 +139,7 @@
 			"modes/interactive/components/status-indicator.js",
 			"modes/interactive/components/tool-execution.js",
 			"modes/interactive/components/user-message.js",
+			"modes/interactive/external-editor.js",
 			"modes/interactive/theme/theme-controller.js",
 			"modes/interactive/theme/theme.js",
 			"utils/clipboard-image.js"

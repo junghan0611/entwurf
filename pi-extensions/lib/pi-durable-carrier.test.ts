@@ -726,7 +726,7 @@ const routed = (key, text) => {
 const typed = ["/agents", "  /agents  ", "/agents now", "/model", "/tasks", "/compact keep X", "hello", "   "];
 runtime.hints = {
 	card: subagentWorkingText(7),
-	footer: durableFooterHints({ model: "p/m", thinking: "off", thinkingCycle: "K1", modelSelect: "K2", followUp: "K3", clear: "K4" }),
+	footer: durableFooterHints({ model: "p/m", thinking: "off", thinkingCycle: "K1", modelSelect: "K2", followUp: "K3", clear: "K4", editor: "K5" }),
 	routed: Object.fromEntries(["submit", "followUp"].map((key) => [key, Object.fromEntries(typed.map((text) => [text, routed(key, text)]))])),
 };
 console.log(JSON.stringify({ runtime, badge, panel, notices, cells, transitions, resize }));
@@ -847,7 +847,7 @@ describe("the carrier's task footer (#134), observed through the carrier resolve
 
 	it("[QK:PI-DURABLE-FOOTER-NO-AGENTS-HINT] the footer's hint line reminds of /model, /compact and /tasks and does not advertise /agents", () => {
 		expect(report.runtime.hints.footer).toBe(
-			" · p/m · thinking:off (K1) · K2 or /model · /compact · /tasks · K3 follow-up · K4 exit",
+			" · p/m · thinking:off (K1) · K2 or /model · /compact · /tasks · K3 follow-up · K5 edit draft · K4 exit",
 		);
 		expect(report.runtime.hints.footer).not.toContain("/agents");
 	});

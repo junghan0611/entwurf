@@ -523,6 +523,13 @@ tree (for example an override that binds pi-durable's `pi-ai` to an older publis
   - **Upgrading from agent-config's `durable_recall`?** Let any old lookups finish, then stop loading that recall tool.
     Existing results stay in the session; an unfinished lookup is interrupted if reopened without its module.
 
+- **Edit the draft in your own editor (after 0.82.0).** Press `Ctrl+G` to open the draft text in your editor. Save and
+  quit to return to pi-durable; press Enter when you're ready to send. Attached images stay attached. If the editor cannot
+  start or exits with an error, pi-durable keeps the original draft. The conversation keeps running while you edit, and
+  pi-durable redraws its screen when you return.
+  - **Choose an editor or key.** Like ordinary Pi, pi-durable checks Pi's `externalEditor` setting first, then `VISUAL`,
+    then `EDITOR`. If none is set it uses `nano` (`notepad` on Windows). To change the shortcut, set `app.editor.external` in Pi's keybindings.
+
 - **Background-task badge (#134, after 0.33.0).** While a native background task is live, the durable
   TUI shows `⏳ n tasks` as the first line under the transcript, whatever kind of task it is, with
   the ones not running named (`aborting`, `completing`, `waiting`, `pending`). It never shrinks: a

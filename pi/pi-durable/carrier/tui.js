@@ -46,6 +46,7 @@ import { keyText } from "entwurf-pi-dist:modes/interactive/components/keybinding
 import {                       WorkingStatusIndicator } from "entwurf-pi-dist:modes/interactive/components/status-indicator.js";
 import { ToolExecutionComponent,                    } from "entwurf-pi-dist:modes/interactive/components/tool-execution.js";
 import { UserMessageComponent } from "entwurf-pi-dist:modes/interactive/components/user-message.js";
+import { editInExternalEditor, stopForExternalEditor } from "entwurf-pi-dist:modes/interactive/external-editor.js";
 import { getEditorTheme, getMarkdownTheme, initTheme, theme } from "entwurf-pi-dist:modes/interactive/theme/theme.js";
 import { InteractiveThemeController } from "entwurf-pi-dist:modes/interactive/theme/theme-controller.js";
 import {                      readClipboardImage } from "entwurf-pi-dist:utils/clipboard-image.js";
@@ -194,9 +195,10 @@ export function durableFooterHints(parts
 	                               
 	                             
 	                          
+	                        
 	                       
  )         {
-	return ` · ${parts.model} · thinking:${parts.thinking} (${parts.thinkingCycle}) · ${parts.modelSelect} or /model · /compact · /tasks · ${parts.followUp} follow-up · ${parts.clear} exit`;
+	return ` · ${parts.model} · thinking:${parts.thinking} (${parts.thinkingCycle}) · ${parts.modelSelect} or /model · /compact · /tasks · ${parts.followUp} follow-up · ${parts.editor} edit draft · ${parts.clear} exit`;
 }
 
                            
@@ -208,6 +210,8 @@ export function durableFooterHints(parts
 	                      
 	                                                                                                    
 	                    
+	                                                                                                                                          
+	                                                                      
  
 
 /** What the session's screen supplies itself: the two lists it mounts, and its exit. */
@@ -309,6 +313,11 @@ export class ImageDraft {
 			this.#listener();
 		});
 		return undefined;
+	}
+
+	/** A switch of the shown conversation was asked for and is not done: the screen still shows the one before. */
+	get switching()          {
+		return this.#switching > 0;
 	}
 
 	/** Whether /detach means this draft (images wait, or a read that still counts is in flight) or is an ordinary line. */
@@ -755,6 +764,8 @@ export class DurableTui {
 	         #unsent = new Map                                    ();
 	/** Set by `stop()`: nothing settling later draws or edits. */
 	#stopped = false;
+	/** Set while an external editor owns the terminal and the draft. */
+	#editing = false;
 	         #footer = new Container();
 	         #footerStats = new Text("", 1, 0);
 	         #footerHints = new Text("", 1, 0);
@@ -794,6 +805,9 @@ export class DurableTui {
 		});
 		this.#editor.onSubmit = handlers.submit;
 		if (handlers.pasteImage !== undefined) this.#editor.onPasteImage = handlers.pasteImage;
+		const external = handlers.externalEditor;
+		if (external !== undefined)
+			this.#editor.onAction("app.editor.external", () => void this.#editExternally(external));
 		draft?.onChange(() => {
 			// A read, send or switch settling after the screen stopped draws nothing.
 			if (this.#stopped) return;
@@ -868,7 +882,39 @@ export class DurableTui {
 		this.#stopped = true;
 		this.#discardTools();
 		this.#indicator?.dispose();
-		this.#ui.stop();
+		// Already stopped for the external editor, which has the terminal now: a second stop would reset it under that editor.
+		if (!this.#editing) this.#ui.stop();
+	}
+
+	/**
+	 * Hand the terminal and the draft to the external editor, as pi does, and put what it saved back in this editor.
+	 * Nothing is sent: only Enter sends. The session goes on meanwhile and its screen is redrawn after. A run that
+	 * fails leaves the draft as it was. Attached images are not the editor's text and stay attached.
+	 */
+	async #editExternally(external                                         )                {
+		if (this.#editing || this.#stopped) return;
+		if (this.#draft?.switching) {
+			// The draft would come back to another conversation than the one it was opened from.
+			external.failed("Editor not opened: the shown conversation is switching. Press the key again once it has.");
+			return;
+		}
+		this.#editing = true;
+		let failed                    ;
+		try {
+			// Expanded: a large paste is a marker in this editor, and the file must hold its text.
+			const content = this.#editor.getExpandedText();
+			stopForExternalEditor(this.#ui);
+			const result = await editInExternalEditor({ command: external.command(), content });
+			if (result.status === "failed") failed = result.message;
+			else if (!this.#stopped) this.#editor.setText(result.content);
+		} finally {
+			this.#editing = false;
+			if (!this.#stopped) {
+				this.#ui.start();
+				this.#ui.requestRender(true);
+			}
+		}
+		if (failed !== undefined && !this.#stopped) external.failed(failed);
 	}
 
 	/** Finish every card: a running bash card keeps a timer until it gets a final result. */
@@ -892,11 +938,11 @@ export class DurableTui {
 
 	/**
 	 * Give back a line a refused send took (see `DurablePaste.restoreText`). The editor is set only while it is empty, so
-	 * what was typed since, a large paste's marker included, stays as it is; the line itself is whole, never a marker.
+	 * what was typed since, a large paste's marker included, stays as it is, and so does a draft an external editor holds; the line itself is whole, never a marker.
 	 */
 	restoreText(text        , origin                            )                                             {
 		if (this.#stopped) return "stopped";
-		if (origin === this.#draft?.shown && this.#editor.getText().trim() === "") {
+		if (!this.#editing && origin === this.#draft?.shown && this.#editor.getText().trim() === "") {
 			this.#editor.setText(text);
 			this.#ui.requestRender();
 			return "editor";
@@ -1077,6 +1123,7 @@ export class DurableTui {
 					thinkingCycle: keyText("app.thinking.cycle"),
 					modelSelect: keyText("app.model.select"),
 					followUp: keyText("app.message.followUp"),
+					editor: keyText("app.editor.external"),
 					clear: keyText("app.clear"),
 				}),
 			)}`,
@@ -1342,17 +1389,23 @@ export async function runDurableTui(
 
 	view = new DurableTui(
 		source.current().session.cwd,
-		durableHandlers(
-			controller,
-			{ selectModel, selectConversation, exit },
-			{
-				draft,
-				readImage: () => readClipboardImage(),
-				restoreText: (text, origin) => view.restoreText(text, origin),
-				hasUnsent: (origin) => view.hasUnsent(origin),
-				restoreUnsent: () => view.restoreUnsent(),
+		{
+			...durableHandlers(
+				controller,
+				{ selectModel, selectConversation, exit },
+				{
+					draft,
+					readImage: () => readClipboardImage(),
+					restoreText: (text, origin) => view.restoreText(text, origin),
+					hasUnsent: (origin) => view.hasUnsent(origin),
+					restoreUnsent: () => view.restoreUnsent(),
+				},
+			),
+			externalEditor: {
+				command: () => settings.getExternalEditorCommand(),
+				failed: (message) => controller.notify("error", message),
 			},
-		),
+		},
 		undefined,
 		draft,
 	);

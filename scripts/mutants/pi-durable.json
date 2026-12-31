@@ -983,6 +983,78 @@
 			}
 		},
 		{
+			"claim": "PI-DURABLE-EDITOR-ROUND-TRIP",
+			"title": "what the external editor saved is dropped: the draft stays as it was before the key",
+			"subject": "pi/pi-durable/carrier/tui.js",
+			"find": ["\t\t\telse if (!this.#stopped) this.#editor.setText(result.content);"],
+			"replace": ["\t\t\telse if (!this.#stopped) this.#editor.setText(content);"],
+			"gate": ["bash", "run.sh", "check-pi-durable-carrier"],
+			"timeoutSeconds": 300,
+			"signature": "[QK:PI-DURABLE-EDITOR-ROUND-TRIP]",
+			"signatureSource": "pi-extensions/lib/pi-durable-external-editor.test.ts",
+			"build": { "argv": ["bash", "scripts/build-bridge.sh"], "output": "mcp/entwurf-bridge/dist" }
+		},
+		{
+			"claim": "PI-DURABLE-EDITOR-FAILURE-KEEPS-DRAFT",
+			"title": "a failed external editor run is not said, so the key looks like it did nothing",
+			"subject": "pi/pi-durable/carrier/tui.js",
+			"find": ["\t\tif (failed !== undefined && !this.#stopped) external.failed(failed);"],
+			"replace": ["\t\tif (failed === \"\" && !this.#stopped) external.failed(failed);"],
+			"gate": ["bash", "run.sh", "check-pi-durable-carrier"],
+			"timeoutSeconds": 300,
+			"signature": "[QK:PI-DURABLE-EDITOR-FAILURE-KEEPS-DRAFT]",
+			"signatureSource": "pi-extensions/lib/pi-durable-external-editor.test.ts",
+			"build": { "argv": ["bash", "scripts/build-bridge.sh"], "output": "mcp/entwurf-bridge/dist" }
+		},
+		{
+			"claim": "PI-DURABLE-EDITOR-EXPANDS-PASTE",
+			"title": "the external editor is given the paste marker instead of the pasted text, which is then lost",
+			"subject": "pi/pi-durable/carrier/tui.js",
+			"find": ["\t\t\tconst content = this.#editor.getExpandedText();"],
+			"replace": ["\t\t\tconst content = this.#editor.getText();"],
+			"gate": ["bash", "run.sh", "check-pi-durable-carrier"],
+			"timeoutSeconds": 300,
+			"signature": "[QK:PI-DURABLE-EDITOR-EXPANDS-PASTE]",
+			"signatureSource": "pi-extensions/lib/pi-durable-external-editor.test.ts",
+			"build": { "argv": ["bash", "scripts/build-bridge.sh"], "output": "mcp/entwurf-bridge/dist" }
+		},
+		{
+			"claim": "PI-DURABLE-EDITOR-HOLDS-DRAFT",
+			"title": "a refused line is put into a draft an external editor holds, and the editor's save overwrites it",
+			"subject": "pi/pi-durable/carrier/tui.js",
+			"find": ["\t\tif (!this.#editing && origin === "],
+			"replace": ["\t\tif (origin === "],
+			"gate": ["bash", "run.sh", "check-pi-durable-carrier"],
+			"timeoutSeconds": 300,
+			"signature": "[QK:PI-DURABLE-EDITOR-HOLDS-DRAFT]",
+			"signatureSource": "pi-extensions/lib/pi-durable-external-editor.test.ts",
+			"build": { "argv": ["bash", "scripts/build-bridge.sh"], "output": "mcp/entwurf-bridge/dist" }
+		},
+		{
+			"claim": "PI-DURABLE-EDITOR-NOT-WHILE-SWITCHING",
+			"title": "the external editor opens while the shown conversation is switching, and what it saves lands in the other conversation's input",
+			"subject": "pi/pi-durable/carrier/tui.js",
+			"find": ["\t\tif (this.#draft?.switching) {"],
+			"replace": ["\t\tif (this.#draft === null) {"],
+			"gate": ["bash", "run.sh", "check-pi-durable-carrier"],
+			"timeoutSeconds": 300,
+			"signature": "[QK:PI-DURABLE-EDITOR-NOT-WHILE-SWITCHING]",
+			"signatureSource": "pi-extensions/lib/pi-durable-external-editor.test.ts",
+			"build": { "argv": ["bash", "scripts/build-bridge.sh"], "output": "mcp/entwurf-bridge/dist" }
+		},
+		{
+			"claim": "PI-DURABLE-EDITOR-STOPPED-SCREEN",
+			"title": "closing the screen while the external editor is open stops the terminal a second time and resets it under that editor",
+			"subject": "pi/pi-durable/carrier/tui.js",
+			"find": ["\t\tif (!this.#editing) this.#ui.stop();"],
+			"replace": ["\t\tthis.#ui.stop();"],
+			"gate": ["bash", "run.sh", "check-pi-durable-carrier"],
+			"timeoutSeconds": 300,
+			"signature": "[QK:PI-DURABLE-EDITOR-STOPPED-SCREEN]",
+			"signatureSource": "pi-extensions/lib/pi-durable-external-editor.test.ts",
+			"build": { "argv": ["bash", "scripts/build-bridge.sh"], "output": "mcp/entwurf-bridge/dist" }
+		},
+		{
 			"claim": "PI-DURABLE-FOOTER-BADGE-WIDTH",
 			"title": "the badge has no one- or two-cell form, so a very narrow terminal shows a bare marker with no count",
 			"subject": "pi/pi-durable/carrier/tui.js",

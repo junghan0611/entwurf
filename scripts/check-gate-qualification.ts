@@ -3502,7 +3502,7 @@ let manifestCount: number;
 		"pi-bridge-sender": 5,
 		"pi-mcp-bridge": 3,
 		"pi-mcp-register": 4,
-		"pi-durable": 222,
+		"pi-durable": 228,
 		"copilot-receive": 20,
 		"entwurf-peers": 1,
 		"fresh-call-dispatch": 24,
