@@ -204,9 +204,11 @@ Recorded from a source checkout: Pi ↔ native Claude Code, callback → task �
 Install Entwurf as in the direct route on the host that runs the core. Pi started with `entwurf pi`,
 and Claude Code with its installed hooks, become citizens there; the
 [Herdr Core guide](./plugins/herdr-core/README.md#5-scope-and-unmeasured) says which paths were
-measured. If you use the App, [connect it once per core](./plugins/herdr-core/README.md#connect-it-and-check-it)
-so a new sibling can open in the tab beside its caller. A fresh call from an App-adopted terminal is
-refused while the core has neither a connection nor a standalone setting.
+measured. To place a new or reopened sibling in the tab
+immediately after yours, [connect the App once per core](./plugins/herdr-core/README.md#connect-it-and-check-it).
+From an App tab with no App configured and no standalone choice, both `entwurf_fresh_call` and
+`entwurf_resume_call` stop before opening anything. To launch without asking the App, run
+`entwurf hc-app off`.
 
 ### Orca workbench
 

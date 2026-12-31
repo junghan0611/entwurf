@@ -33,6 +33,7 @@ import { spawn as spawnChildProcess } from "node:child_process";
 import { ACP_MODEL_NOT_CURATED, isCuratedAcpModelId, PROVIDER_ID } from "./acp/model-ids.js";
 import { codexCallerFreshPreflight, codexFreshPreflight } from "./codex-fresh-preflight.ts";
 import { type FreshCallProviderRejectReason, isSafeFreshCallModel, mintNonce } from "./fresh-call-composition.ts";
+import { prepareHcResumeApp } from "./hc-app-launch.ts";
 import { type HcFreshCallResult, hcFreshCall, renderHcFreshCall } from "./hc-fresh-call.ts";
 import { type HcResumeLaunchOutcome, hasHcMarker, launchHcResume } from "./hc-launch.ts";
 import {
@@ -335,7 +336,7 @@ export function dispatchResumeLaunch<I extends ResumeLaunchInput, T>(
 ): T | Promise<HerdrResumeLaunchOutcome> | Promise<HcResumeLaunchOutcome> | RailMarkersAmbiguous {
 	const rail = selectResumeRail(env);
 	if (rail === "ambiguous") return { ok: false, reason: RAIL_MARKERS_AMBIGUOUS, hint: RAIL_MARKERS_AMBIGUOUS_HINT };
-	if (rail === "hc") return launchHcResume(input, env);
+	if (rail === "hc") return launchHcResume(input, env, prepareHcResumeApp);
 	if (rail === "tmux") return tmuxLaunch(input);
 	return launchHerdrResume(input, env, spawn ?? (spawnChildProcess as SpawnFn));
 }

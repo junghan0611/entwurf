@@ -937,6 +937,17 @@
 			"timeoutSeconds": 120,
 			"signature": "[QK:SETUP-NOTE-TWO-LINES]",
 			"signatureSource": "pi-extensions/lib/setup-note.test.ts"
+		},
+		{
+			"claim": "V2RESUME-HC-APP-LAYER",
+			"title": "the receipt drops the App layer, so a sibling the App did not place beside the caller is reported as if no App had been asked",
+			"subject": "pi-extensions/lib/entwurf-v2-visible-resume.ts",
+			"find": ["\tif (handle.rail !== \"hc\" || handle.app === undefined) return rendered;"],
+			"replace": ["\tif (handle.rail !== \"herdr\" || handle.app === undefined) return rendered;"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 60,
+			"signature": "[QK:V2RESUME-HC-APP-LAYER]",
+			"signatureSource": "pi-extensions/lib/entwurf-v2-visible-resume.test.ts"
 		}
 	]
 }

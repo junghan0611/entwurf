@@ -296,6 +296,11 @@
 		// under an explicit `.ts` extension. Receiving include: scripts/tsconfig.json
 		// (`../pi-extensions/lib/**/*.ts`); its beside test takes the existing test fence.
 		"pi-extensions/lib/hc-app-connection.ts",
+		// hc-app-launch.ts is the App half one hc launch takes, fresh call or resume (#188) — a lib→lib
+		// VALUE importer of hc-app-connection.ts and hc-app-placement.ts under explicit `.ts`. Receiving
+		// include: scripts/tsconfig.json (`../pi-extensions/lib/**/*.ts`); its beside test takes the
+		// existing test fence.
+		"pi-extensions/lib/hc-app-launch.ts",
 		// hc-app-cli.ts is the #183 `entwurf hc-app` argv and printout — a lib→lib VALUE importer of
 		// hc-app-connection, hc-app-placement, hc-fresh-call and hc-launch under explicit `.ts`.
 		// Receiving include: scripts/tsconfig.json (`../pi-extensions/lib/**/*.ts`).

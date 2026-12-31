@@ -174,6 +174,64 @@
 			"timeoutSeconds": 120,
 			"signature": "[QK:HCA-DUPLICATE-IDS-AMBIGUOUS]",
 			"signatureSource": "pi-extensions/lib/hc-app-placement.test.ts"
+		},
+		{
+			"claim": "HCAL-RESUME-BESIDE-CALLER",
+			"title": "a resume labels its terminal and never asks the App to move it, so the reopened sibling stays at the end of the space",
+			"subject": "pi-extensions/lib/hc-launch.ts",
+			"find": ["\tconst placed = await app?.place(ran.terminal, name);"],
+			"replace": ["\tconst placed = undefined;"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCAL-RESUME-BESIDE-CALLER]",
+			"signatureSource": "pi-extensions/lib/hc-app-launch.test.ts"
+		},
+		{
+			"claim": "HCAL-RESUME-REFUSED-BEFORE-WRITE",
+			"title": "a resume ignores the App refusal it was given up front and opens a standalone terminal nobody asked for",
+			"subject": "pi-extensions/lib/hc-launch.ts",
+			"find": ["\tif (app !== undefined && !app.ok) return app;"],
+			"replace": ["\tif (app !== undefined && !app.ok) return hcResumeCall(params, env, deps, name);"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCAL-RESUME-REFUSED-BEFORE-WRITE]",
+			"signatureSource": "pi-extensions/lib/hc-app-launch.test.ts"
+		},
+		{
+			"claim": "HCAL-RESUME-LAUNCH-STANDS",
+			"title": "an App that never showed the reopened sibling turns a running launch into a refusal",
+			"subject": "pi-extensions/lib/hc-launch.ts",
+			"find": ["\tconst placed = await app?.place(ran.terminal, name);"],
+			"replace": [
+				"\tconst placed = await app?.place(ran.terminal, name);",
+				"\tif (placed?.includes(\"unbound\")) return { ok: false, reason: \"hc-app-caller-not-shown\", hint: placed };"
+			],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCAL-RESUME-LAUNCH-STANDS]",
+			"signatureSource": "pi-extensions/lib/hc-app-launch.test.ts"
+		},
+		{
+			"claim": "HCAL-RESUME-STANDALONE-UNCHANGED",
+			"title": "a resume whose caller no App seats still reports an App layer",
+			"subject": "pi-extensions/lib/hc-app-launch.ts",
+			"find": ["\t\t\treturn layer === undefined ? undefined : renderHcAppLayer(layer);"],
+			"replace": ["\t\t\treturn layer === undefined ? \"Herdr App: none asked\" : renderHcAppLayer(layer);"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCAL-RESUME-STANDALONE-UNCHANGED]",
+			"signatureSource": "pi-extensions/lib/hc-app-launch.test.ts"
+		},
+		{
+			"claim": "HCAL-PLACE-FAILURE-KEEPS-LAUNCH",
+			"title": "an App half that throws after the launch takes the terminal's receipt with it",
+			"subject": "pi-extensions/lib/hc-app-launch.ts",
+			"find": ["\t\t\treturn { ...asked, placement: { outcome: \"unread\", reported } };"],
+			"replace": ["\t\t\tthrow new Error(reported);"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCAL-PLACE-FAILURE-KEEPS-LAUNCH]",
+			"signatureSource": "pi-extensions/lib/hc-app-launch.test.ts"
 		}
 	]
 }

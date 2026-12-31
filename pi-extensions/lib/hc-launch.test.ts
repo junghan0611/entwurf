@@ -524,7 +524,7 @@ describe("hc-launch", () => {
 
 	it("[QK:HCL-OUTCOME-MAPPING] the v2 seam gets an hc handle, a refusal, or a failure with recovery", async () => {
 		const launched = scripted([HELLO, CALLER_LIVE, (r) => echoOf(r)]);
-		const handle = await launchHcResume(pi, ENV, launched.deps);
+		const handle = await launchHcResume(pi, ENV, undefined, launched.deps);
 		ok("an hc handle", handle.ok && handle.handle.rail === "hc" && handle.handle.terminal === "t15");
 
 		const refused = hcResumeLaunchOutcome({ ok: false, reason: "hc-socket-unavailable", reported: "ENOENT" });
@@ -552,6 +552,7 @@ describe("hc-launch", () => {
 		const durable = await launchHcResume(
 			{ backend: "pi-durable", cwd: CWD, runtimeArgs: ["pi-durable"], piDurableAdoptEnv: ADOPT },
 			ENV,
+			undefined,
 			adopt.deps,
 		);
 		ok(

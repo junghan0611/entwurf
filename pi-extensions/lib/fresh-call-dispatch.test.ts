@@ -10,7 +10,10 @@
  * asked (herdr spawned its first read). The model ids are shapes, not a catalog: a version nobody
  * has shipped passes for the same reason a current one does.
  */
-import { describe, expect, it } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
 import {
 	dispatchFreshCall,
 	dispatchResumeLaunch,
@@ -22,6 +25,10 @@ import type { SpawnedHerdrProcess, SpawnFn } from "./herdr-fresh-call.ts";
 
 const HERDR_ENV = { HERDR_ENV: "1", HERDR_BIN_PATH: "/x/herdr", HERDR_PANE_ID: "w7:p1" };
 const NO_TMUX = {};
+/** A PATH holding one stub `pi`, so an hc resume gets past its runtime lookup. */
+const PI_BIN = fs.mkdtempSync(path.join(os.tmpdir(), "fcd-bin-"));
+fs.writeFileSync(path.join(PI_BIN, "pi"), "#!/bin/sh\n", { mode: 0o755 });
+afterAll(() => fs.rmSync(PI_BIN, { recursive: true, force: true }));
 const CALLER = "20260914T174741-2e9ba9";
 
 /** Records and refuses, answering asynchronously through `close` the way a real child does. */
@@ -192,6 +199,16 @@ describe("the resume rail table (#178) and the hc rail of a fresh call (#181)", 
 		const onTmux = await dispatchResumeLaunch(INPUT, tmuxLaunch, {}, herdr.spawn);
 		expect(onTmux).toEqual({ ok: true });
 		expect(tmuxCalls).toBe(1);
+	});
+
+	it("[QK:FCD-RESUME-HC-APP-WIRED] an hc resume carries the App half: a Herdr App named by a bad path refuses it at the root before the core is asked", async () => {
+		const outcome = await dispatchResumeLaunch(
+			{ ...INPUT, cwd: import.meta.dirname, backend: "pi" },
+			() => ({ ok: true as const }),
+			{ ...HC, PATH: PI_BIN, ENTWURF_HC_APP_SOCKET: "rel.sock" },
+			recordingSpawn().spawn,
+		);
+		expect(outcome).toMatchObject({ ok: false, reason: "hc-app-socket-malformed" });
 	});
 
 	it("[QK:FCD-FRESH-HC-ROUTED] a fresh call from inside an hc terminal is answered by the hc rail and by no other: the provider rules come first under the hc name, then the hc leaf refuses or launches, and nothing is spawned for herdr or tmux", async () => {

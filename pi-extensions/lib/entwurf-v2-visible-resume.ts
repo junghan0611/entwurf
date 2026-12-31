@@ -226,6 +226,9 @@ export interface VisibleResumeHcLaunchHandle {
 	pid: string | null;
 	runtimePath: string;
 	cwd: string;
+	/** #188: what the caller's Herdr App was seen to do with this terminal, rendered by the rail. Present
+	 * only when an App was asked; read by nothing but the receipt. */
+	app?: string;
 }
 
 /** #157 B3: the herdr rail's pi-durable resume — ONE layout.apply, so herdr's layout reply is the whole
@@ -1280,13 +1283,16 @@ export function renderVisibleResume(
 			: `  actor:    ${attribution.actor} (record-backed caller; attribution, not authority)\n`;
 	// #157 B3: pi-durable has its own receipts (a reservation, an adoption), on either rail.
 	if (result.launch.backend === "pi-durable") {
-		return renderPiDurableResume(result.launch, result.observation as PiDurableAdoptionObservationReceipt, actor);
+		return withHcAppLayer(
+			renderPiDurableResume(result.launch, result.observation as PiDurableAdoptionObservationReceipt, actor),
+			result.launch.handle,
+		);
 	}
 	const h = result.launch.handle;
 	// The herdr rail has its own coordinates and its own words; the tmux text below stays as it was.
 	if (h.rail === "herdr") return renderHerdrPiResume(result, h, actor);
 	if (h.rail === "herdr-layout-claude") return renderHerdrClaudeResume(result, h, actor);
-	if (h.rail === "hc") return renderHcResume(result, h, actor);
+	if (h.rail === "hc") return withHcAppLayer(renderHcResume(result, h, actor), h);
 	const window =
 		`  runtime:  ${h.runtimePath} (requested start cwd ${h.cwd})\n` +
 		`  window:   ${h.windowId} (index ${h.windowIndex}) in session ${h.sessionId}\n` +
@@ -1450,6 +1456,16 @@ function renderHerdrPiResume(
 }
 
 /** The hc VIEW lines every hc receipt shares (#178): which core, which terminal, which process. */
+/** #188: the App's view closes the receipt as its own layer, after the launch and the observation, and
+ * changes neither: a sibling the App did not show is still launched, and still observed or not. */
+function withHcAppLayer(
+	rendered: { text: string; isError: boolean },
+	handle: { rail: string; app?: string },
+): { text: string; isError: boolean } {
+	if (handle.rail !== "hc" || handle.app === undefined) return rendered;
+	return { ...rendered, text: `${rendered.text}\n\n${handle.app}` };
+}
+
 function hcTerminalLines(h: VisibleResumeHcLaunchHandle): string {
 	return (
 		`  terminal: ${h.terminal} on hc core ${h.core.name} (${h.core.id}), named ${h.name} — a NEW terminal from ONE ` +
@@ -1461,7 +1477,7 @@ function hcTerminalLines(h: VisibleResumeHcLaunchHandle): string {
 /**
  * The pi and Claude Code resumes on the hc rail (#178). The same two receipts as on the other rails,
  * kept apart the same way. What is claimed about the place is only that the core created a live
- * terminal: where an App shows it — beside, focused, grouped — is the App's, and is not said here.
+ * terminal: where an App shows it is the App's own layer, appended by `withHcAppLayer` (#188).
  */
 function renderHcResume(
 	result: Extract<VisibleResumeResult, { ok: true }>,

@@ -869,6 +869,7 @@ describe("hc-fresh-call", () => {
 				"./callback-env.ts",
 				"./fresh-call-composition.ts",
 				"./hc-app-connection.ts",
+				"./hc-app-launch.ts",
 				"./hc-app-placement.ts",
 				"./hc-launch.ts",
 				"./pi-durable-fresh-preflight.ts",

@@ -2428,6 +2428,31 @@ describe("a pi-durable citizen (#157 B3)", () => {
 		failure: { rail: "hc", vendorCode: "spawn_failed", recovery, core: { id: "c0de", name: "oracle" } },
 	});
 
+	it("[QK:V2RESUME-HC-APP-LAYER] what the caller's Herdr App was seen to do closes the receipt of all three backends as its own layer: launch and observation read as they did without it, and an unplaced sibling is no error (#188)", async () => {
+		const layer = "Herdr App (connected for this core):\n  placed:   unbound";
+		const withApp = (cwd: string): VisibleResumeLaunchOutcome => {
+			const o = hcHandle(cwd);
+			if (!o.ok) throw new Error("unreachable");
+			return { ok: true, handle: { ...o.handle, app: layer } as typeof o.handle };
+		};
+		for (const make of [
+			(launchResult: typeof hcHandle) => harness({ livenessSequence: ["dead", "alive"], launchResult }),
+			(launchResult: typeof hcHandle) => pd({ launchResult }),
+		]) {
+			const plain = renderVisibleResume(await visibleResume(GID, make(hcHandle).deps));
+			const seen = renderVisibleResume(await visibleResume(GID, make(withApp).deps));
+			expect(plain.text).toContain("t16 on hc core oracle");
+			expect(seen).toEqual({ text: `${plain.text}\n\n${layer}`, isError: false });
+		}
+		const cc = await visibleResume(GID, harness({ livenessSequence: ["dead", "alive"], launchResult: withApp }).deps);
+		if (!cc.ok || cc.launch.backend !== "pi") throw new Error("unreachable");
+		const asClaude = {
+			ok: true,
+			launch: { backend: "claude-code", targetGardenId: GID, nativeSessionId: "n", handle: cc.launch.handle },
+			observation: { kind: "resume-unobserved", waitedMs: 1 },
+		} as unknown as typeof cc;
+		expect(renderVisibleResume(asClaude).text.endsWith(`\n\n${layer}`)).toBe(true);
+	});
 	it("[QK:V2RESUME-PD-HC-LAUNCH] an hc handle is a pi-durable launch like tmux's: observed once through the reservation's D claim, and rendered as an hc terminal with the reservation, the adopt launch and no tmux or herdr coordinate (#178)", async () => {
 		const h = pd({ launchResult: hcHandle });
 		const result = await visibleResume(GID, h.deps);

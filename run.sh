@@ -1369,7 +1369,7 @@ check_fresh_call_provider() {
   # Herdr App placement of that leaf (scripts/mutants/hc-app-placement.json). #183: and the App
   # connected once per core, its record and `entwurf hc-app` (scripts/mutants/hc-app-connection.json).
   section "fresh-call provider contract (mutant execution coordinate)"
-  run_vitest pi-extensions/lib/fresh-call-dispatch.test.ts pi-extensions/lib/hc-fresh-call.test.ts pi-extensions/lib/hc-app-placement.test.ts pi-extensions/lib/hc-app-connection.test.ts pi-extensions/lib/hc-app-cli.test.ts
+  run_vitest pi-extensions/lib/fresh-call-dispatch.test.ts pi-extensions/lib/hc-fresh-call.test.ts pi-extensions/lib/hc-app-placement.test.ts pi-extensions/lib/hc-app-launch.test.ts pi-extensions/lib/hc-app-connection.test.ts pi-extensions/lib/hc-app-cli.test.ts
 }
 
 check_acp_set_model_readback() {

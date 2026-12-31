@@ -152,8 +152,8 @@ export async function runHcAppCli(
 		});
 		io.out(
 			`standalone: ${coreLine}\n` +
-				"  Fresh calls on this core now launch standalone; no App is asked. Connect an App again with\n" +
-				"  `entwurf hc-app connect --socket <path>`.\n" +
+				"  `entwurf_fresh_call` and `entwurf_resume_call` now launch without asking the App on this core.\n" +
+				"  To re-enable placement, run `entwurf hc-app connect --socket <path>`.\n" +
 				`  record: ${file}${RESOLVED_HERE}\n` +
 				envNote(env),
 		);
@@ -189,17 +189,16 @@ export async function runHcAppCli(
 			`  Herdr App: ${appSocket}\n` +
 			`  this terminal: ${callerTerminal}, in tab ${admitted.seat.tab} of space ${admitted.seat.space} (the App's view, not an address)\n` +
 			`  record: ${file}${RESOLVED_HERE}\n` +
-			"  A fresh call from a terminal this App shows on this core now asks it to open the new terminal\n" +
-			"  in the tab right after the caller's, and checks that on every call. Nothing to restart.\n" +
+			"  From a tab in this App on this core, `entwurf_fresh_call` and `entwurf_resume_call` ask for the tab\n" +
+			"  immediately after yours. Check the receipt for `placed: adjacent`. Changing the connection takes no restart.\n" +
 			envNote(env),
 	);
 	return 0;
 }
 
 /** Where the record lives is this process's XDG_STATE_HOME, else its home; a caller harness resolves its
- * own, and a refused fresh call prints where it looked, so the two can be compared. */
-const RESOLVED_HERE =
-	" (as this shell resolves XDG_STATE_HOME, else its home; a caller resolves its own and a refused fresh call prints where it looked)";
+ * own, and a refused call prints where it looked, so the two can be compared. */
+const RESOLVED_HERE = " (path for this shell's XDG_STATE_HOME or home; a refused call shows the path it checked)";
 
 function envNote(env: NodeJS.ProcessEnv): string {
 	const named = env[HC_APP_SOCKET_ENV] ?? "";
@@ -279,7 +278,9 @@ async function check(
 							text: `refuse: ${decided.reason}${decided.reported === undefined ? "" : ` (${decided.reported})`} — ${hintOf(decided.reason)}`,
 						};
 	}
-	lines.push(`  a fresh call from this terminal would: ${verdict.text}`);
+	lines.push(
+		`  App placement check for \`entwurf_fresh_call\` and \`entwurf_resume_call\` from this terminal: ${verdict.text}`,
+	);
 	io.out(`${lines.join("\n")}\n`);
 	return verdict.launches ? 0 : 3;
 }

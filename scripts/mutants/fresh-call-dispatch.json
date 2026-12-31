@@ -249,9 +249,9 @@
 			"claim": "FCD-RESUME-HC-NO-FALLBACK",
 			"title": "the root falls back to the tmux mapping when the hc launch refuses, so an hc refusal becomes a window in an ambient tmux",
 			"subject": "pi-extensions/lib/fresh-call-dispatch.ts",
-			"find": ["\tif (rail === \"hc\") return launchHcResume(input, env);"],
+			"find": ["\tif (rail === \"hc\") return launchHcResume(input, env, prepareHcResumeApp);"],
 			"replace": [
-				"\tif (rail === \"hc\") return launchHcResume(input, env).then((o) => (o.ok ? o : (tmuxLaunch(input) as never)));"
+				"\tif (rail === \"hc\") return launchHcResume(input, env, prepareHcResumeApp).then((o) => (o.ok ? o : (tmuxLaunch(input) as never)));"
 			],
 			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
 			"timeoutSeconds": 120,
@@ -278,6 +278,17 @@
 			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
 			"timeoutSeconds": 120,
 			"signature": "[QK:FCD-FRESH-MARKERS-AMBIGUOUS]",
+			"signatureSource": "pi-extensions/lib/fresh-call-dispatch.test.ts"
+		},
+		{
+			"claim": "FCD-RESUME-HC-APP-WIRED",
+			"title": "the root launches an hc resume without the App half, so a reopened sibling lands wherever the App puts it and nothing says so",
+			"subject": "pi-extensions/lib/fresh-call-dispatch.ts",
+			"find": ["\tif (rail === \"hc\") return launchHcResume(input, env, prepareHcResumeApp);"],
+			"replace": ["\tif (rail === \"hc\") return launchHcResume(input, env, undefined);"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:FCD-RESUME-HC-APP-WIRED]",
 			"signatureSource": "pi-extensions/lib/fresh-call-dispatch.test.ts"
 		}
 	]

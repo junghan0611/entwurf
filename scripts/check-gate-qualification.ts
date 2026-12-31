@@ -3505,7 +3505,7 @@ let manifestCount: number;
 		"pi-durable": 214,
 		"copilot-receive": 20,
 		"entwurf-peers": 1,
-		"fresh-call-dispatch": 23,
+		"fresh-call-dispatch": 24,
 		"fresh-cut": 5,
 		"gate-qualification": 10,
 		"herdr-placement": 13,
@@ -3521,7 +3521,7 @@ let manifestCount: number;
 		"hook-model": 4,
 		"hc-launch": 15,
 		"hc-fresh-call": 16,
-		"hc-app-placement": 15,
+		"hc-app-placement": 20,
 		"hc-app-connection": 13,
 		"hc-placement": 73,
 		"herdr-supply": 11,
@@ -3560,7 +3560,7 @@ let manifestCount: number;
 		"source-install": 11,
 		"typing-call-fence": 1,
 		"v2-surface": 16,
-		"v2-visible-resume": 77,
+		"v2-visible-resume": 78,
 		"win32-preview": 19,
 	};
 	const laneTally: Record<string, number> = {};

@@ -108,7 +108,7 @@ describe("hc-app-cli", () => {
 				recordedAt: NOW.toISOString(),
 			},
 		});
-		expect(h.out.join("").includes("Nothing to restart.")).toBe(true);
+		expect(h.out.join("").includes("takes no restart.")).toBe(true);
 		// The record names where this shell keeps it, so a person can compare a refused call's place with it.
 		expect(h.out.join("").includes(`  record: ${h.dir}/`)).toBe(true);
 
@@ -135,7 +135,7 @@ describe("hc-app-cli", () => {
 		// Not connected: check reports the refusal a seated caller would get, and writes nothing.
 		expect(await runHcAppCli(["check"], ENV, h.io, h.deps)).toBe(3);
 		expect(h.out.join("").includes("refuse: hc-app-not-connected")).toBe(true);
-		expect(h.out.join("").includes(`  kept under: ${h.dir} (as this shell resolves`)).toBe(true);
+		expect(h.out.join("").includes(`  kept under: ${h.dir} (path for this shell`)).toBe(true);
 		expect(fs.existsSync(h.dir)).toBe(false);
 
 		const off = harness(caller(SEATED));

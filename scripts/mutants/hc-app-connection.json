@@ -40,9 +40,9 @@
 		{
 			"claim": "HCF-CONN-CONNECTED-PLACES",
 			"title": "a placement asked of the connected App is reported as named by ENTWURF_HC_APP_SOCKET, so the receipt points the person at a variable they never set",
-			"subject": "pi-extensions/lib/hc-fresh-call.ts",
-			"find": ["\t\t\t\t\tasked = { socketPath: decided.socketPath, source: \"connected\" };"],
-			"replace": ["\t\t\t\t\tasked = { socketPath: decided.socketPath, source: \"env\" };"],
+			"subject": "pi-extensions/lib/hc-app-launch.ts",
+			"find": ["\t\t\t\t\tasked = { socketPath: decided.socketPath, source: \"connected\", seat: decided.seat };"],
+			"replace": ["\t\t\t\t\tasked = { socketPath: decided.socketPath, source: \"env\", seat: decided.seat };"],
 			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
 			"timeoutSeconds": 120,
 			"signature": "[QK:HCF-CONN-CONNECTED-PLACES]",
@@ -62,7 +62,7 @@
 		{
 			"claim": "HCF-CONN-ENV-FIRST",
 			"title": "a set ENTWURF_HC_APP_SOCKET is passed over for the per-core record, so #182's explicit variable stops deciding",
-			"subject": "pi-extensions/lib/hc-fresh-call.ts",
+			"subject": "pi-extensions/lib/hc-app-launch.ts",
 			"find": ["\t\tendpoint.mode === \"app\""],
 			"replace": ["\t\tendpoint.mode === \"app\" && callerTerminal === \"\""],
 			"gate": ["bash", "run.sh", "check-fresh-call-provider"],

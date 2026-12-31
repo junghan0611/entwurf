@@ -10,6 +10,7 @@ All notable changes to this project will be documented here. Format follows [Kee
 
 ### Changed
 
+- **Herdr App: `entwurf_resume_call` now asks for the tab immediately after yours (#188).** As with a fresh call, only `placed: adjacent` confirms that the App showed the sibling there. From an App tab with no App configured for the core and no standalone choice, the call now stops before opening anything. Run `entwurf hc-app connect --socket <path>` for adjacent placement, or `entwurf hc-app off` for standalone launches. Terminals outside the App, tmux, herdr, and the in-terminal command `entwurf resume` are unchanged. Measured once each for Claude Code, Pi and pi-durable, from a Pi caller on a test App and Core.
 - **Native Claude Code: Entwurf stops denying `Monitor`, `TaskOutput` and `TaskStop`.** `entwurf setup` no longer adds them to `permissions.deny` in Claude Code's user settings (`~/.claude/settings.json` by default), and the next setup removes the ones its own install record says an earlier Entwurf added. A denial that was already there before Entwurf stays; remove it by hand if you want the tool. `Agent` and the rest of the list are unchanged, and so is the four-tool Claude ACP surface.
 
 ### Fixed

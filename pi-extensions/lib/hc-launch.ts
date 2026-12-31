@@ -26,8 +26,8 @@
  * the calling terminal becomes the parent and a parented program is killed when its parent's program
  * ends (`[HC api/run.rs:121-132, :149]`; `[측정 2026-11-28 ops b]` `killed signal=1`), and notes about
  * it are typed into the parent. `keep` stays false: a kept terminal comes back after a core restart
- * as a shell carrying the launch env, which is not the citizen. The one exception is a fresh call's
- * opt-in App placement (#182, `hc-app-placement.ts`): it asks for `keep: false` like every launch,
+ * as a shell carrying the launch env, which is not the citizen. The one exception is the opt-in App
+ * placement of a fresh call (#182, `hc-app-placement.ts`) or a resume (#188): it asks for `keep: false` like every launch,
  * and the App, once it adopts the labelled terminal, turns keep on by its own policy — so for a
  * LABELLED launch an echoed `keep: true` is the App's adoption, not this request drifting.
  *
@@ -41,8 +41,8 @@
  * WHAT THE RECEIPT IS NOT. A successful `terminal.run` is a LAUNCH: the core created a terminal and
  * started that argv in it. The terminal address, the name and the pid are a VIEW — never a garden
  * id, liveness or a delivery coordinate. Where an App shows the terminal is the App's business; this
- * module claims no "beside", "focused" or "tab". A caller's admission (#182) may add labels to the
- * one write; what the App then does with them is read and reported by that caller, not here.
+ * module claims no "beside", "focused" or "tab". An admission (#182, #188) may add labels to the one
+ * write; what the App then does with them is read and rendered by `hc-app-launch.ts`, not here.
  *
  * NO KILL AUTHORITY. `terminal.kill` takes only an address and no expected token, so this rail closes
  * nothing it opened. An echo that drifts is reported with its coordinates and left as it is.
@@ -340,7 +340,34 @@ export interface HcResumeReceipt {
 	readonly runtimePath: string;
 	/** The REQUESTED start directory, echoed by the core — not an observation of the process. */
 	readonly cwd: string;
+	/** #188: what the caller's Herdr App was seen to do with this terminal, as rendered by the App half.
+	 * Present only when an App was asked. A view, on its own layer: the launch stands whatever it says. */
+	readonly app?: string;
 }
+
+/** #188: the App half refused before the one write; its hint is already whole. */
+export interface HcResumeAppRefusal {
+	readonly ok: false;
+	readonly reason: string;
+	readonly hint: string;
+}
+
+/** #188: the App half of a resume (`hc-app-launch.ts`), injected: the App modules import this file's
+ * socket client, so this file names none of them. */
+export type HcPrepareResumeApp = (
+	env: NodeJS.ProcessEnv,
+	callerTerminal: string,
+) =>
+	| HcResumeAppRefusal
+	| {
+			readonly ok: true;
+			readonly admit: (
+				callerRecord: Readonly<Record<string, unknown>>,
+				core: HcCore,
+			) => Promise<{ readonly ok: true; readonly labels?: Readonly<Record<string, string>> } | HcResumeAppRefusal>;
+			/** After the launch; undefined when no App was asked. */
+			readonly place: (terminal: string, name: string) => Promise<string | undefined>;
+	  };
 
 export type HcResumeCallResult =
 	| { readonly ok: true; readonly receipt: HcResumeReceipt }
@@ -665,7 +692,8 @@ export async function hcResumeCall(
 	env: NodeJS.ProcessEnv,
 	deps: HcLaunchDeps = HC_LAUNCH_PRODUCTION_DEPS,
 	name: string = mintHcTerminalName(),
-): Promise<HcResumeCallResult> {
+	prepareApp?: HcPrepareResumeApp,
+): Promise<HcResumeCallResult | HcResumeAppRefusal> {
 	const resolved = resolveHcContext(env);
 	if (!resolved.ok) return { ok: false, reason: resolved.reason };
 
@@ -707,11 +735,40 @@ export async function hcResumeCall(
 		runtimePath = found;
 	}
 	const argv = [runtimePath, ...params.runtimeArgs];
-	const ran = await hcRunOnCallerCore(resolved.context, { argv, cwd: params.cwd, env: launchEnv, name }, deps);
-	if (!ran.ok) return ran;
+	const app = prepareApp?.(env, resolved.context.callerTerminal);
+	if (app !== undefined && !app.ok) return app;
+	let refused: HcResumeAppRefusal | undefined;
+	const ran = await hcRunOnCallerCore<"hc-app-refused">(
+		resolved.context,
+		{ argv, cwd: params.cwd, env: launchEnv, name },
+		deps,
+		app === undefined
+			? undefined
+			: async (callerRecord, core) => {
+					const admitted = await app.admit(callerRecord, core);
+					if (admitted.ok) return admitted;
+					refused = admitted;
+					return { ok: false, reason: "hc-app-refused" };
+				},
+	);
+	if (!ran.ok) {
+		if (ran.reason !== "hc-app-refused") return ran;
+		if (refused === undefined) throw new Error("hc-launch: an App refusal arrived without its reason");
+		return refused;
+	}
+	// The launch stands; where the caller's App shows it is its own layer (#188).
+	const placed = await app?.place(ran.terminal, name);
 	return {
 		ok: true,
-		receipt: { core: ran.core, terminal: ran.terminal, name, pid: ran.pid, runtimePath, cwd: params.cwd },
+		receipt: {
+			core: ran.core,
+			terminal: ran.terminal,
+			name,
+			pid: ran.pid,
+			runtimePath,
+			cwd: params.cwd,
+			...(placed === undefined ? {} : { app: placed }),
+		},
 	};
 }
 
@@ -775,8 +832,9 @@ function reportedSuffix(reported: string | undefined): string {
 	return reported === undefined ? "" : ` (reported, display only and unverified: ${JSON.stringify(reported)})`;
 }
 
-export function hcResumeLaunchOutcome(result: HcResumeCallResult): HcResumeLaunchOutcome {
+export function hcResumeLaunchOutcome(result: HcResumeCallResult | HcResumeAppRefusal): HcResumeLaunchOutcome {
 	if (result.ok) return { ok: true, handle: { rail: "hc", ...result.receipt } };
+	if ("hint" in result) return result;
 	const hint = `${HC_RESUME_HINT[result.reason]}${reportedSuffix(result.reported)}`;
 	if (!("recovery" in result)) return { ok: false, reason: result.reason, hint };
 	return {
@@ -797,6 +855,7 @@ export function hcResumeLaunchOutcome(result: HcResumeCallResult): HcResumeLaunc
 export async function launchHcResume(
 	input: HcResumeParams & { readonly piDurableAdoptEnv?: HcPiDurableAdoptEnv },
 	env: NodeJS.ProcessEnv,
+	prepareApp: HcPrepareResumeApp | undefined,
 	deps: HcLaunchDeps = HC_LAUNCH_PRODUCTION_DEPS,
 ): Promise<HcResumeLaunchOutcome> {
 	return hcResumeLaunchOutcome(
@@ -809,6 +868,8 @@ export async function launchHcResume(
 			},
 			env,
 			deps,
+			undefined,
+			prepareApp,
 		),
 	);
 }
