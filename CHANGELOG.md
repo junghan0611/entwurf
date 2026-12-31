@@ -4,20 +4,50 @@ All notable changes to this project will be documented here. Format follows [Kee
 
 ## Unreleased
 
+## 0.85.0 — 2027-01-01
+
+**Every pi-durable session now includes `entwurf_recall`.** No setup is needed. The model can look up and quote earlier user and assistant messages in the current conversation, even after compaction has taken that text out of context. It matches literal text, not meaning.
+
+### Upgrade
+
+- **To pick up these changes in an existing Pi or pi-durable session, close it and reopen the same session.** You do not need to start a new conversation. If you load your own native module, reopening by garden ID does not restore it: [reopen with the module named](./docs/setup-clean-host.md#reopening-with-a-native-module).
+- **If you load agent-config's `durable_recall`, stop loading it** so the model is not offered both tools. Let any pending lookup finish first; previous results stay in the session.
+- **If you call siblings from a Herdr App tab, check the core's setup.** Keep an existing `ENTWURF_HC_APP_SOCKET`, connection or standalone choice. If none is set, run `entwurf hc-app connect --socket <path>` for tab placement, or `entwurf hc-app off` for standalone launches. Until then, `entwurf_fresh_call` and `entwurf_resume_call` from an App tab stop before opening a terminal.
+
 ### Added
 
-- **pi-durable: an existing `+codemode` opt-in takes effect on the first launch or reopen after upgrade (#189).** Direct tools stay available, and scripts can call session tools, including `bash`, `edit` and `write`, without a separate approval step. Only a direct model call can use `entwurf_inbox_read`, because it marks mail as read. Without the opt-in nothing changes. See [settings and reopen behavior](./docs/setup-clean-host.md#2b-optional-native-durable-pi-durable).
-- **pi-durable: `entwurf_recall` is built into every session.** The model can search for exact words and quote earlier messages from the current conversation, including text no longer in its context after compaction. It is available on the first launch or reopen after upgrading, with no setup. If you loaded agent-config's `durable_recall`, stop loading that older tool to avoid offering both. See [what recall reads and stores](./docs/setup-clean-host.md#2b-optional-native-durable-pi-durable).
-- **pi-durable: edit your draft in an external editor with `Ctrl+G`.** Save and quit to return to pi-durable with the edited text. Closing the editor does not send the draft; press Enter when you're ready. If the editor fails, your original draft stays in the input. See [editor settings](./docs/setup-clean-host.md#2b-optional-native-durable-pi-durable).
+- **Built-in recall for pi-durable.** `entwurf_recall` reads earlier text in the current conversation only, and only when called. A test fixture found text after compaction and reopen; whether a real model chooses to look on its own has not been measured. See [what recall reads and stores](./docs/setup-clean-host.md#2b-optional-native-durable-pi-durable).
+- **Code Mode in pi-durable (#189).** If the effective Pi `defaultTools` (profile or project) has `+codemode`, it takes effect on the first launch or reopen; without it, Code Mode stays off. Direct tools stay available. Scripts can call session tools, including `bash`, `edit` and `write`, without a separate approval step. A script cannot call `entwurf_inbox_read`; only the model can, directly, because it marks mail as read. Existing Entwurf authorization rules still apply. `codemode.mode: "only"` warns and falls back to `on` when Code Mode is enabled. See [settings and reopen behavior](./docs/setup-clean-host.md#2b-optional-native-durable-pi-durable).
+- **Edit your pi-durable draft with `Ctrl+G`.** Save and quit your external editor to return to the input without sending the draft; press Enter when ready. If the editor fails, the original draft stays. Checked in a PTY with Vim, once on each of two installed candidate builds: the draft came back without being sent, and an error exit kept the original.
 
 ### Changed
 
-- **Herdr App: `entwurf_resume_call` now asks for the tab immediately after yours (#188).** As with a fresh call, only `placed: adjacent` confirms that the App showed the sibling there. From an App tab with no App configured for the core and no standalone choice, the call now stops before opening anything. Run `entwurf hc-app connect --socket <path>` for adjacent placement, or `entwurf hc-app off` for standalone launches. Terminals outside the App, tmux, herdr, and the in-terminal command `entwurf resume` are unchanged. Measured once each for Claude Code, Pi and pi-durable, from a Pi caller on a test App and Core.
-- **Native Claude Code: Entwurf stops denying `Monitor`, `TaskOutput` and `TaskStop`.** `entwurf setup` no longer adds them to `permissions.deny` in Claude Code's user settings (`~/.claude/settings.json` by default), and the next setup removes the ones its own install record says an earlier Entwurf added. A denial that was already there before Entwurf stays; remove it by hand if you want the tool. `Agent` and the rest of the list are unchanged, and so is the four-tool Claude ACP surface.
+- **Herdr App: `entwurf_resume_call` asks for the tab immediately after yours (#188).** As with a fresh call, only `placed: adjacent` confirms that the App showed the sibling there. The in-terminal `entwurf resume` command is unchanged. On a test App and Core, one Pi caller got `placed: adjacent` once each for a Claude Code, Pi and pi-durable target. That does not cover other callers or an installed package.
+- **Native Claude Code: Entwurf stops denying `Monitor`, `TaskOutput` and `TaskStop`.** The next `entwurf setup` removes only denies recorded as added by Entwurf; pre-existing operator denies stay, and you remove those yourself if you want the tools. `Agent` and the four-tool Claude ACP surface are unchanged.
 
 ### Fixed
 
-- **Pi: new messages show the model you switched to, not the starting model (#190).** Restart running Pi sessions once to pick up the fix. Switching models updates the label used by `entwurf_self`, outgoing messages and `entwurf peer-facts`, without changing the garden ID. If the update cannot be saved, the last recorded label stays until a later turn successfully saves it. With no recorded model, `entwurf_self` and outgoing messages say `pi/unknown-model`, and the record's model stays empty. Measured once with a real Pi session switching from Terra to Sol.
+- **Pi messages show the updated model label after a switch (#190).** `entwurf_self`, outgoing messages and `entwurf peer-facts` use the recorded model label. A failed write leaves the last recorded label in place until a later successful refresh; the garden ID does not change. With no recorded model, `entwurf_self` and outgoing messages say `pi/unknown-model`. Measured once with a real Pi session switching from Terra to Sol.
+
+### Release evidence
+
+- Pre-version main `d9dfe7a3`: push CI run 52976742328, four required jobs green.
+- Pre-version source checks on main (not the prepared release SHA): `check:full` exited 0 in 1187 s at `d9dfe7a3` on Node 24.18.1 in the operating checkout. `check-pack-install` passed at `368d73af`; the one commit after it changes only three test files.
+- Live candidate checks (2026-12-31): #188, one resume per target (Claude Code, Pi and pi-durable) from one Pi caller on a test-owned App and Core; #190, one model switch. The Claude Code and pi-durable targets repeated a code word from before the reopen, without using `entwurf_recall`.
+- Code Mode, separately: one real-model script in a pi-durable session on that same day's candidate.
+- `Ctrl+G`: one Vim round trip in a PTY on each of two installed candidate tarballs, with a loopback model.
+- Kill-power re-measured at this shipped SHA: none (all 2406 committed claims not re-proved, #144).
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `bd95a83c43b6` surface `8e7bbd24e0fb` -- check-entwurf-v2-visible-resume 279/279 receipt `efdc562f4615`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `bd95a83c43b6` surface `8e7bbd24e0fb` -- check-renew-beside 157/157 receipt `abf6d99716cb`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `bd95a83c43b6` surface `8e7bbd24e0fb` -- check-pi-durable-carrier 94/94 receipt `a0589d8e51cb`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `bd95a83c43b6` surface `8e7bbd24e0fb` -- check-pi-durable-beside 52/52 receipt `90d8b0fe7900`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `bd95a83c43b6` surface `8e7bbd24e0fb` -- check-install-surface 44/44 receipt `445e9078ebff`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `bd95a83c43b6` surface `8e7bbd24e0fb` -- check-pi-durable-recall 8/8 receipt `61de54f99e79`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `bd95a83c43b6` surface `8e7bbd24e0fb` -- check-pi-durable-codemode 5/5 receipt `6e223fbde4b4`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `e26b803f4905` surface `a78bc66160aa` -- check-fresh-call-provider 58/58 receipt `97322cecc54c`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `e26b803f4905` surface `a78bc66160aa` -- check-pi-mcp-bridge 3/3 receipt `ce2e71d72706`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `61d1c1ff29cb` surface `ab4906e8bd74` -- check-pi-bridge-sender 5/5 receipt `7958a37c6184`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `415deeae81fd` surface `36eb85a1741f` -- check-pi-durable-native-module 13/13 receipt `20be6680aa87`
 
 ## 0.82.0 — 2026-12-27
 

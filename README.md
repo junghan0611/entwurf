@@ -9,6 +9,9 @@ delivery, receipts and named lifecycle verbs.
 
 [![npm](https://img.shields.io/npm/v/@junghanacs/entwurf?logo=npm)](https://www.npmjs.com/package/@junghanacs/entwurf) · maintained by [junghanacs.com](https://junghanacs.com/)
 
+**Built-in recall for pi-durable.** Every pi-durable session includes `entwurf_recall`, which lets the
+model search earlier messages in the current conversation by matching literal text. [How recall works](#native-durable-pi-durable).
+
 **Upgrading with existing pi-durable sessions?** Close each session's owner, confirm it has
 exited, and back up its whole session directory before the first open under a new Pi SDK set: [what to back up, and why](#native-durable-pi-durable).
 

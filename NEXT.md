@@ -1,4 +1,4 @@
-# NEXT — 0.82.0 출하 완료 → #170 복귀·전달
+# NEXT — 0.85.0 준비 → #170 복귀·전달
 
 # RAIL — 현재 좌표
 
@@ -10,11 +10,13 @@
 - [x] **6. 0.80.0 출하(#184).** Pi SDK 1.10.0·claude-agent-acp 0.117.1. 착지 `5ca729c0`·`05b9757e`(pi-images 0.1.0 L3 control), prepare `54536801` = `v0.80.0`, [GitHub Release](https://github.com/junghan0611/entwurf/releases/tag/v0.80.0). npm `latest=0.80.0`, `repair=0.12.8-repair.1`.
 - [x] **7. [#185](https://github.com/junghan0611/entwurf/issues/185) 완료.** Pi 1.11.0 운영 전환 및 0.81.0 출하, 출하 후 README와 doctor 교정 착지.
 - [x] **8. [#186](https://github.com/junghan0611/entwurf/issues/186) 운영 전환·0.82.0 출하 완료.** Pi 1.12.0 · Claude ACP 0.119.2와 Opus/Sonnet 5.6. [종결 기록](https://github.com/junghan0611/entwurf/issues/186#issuecomment-8117270121), CLOSED/COMPLETED.
-- [ ] **9. [#170](https://github.com/junghan0611/entwurf/issues/170) 복귀·전달.** ← CURRENT: 0.82.0에서 재시작 없는 대조와 단일 수신자 복귀 실험을 좁힌다.
-- [ ] **10. [#156](https://github.com/junghan0611/entwurf/issues/156) 입력 UX.** 휴대폰 여러 줄 붙여넣기 실측부터. #170과 인수·완료 조건을 묶지 않는다.
+- [ ] **9. 0.85.0 준비.** ← CURRENT. 기능 착지: main `368d73af`, 테스트 수정 `d9dfe7a3`(#189 Code Mode, #190, #188, `entwurf_recall` 내장, `Ctrl+G`). CI 통과(run 52976742328), 버전 0.85.0. 남은 순서: P4/P5 → 준비 커밋 → GLG 푸시·태그·게시 승인.
+- [ ] **10. [#170](https://github.com/junghan0611/entwurf/issues/170) 복귀·전달.** 0.85.0 뒤, 0.82.0에서 잡은 계획대로 재시작 없는 대조와 단일 수신자 복귀 실험을 좁힌다.
+- [ ] **11. [#156](https://github.com/junghan0611/entwurf/issues/156) 입력 UX.** 휴대폰 여러 줄 붙여넣기 실측부터. #170과 인수·완료 조건을 묶지 않는다.
 
 # NOW
 
+- **0.85.0:** 번호는 GLG 확정. 태그·npm 게시는 미승인. 릴리즈 노트는 `entwurf_recall`을 맨 앞에 알린다(GLG). agent-config의 `durable_recall` 제거는 agent-config 코디 몫. [#191](https://github.com/junghan0611/entwurf/issues/191)(claude-agent-acp 0.120.1)은 등록만 했고 시작하지 않았다. 외부 편집기는 #156의 별도 후속으로 착지했다; 휴대폰 붙여넣기는 그대로 남는다.
 - **Current:** npm `latest=0.82.0`, `repair=0.12.8-repair.1` 유지. Oracle 운영 host Pi·SDK 1.12.0, Claude ACP 0.119.2. 전환 대상 7개 종료·durable 15벌/일반 Pi transcript 4개 백업 뒤 코디 같은 ID·저장소·모듈 재개 및 왕복 n=1. 전환 영수증 `~/.local/share/entwurf-lab/sdk1120-window/backup-20261227T033709Z/`.
 - **pi-durable native module 경계:** garden ID로 다시 여는 `entwurf resume` 명령과 `entwurf_resume_call` 도구는 bridge-only라 `--native-module`을 복원하지 않는다(`pi-extensions/lib/resume-in-place.ts:48-49`, README pi-durable 절). 운영 pi-durable을 기존 agent-config 모듈과 함께 다시 열 때는, 필요할 때만, old owner 종료를 확인한 뒤 `entwurf pi-durable --session <native id> --native-module <absolute path>`로 연다. 어떤 운영 방식을 쓸지, 모듈 자동 복원을 둘지는 후속 고민이다. 모듈 자체는 agent-config 소유다. 다음 레인 순서 #170 → #156은 그대로다.
 - **Next:** [#170](https://github.com/junghan0611/entwurf/issues/170)에 0.82.0 기준의 격리 발신자·수신자, short/long 조건, 반복과 타임아웃을 고정한다. 승인 뒤 무재시작 대조 → idle 수신자만 같은 ID로 복귀 → nonce 왕복; 준비·실수신·회신은 각각 관측한다. 다음 #156은 휴대폰 여러 줄 텍스트부터. #179 Orca는 자동 복원 중복 소유 한 셀을 잴 때, #150 Cloudflare는 승인된 기존 endpoint와 접수/회신 계약이 올 때 재개. agy ACP 비활성화와 Herdr npm re-pin은 별도.
@@ -32,7 +34,7 @@
 
 # RECENT
 
-- **2026-12-27 · 네이티브 Claude Code 설정:** `7570bac2`가 Entwurf가 추가한 `Monitor`·`TaskOutput`·`TaskStop` 거부만 다음 setup에서 걷는다. 기존 사용자 거부, `Agent`, Claude ACP 도구 4종은 그대로. npm 0.82.0 이후 변경(`CHANGELOG` Unreleased). 기본 턴/Gmail 커넥터는 유지하기로 했다는 Opus 보고가 있어 작업 레일에서 뺐다. P5에서 관측한 비용 차이는 `082/HANDOFF-0.82.0.md` 참조. 대화형은 미측정.
+- **2026-12-27 · 네이티브 Claude Code 설정:** `7570bac2`가 Entwurf가 추가한 `Monitor`·`TaskOutput`·`TaskStop` 거부만 다음 setup에서 걷는다. 기존 사용자 거부, `Agent`, Claude ACP 도구 4종은 그대로. npm 0.82.0 이후 변경(`CHANGELOG` 0.85.0 Changed). 기본 턴/Gmail 커넥터는 유지하기로 했다는 Opus 보고가 있어 작업 레일에서 뺐다. P5에서 관측한 비용 차이는 `082/HANDOFF-0.82.0.md` 참조. 대화형은 미측정.
 - **2026-12-27 · 0.82.0 출하(#186):** 착지 `c36ec343` CI 4/4 → `v0.82.0`=`ba8a34b7` CI 4/4. P5 1차 BLOCKED(Claude 비용·Codex 용량), 승인된 2차 MUST 23/0/0·BEHAVIOR 1/0/0; Windows/Linux 수용 TGZ `270e1c4c…`. GLG npm 게시, Opus registry·격리 설치 검증(`~/.local/share/entwurf-lab/082/u3.log`). ACP 5.5와 0.64.0~0.77.0 Fable의 `/new` 경계는 [릴리즈 노트](https://github.com/junghan0611/entwurf/releases/tag/v0.82.0). 네이티브 Claude Code는 별개.
 - **2026-12-27 · 서사 인계:** `4e226ca5`를 `main`에 올려 [대화 색인](docs/dialogues/README.md)에 ChatGPT 읽기본 두 편을 연결했다. 운영코디·ff0·Sol의 기억이 후편 앞에 있으며, 전체 원본은 추가하지 않았다. 새 계정의 형제에게 넘기는 것은 GLG 몫이다.
 - **2026-12-23 · 0.81.0 출하(#185):** `v0.81.0`=`c6077551`, 준비 SHA CI 4/4, P5 MUST 23/0/0·BEHAVIOR 1/0/0. Windows·Linux 수용 TGZ `c07462c0…`와 registry 바이트 일치, 격리 Pi 1.11.0 설치 및 모델 6개 확인(기존 peer 경고 남음). 증거 `~/.local/share/entwurf-lab/081/HANDOFF-0.81.0.md`.

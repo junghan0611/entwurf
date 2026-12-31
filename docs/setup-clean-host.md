@@ -489,7 +489,7 @@ tree (for example an override that binds pi-durable's `pi-ai` to an older publis
   the native registry would replace that extension or keep both tools). A refusal at a later module
   leaves the earlier ones already evaluated; nothing is rolled back.
 
-- **Code Mode (#189, after 0.82.0).** If your Pi profile already has `+codemode` in `defaultTools`, Code Mode turns on
+- **Code Mode (#189, since 0.85.0).** If your Pi profile already has `+codemode` in `defaultTools`, Code Mode turns on
   at the first pi-durable launch or reopen after the upgrade, unless the project disables it. Direct tools stay available.
   Scripts can call session tools, including `bash`, `edit` and `write`, without a separate approval step. Only a direct
   model call can use `entwurf_inbox_read`: it marks mail as read. Existing Entwurf authorization rules still apply.
@@ -509,7 +509,7 @@ tree (for example an override that binds pi-durable's `pi-ai` to an older publis
     (`exit_code` in ordinary Pi). The screen shows one card per script without its nested calls (seen once in a live
     terminal, with a real model).
 
-- **Recall in a long conversation (after 0.82.0).** `entwurf_recall` is built into every new or reopened pi-durable
+- **Recall in a long conversation (since 0.85.0).** `entwurf_recall` is built into every new or reopened pi-durable
   session, including a same-ID reopen. It gives the model a way to check what you or the model said earlier, even if
   compaction took that text out of its context. Recall runs only when called. The lookup was tested in fixtures;
   whether a real model chooses to use it on its own has not been tested.
@@ -523,7 +523,7 @@ tree (for example an override that binds pi-durable's `pi-ai` to an older publis
   - **Upgrading from agent-config's `durable_recall`?** Let any old lookups finish, then stop loading that recall tool.
     Existing results stay in the session; an unfinished lookup is interrupted if reopened without its module.
 
-- **Edit the draft in your own editor (after 0.82.0).** Press `Ctrl+G` to open the draft text in your editor. Save and
+- **Edit the draft in your own editor (since 0.85.0).** Press `Ctrl+G` to open the draft text in your editor. Save and
   quit to return to pi-durable; press Enter when you're ready to send. Attached images stay attached. If the editor cannot
   start or exits with an error, pi-durable keeps the original draft. The conversation keeps running while you edit, and
   pi-durable redraws its screen when you return.

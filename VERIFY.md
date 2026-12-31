@@ -541,9 +541,9 @@ It does not show that a real model decides to look.
 `check-pi-durable-carrier` runs the external-editor test in a sandboxed child using the committed carrier, a fake terminal
 and real fixture editor processes. It checks that saved text returns to the draft with images still attached, opening and
 closing the editor does not submit the draft, editor failure preserves it, large pastes reach the editor as text, and the
-editor keeps control of the terminal while open. Separately, one PTY check of an installed tarball exercised Vim: the draft
-returned, no request was sent before Enter, and an error exit left the original draft intact. The Vim check covers that
-editor and build only; editor precedence comes from the pinned SDK's `getExternalEditorCommand`, not that PTY run.
+editor keeps control of the terminal while open. Separately, a PTY check exercised Vim once on each of two installed
+candidate tarballs: the draft returned, no request was sent before Enter, and an error exit left the original draft
+intact. The Vim check covers that editor and those builds only; editor precedence comes from the pinned SDK's `getExternalEditorCommand`, not that PTY run.
 
 In
 `check-pi-durable-carrier`, the carrier's task footer (#134) is observed in ONE sandboxed child that loads the committed carrier
