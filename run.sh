@@ -1590,7 +1590,7 @@ check_pi_durable_beside() {
   # bootstrap, the installed carrier/SDK-set verifier (which also reads the three checkout gates as
   # SOURCE), the fresh preflight, and the owner join that admits the durable host. The carrier and the
   # bootstrap's native-module ingress have their own coordinates, check-pi-durable-carrier and
-  # check-pi-durable-native-module (#144).
+  # check-pi-durable-native-module (#144), and so has Code Mode, check-pi-durable-codemode (#189).
   run_vitest pi-extensions/meta-bridge-pi-durable.test.ts pi-extensions/lib/pi-durable-runtime.test.ts pi-extensions/lib/pi-durable-fresh-preflight.test.ts pi-extensions/lib/entwurf-deliverability.owner-join.test.ts
 }
 
@@ -1610,6 +1610,13 @@ check_pi_durable_native_module() {
   # kill is attributed from the mutant's own QK, so its mutants run this file alone rather than
   # re-running the carrier and adapter tests once per mutant. Not a discovery path either.
   run_vitest pi-extensions/lib/pi-durable-native-module.test.ts
+}
+
+check_pi_durable_codemode() {
+  # #189: the execution coordinate for Code Mode in the durable shell — the existing Pi opt-in read by the
+  # carrier, and entwurf_inbox_read kept to the model's direct call. Every claim on it carries its QK only
+  # in this one file, so its mutants run this file alone and declare the bridge build. Not a discovery path.
+  run_vitest pi-extensions/lib/pi-durable-codemode.test.ts
 }
 
 check_remote_pair_beside() {

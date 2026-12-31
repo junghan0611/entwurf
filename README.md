@@ -180,6 +180,10 @@ set it came from. Work done since the backup is not in it. What each move change
 `entwurf_resume_call` bring back the sibling without it; to keep one,
 [name it again with `--native-module`](./docs/setup-clean-host.md#reopening-with-a-native-module).
 
+**Already using `+codemode`?** It takes effect on the first pi-durable launch or reopen after the upgrade
+unless the project disables it. Scripts can call `bash`, `edit` and `write` without a separate approval step;
+see the [setup guide](./docs/setup-clean-host.md#2b-optional-native-durable-pi-durable).
+
 ### Herdr TUI workbench
 
 ```bash

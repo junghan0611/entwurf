@@ -349,6 +349,11 @@
 					"summary": "#144 mutant execution coordinate (VERIFY rule 3): run_vitest over the bootstrap's native-module file and directory ingress test alone — the gate argv of the ingress claims, whose QKs live only in that file. Same file check-tests-beside-behavior already runs."
 				},
 				{
+					"synopsis": "check-pi-durable-codemode",
+					"column": 38,
+					"summary": "#189 mutant gate (VERIFY rule 3): run only the pi-durable Code Mode beside test (opt-in, direct-only inbox read, and waiting-script reopen)."
+				},
+				{
 					"synopsis": "check-remote-pair-beside",
 					"column": 38,
 					"summary": "#149 mutant execution coordinate (VERIFY rule 3): run_vitest over the five remote-pair beside tests (send, receive, roundtrip, transport, mailbox body) — the gate argv of the remote-pair claims. Same files check-tests-beside-behavior already runs."

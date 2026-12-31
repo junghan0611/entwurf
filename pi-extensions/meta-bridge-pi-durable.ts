@@ -382,6 +382,8 @@ export interface DurableTool {
 	readonly name: PiDurableToolName;
 	readonly description: string;
 	readonly parameters: Readonly<Record<string, unknown>>;
+	/** `ToolRegistration.callers`: who may call the tool, the model and other tools when absent. */
+	readonly callers?: readonly ("model" | "tools")[];
 	execute(args: unknown, api: unknown, context: DurableCallContext | undefined): Promise<DurableToolResult>;
 }
 
@@ -828,6 +830,9 @@ export function createPiDurableContact(options: PiDurableContactOptions): PiDura
 		name,
 		description: TOOL_DESCRIPTIONS[name],
 		parameters: PI_DURABLE_TOOL_SCHEMAS[name],
+		// The drain marks the letters read. A Code Mode script could drop the bodies after that, so only the model's own
+		// direct call, whose result is the bodies, may make it (#189). Every other verb keeps the native default.
+		...(name === "entwurf_inbox_read" ? { callers: ["model"] as const } : {}),
 		async execute(args, _api, context) {
 			if (args !== undefined && (args === null || typeof args !== "object" || Array.isArray(args))) {
 				throw new Error(`${name} arguments must be an object`);

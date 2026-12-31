@@ -372,6 +372,8 @@ describe("pi-durable contact — the extension and its gate", () => {
 		for (const tool of c.extension.tools) {
 			expect(tool).not.toHaveProperty("replay");
 			expect(tool.parameters).toBe(PI_DURABLE_TOOL_SCHEMAS[tool.name]);
+			// #189: the mail drain alone is the model's to call directly, never another tool's (a Code Mode script).
+			expect(tool.callers).toEqual(tool.name === "entwurf_inbox_read" ? ["model"] : undefined);
 		}
 	});
 

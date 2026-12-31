@@ -70,8 +70,8 @@
 			{
 				"name": "runtime.js",
 				"source": "pi/pi-durable/src/experimental/durable/runtime.ts",
-				"blob": "79f4630eef450317b3beeb15559635856738ce32",
-				"sha256": "a44215791253b8106adb39cc1d7b144402da9744c0dacd116c1d123bbc3b4a06"
+				"blob": "5cec89bb4590425eaade19e5824a82faf0faced8",
+				"sha256": "332921d2c55a24affe0db997f218ffc8839c7047fc1ca0e3013f044b1dfdc692"
 			},
 			{
 				"name": "tui.js",
@@ -82,8 +82,8 @@
 			{
 				"name": "harness-setup.js",
 				"source": "pi/pi-durable/src/experimental/durable/harness-setup.ts",
-				"blob": "5a799bfbfbbedbec229761b26f639fbe2702b623",
-				"sha256": "70b50044ab14c1293a2ace53b375dc48ad940ea9eeacc131d498ccb1ce040617"
+				"blob": "43cb934e2749d1c18fc64162b3929a5c5cd6a2cf",
+				"sha256": "36359f5611a416f61b078576e8b977a7f3d2a892baf3304b9a29c99ca8845ac2"
 			},
 			{
 				"name": "prompt.js",

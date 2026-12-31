@@ -36,6 +36,8 @@ import { type ImageLimits, type ImageProcessor, imageLimits } from "@earendil-wo
 import { ModelRuntime } from "../../core/model-runtime.ts";
 import { SettingsManager } from "../../core/settings-manager.ts";
 import {
+	assertInboxModelOnly,
+	codemodeWarning,
 	configureHarnessHttp,
 	createCodingRegistry,
 	createHarnessSettings,
@@ -306,6 +308,7 @@ export async function openDurable(options: OpenDurableOptions): Promise<OpenDura
 		const modelRuntime = await ModelRuntime.create();
 		const settingsManager = SettingsManager.create(location.cwd);
 		configureHarnessHttp(settingsManager);
+		assertInboxModelOnly(settingsManager, options.extensions ?? []);
 		const settings = createHarnessSettings(settingsManager);
 		const registry = createCodingRegistry(settingsManager, location.cwd);
 		registry.install(Subagent);
@@ -772,6 +775,8 @@ export async function openDurable(options: OpenDurableOptions): Promise<OpenDura
 			notice("warning", `Saved model is unavailable: ${saved.provider}/${saved.modelId}`);
 		}
 		if (initial?.fallbackMessage !== undefined) notice("info", initial.fallbackMessage);
+		const unsupported = codemodeWarning(settingsManager);
+		if (unsupported !== undefined) notice("warning", unsupported);
 		// The task graph is observed until close; its panel starts open and /tasks hides it.
 		const graph = await opened.watchTaskGraph(context);
 		tasks = graph;

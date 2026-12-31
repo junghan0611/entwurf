@@ -4,6 +4,10 @@ All notable changes to this project will be documented here. Format follows [Kee
 
 ## Unreleased
 
+### Added
+
+- **pi-durable: an existing `+codemode` opt-in takes effect on the first launch or reopen after upgrade (#189).** Direct tools stay available, and scripts can call session tools, including `bash`, `edit` and `write`, without a separate approval step. Only a direct model call can use `entwurf_inbox_read`, because it marks mail as read. Without the opt-in nothing changes. See [settings and reopen behavior](./docs/setup-clean-host.md#2b-optional-native-durable-pi-durable).
+
 ### Changed
 
 - **Native Claude Code: Entwurf stops denying `Monitor`, `TaskOutput` and `TaskStop`.** `entwurf setup` no longer adds them to `permissions.deny` in Claude Code's user settings (`~/.claude/settings.json` by default), and the next setup removes the ones its own install record says an earlier Entwurf added. A denial that was already there before Entwurf stays; remove it by hand if you want the tool. `Agent` and the rest of the list are unchanged, and so is the four-tool Claude ACP surface.

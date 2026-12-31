@@ -1,12 +1,15 @@
 import type { Context } from "@earendil-works/chord/context";
 import type { ModelThinkingLevel } from "@earendil-works/pi-ai";
+import { CodemodeSandbox } from "@earendil-works/pi-codemode";
 import {
 	createRegistry,
 	type EnvTarget,
+	type Extension,
 	type HarnessSettings,
 	type ModelRef,
 	type Registry,
 } from "@earendil-works/pi-durable";
+import { CODEMODE_TOOL_NAME, createCodemodeExtension } from "@earendil-works/pi-durable/codemode";
 import { NodeExecutionEnv } from "@earendil-works/pi-durable/env/node";
 import { CodingTools } from "@earendil-works/pi-durable/tools";
 import { applyHttpProxySettings, configureHttpDispatcher } from "../../core/http-dispatcher.ts";
@@ -51,11 +54,58 @@ export function createHarnessSettings(settingsManager: SettingsManager): Harness
 	};
 }
 
-/** A registry with pi's coding tools and system prompt. */
+/** The VM memory limit pi gives a Code Mode script. */
+const CODEMODE_MEMORY_LIMIT_BYTES = 256 * 1024 * 1024;
+
+/** Whether pi's own tool selection, the profile's `defaultTools` with the project's on top, names Code Mode. */
+function codemodeSelected(settingsManager: SettingsManager): boolean {
+	return settingsManager.getDefaultTools()?.includes(CODEMODE_TOOL_NAME) === true;
+}
+
+/**
+ * The SDK's Code Mode as pi's `codemode.mode` `on`: one more tool beside the direct ones, whose scripts call the
+ * session's callable tools (#189). Of `defaultTools` only the `codemode` entry is read here. It needs no close of its
+ * own: a run's worker ends with the run, and the Harness's close aborts the runs.
+ */
+function createCodemode(settingsManager: SettingsManager): Extension {
+	const inlineBudget = settingsManager.getSettings().codemode?.inlineBudget;
+	return createCodemodeExtension({
+		sandbox: new CodemodeSandbox({ memoryLimitBytes: CODEMODE_MEMORY_LIMIT_BYTES }),
+		...(typeof inlineBudget === "number" && Number.isFinite(inlineBudget) && inlineBudget >= 0
+			? { inlineBudget }
+			: {}),
+	});
+}
+
+/**
+ * Refuses a contact that would hand its mail drain to scripts. Reading marks the letters read, so the contact offers
+ * `entwurf_inbox_read` to the model alone; the SDK reads a missing `callers` as both. A contact built before Code Mode
+ * carries none, and beside this carrier it would open the drain without a word.
+ */
+export function assertInboxModelOnly(settingsManager: SettingsManager, extensions: readonly Extension[]): void {
+	if (!codemodeSelected(settingsManager)) return;
+	for (const { name: extension, tools = [] } of extensions) {
+		for (const { name, callers } of tools) {
+			if (name !== "entwurf_inbox_read" || (callers?.length === 1 && callers[0] === "model")) continue;
+			throw new Error(
+				`codemode-inbox-not-model-only: ${extension} offers entwurf_inbox_read to Code Mode scripts, which could mark mail read and drop it. If that is Entwurf's own contact, its compiled bridge may be older than this carrier: reinstall Entwurf, or run \`pnpm run build-bridge\` in a checkout`,
+			);
+		}
+	}
+}
+
+/** What a selected Code Mode does not honor of pi's settings, to be said on screen; undefined when nothing. */
+export function codemodeWarning(settingsManager: SettingsManager): string | undefined {
+	if (!codemodeSelected(settingsManager) || settingsManager.getSettings().codemode?.mode !== "only") return undefined;
+	return 'codemode.mode "only" is not supported in pi-durable: Code Mode is on and the direct tools stay offered.';
+}
+
+/** A registry with pi's coding tools and system prompt, and Code Mode when pi's settings select it. */
 export function createCodingRegistry(settingsManager: SettingsManager, cwd: string): Registry {
 	const registry = createRegistry();
 	registry.install(CodingTools);
 	registry.install(createPiPrompt(settingsManager, cwd));
+	if (codemodeSelected(settingsManager)) registry.install(createCodemode(settingsManager));
 	return registry;
 }
 

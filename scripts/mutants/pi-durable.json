@@ -540,7 +540,7 @@
 			"claim": "PI-DURABLE-CARRIER-PIN-MATCHES",
 			"title": "the pin records a digest the committed carrier file does not carry, so a carrier edited after emission would still be the declared one",
 			"subject": "pi/pi-durable/overlay/upstream-pin.json",
-			"find": ["\"sha256\": \"a44215791253b8106adb39cc1d7b144402da9744c0dacd116c1d123bbc3b4a06\""],
+			"find": ["\"sha256\": \"332921d2c55a24affe0db997f218ffc8839c7047fc1ca0e3013f044b1dfdc692\""],
 			"replace": ["\"sha256\": \"0000000000000000000000000000000000000000000000000000000000000000\""],
 			"gate": ["bash", "run.sh", "check-pi-durable-carrier"],
 			"timeoutSeconds": 300,
@@ -2830,6 +2830,66 @@
 			"timeoutSeconds": 300,
 			"signature": "[QK:PI-DURABLE-STATUS-RESTING-ONE-LIST]",
 			"signatureSource": "pi-extensions/lib/pi-durable-carrier.test.ts",
+			"build": { "argv": ["bash", "scripts/build-bridge.sh"], "output": "mcp/entwurf-bridge/dist" }
+		},
+		{
+			"claim": "PI-DURABLE-CODEMODE-OPT-IN",
+			"title": "the opt-in is read from the profile alone, so a project's -codemode does not turn it off and its +codemode does not turn it on",
+			"subject": "pi/pi-durable/carrier/harness-setup.js",
+			"find": ["settingsManager.getDefaultTools()?.includes(CODEMODE_TOOL_NAME) === true"],
+			"replace": ["settingsManager.getGlobalSettings().defaultTools?.includes(`+${CODEMODE_TOOL_NAME}`) === true"],
+			"gate": ["bash", "run.sh", "check-pi-durable-codemode"],
+			"timeoutSeconds": 300,
+			"signature": "[QK:PI-DURABLE-CODEMODE-OPT-IN]",
+			"signatureSource": "pi-extensions/lib/pi-durable-codemode.test.ts",
+			"build": { "argv": ["bash", "scripts/build-bridge.sh"], "output": "mcp/entwurf-bridge/dist" }
+		},
+		{
+			"claim": "PI-DURABLE-CODEMODE-ONLY-SAID",
+			"title": "an unsupported codemode.mode only runs as on without a word",
+			"subject": "pi/pi-durable/carrier/runtime.js",
+			"find": ["\t\tif (unsupported !== undefined) notice(\"warning\", unsupported);"],
+			"replace": ["\t\tvoid unsupported;"],
+			"gate": ["bash", "run.sh", "check-pi-durable-codemode"],
+			"timeoutSeconds": 300,
+			"signature": "[QK:PI-DURABLE-CODEMODE-ONLY-SAID]",
+			"signatureSource": "pi-extensions/lib/pi-durable-codemode.test.ts",
+			"build": { "argv": ["bash", "scripts/build-bridge.sh"], "output": "mcp/entwurf-bridge/dist" }
+		},
+		{
+			"claim": "PI-DURABLE-CODEMODE-CALLABLE",
+			"title": "every contact verb is kept from scripts, not the mail drain alone",
+			"subject": "pi-extensions/meta-bridge-pi-durable.ts",
+			"find": ["...(name === \"entwurf_inbox_read\" ? { callers: [\"model\"] as const } : {}),"],
+			"replace": ["...(name.startsWith(\"entwurf_\") ? { callers: [\"model\"] as const } : {}),"],
+			"gate": ["bash", "run.sh", "check-pi-durable-codemode"],
+			"timeoutSeconds": 300,
+			"signature": "[QK:PI-DURABLE-CODEMODE-CALLABLE]",
+			"signatureSource": "pi-extensions/lib/pi-durable-codemode.test.ts",
+			"build": { "argv": ["bash", "scripts/build-bridge.sh"], "output": "mcp/entwurf-bridge/dist" }
+		},
+		{
+			"claim": "PI-DURABLE-CODEMODE-INBOX-DIRECT-ONLY",
+			"title": "the mail drain is callable from a script, which marks the letters read and may drop their bodies",
+			"subject": "pi-extensions/meta-bridge-pi-durable.ts",
+			"find": ["...(name === \"entwurf_inbox_read\" ? { callers: [\"model\"] as const } : {}),"],
+			"replace": [""],
+			"gate": ["bash", "run.sh", "check-pi-durable-codemode"],
+			"timeoutSeconds": 300,
+			"signature": "[QK:PI-DURABLE-CODEMODE-INBOX-DIRECT-ONLY]",
+			"signatureSource": "pi-extensions/lib/pi-durable-codemode.test.ts",
+			"build": { "argv": ["bash", "scripts/build-bridge.sh"], "output": "mcp/entwurf-bridge/dist" }
+		},
+		{
+			"claim": "PI-DURABLE-CODEMODE-STALE-CONTACT",
+			"title": "a contact built before Code Mode opens beside this carrier, and its mail drain is callable from scripts without a word",
+			"subject": "pi/pi-durable/carrier/runtime.js",
+			"find": ["\t\tassertInboxModelOnly(settingsManager, options.extensions ?? []);"],
+			"replace": [""],
+			"gate": ["bash", "run.sh", "check-pi-durable-codemode"],
+			"timeoutSeconds": 300,
+			"signature": "[QK:PI-DURABLE-CODEMODE-STALE-CONTACT]",
+			"signatureSource": "pi-extensions/lib/pi-durable-codemode.test.ts",
 			"build": { "argv": ["bash", "scripts/build-bridge.sh"], "output": "mcp/entwurf-bridge/dist" }
 		}
 	]

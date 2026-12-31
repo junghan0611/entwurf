@@ -489,6 +489,25 @@ tree (for example an override that binds pi-durable's `pi-ai` to an older publis
   the native registry would replace that extension or keep both tools). A refusal at a later module
   leaves the earlier ones already evaluated; nothing is rolled back.
 
+- **Code Mode (#189, after 0.82.0).** If your Pi profile already has `+codemode` in `defaultTools`, Code Mode turns on
+  at the first pi-durable launch or reopen after the upgrade, unless the project disables it. Direct tools stay available.
+  Scripts can call session tools, including `bash`, `edit` and `write`, without a separate approval step. Only a direct
+  model call can use `entwurf_inbox_read`: it marks mail as read. Existing Entwurf authorization rules still apply.
+  - **Settings.** Use `"defaultTools": ["+codemode"]` in the Pi profile (`~/.pi/agent/settings.json` by default) or in
+    `.pi/settings.json`; a project can turn it off with `"-codemode"`. pi-durable reads the effective setting at each
+    open, a garden-id reopen included. Other `defaultTools` entries have no effect here. `codemode.inlineBudget` is
+    supported. With Code Mode enabled, `codemode.mode: "only"` raises a warning and falls back to `on`.
+  - **Reopen.** A waiting script resumes without rerunning completed calls. An in-flight call is reported as interrupted
+    and may have partially run, unless its tool declares itself safe to rerun; no Entwurf tool does. If Code Mode is off
+    when you reopen, the whole script ends as interrupted.
+  - **Refusal.** `codemode-inbox-not-model-only` names an extension that would offer `entwurf_inbox_read` to scripts.
+    If it is Entwurf's own contact, the compiled bridge may be older than the carrier: reinstall Entwurf, or run
+    `pnpm run build-bridge` in a checkout. If it is your own module, make that tool direct-only or remove it.
+  - **Output and storage.** The model gets the script's result, not a separate result for each nested call. Nested
+    results are written to the local session database while the script runs. `bash` returns `{ output, exitCode }` here
+    (`exit_code` in ordinary Pi). The screen shows one card per script without its nested calls (read in source, not
+    checked in a live terminal).
+
 - **Background-task badge (#134, after 0.33.0).** While a native background task is live, the durable
   TUI shows `⏳ n tasks` as the first line under the transcript, whatever kind of task it is, with
   the ones not running named (`aborting`, `completing`, `waiting`, `pending`). It never shrinks: a

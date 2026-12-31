@@ -514,9 +514,9 @@ Do not collapse source, package, fixture, and native-host evidence into one “g
   - the declaration schema or root resolution;
   - either host's Node or Pi.
 
-**Native durable contact (#129, #130 carrier).** Three deterministic beside-test/mutant
+**Native durable contact (#129, #130 carrier).** Four deterministic beside-test/mutant
 coordinates in `check:contracts` split the durable contact by the file that carries each claim's QK
-(#144): a carrier or native-module mutant runs its one file, the rest run four. `check-pi-durable-beside` holds the adapter, the installed
+(#144): a carrier, native-module or Code Mode mutant runs its one file, the rest run four. `check-pi-durable-beside` holds the adapter, the installed
 carrier/SDK-set verifier, the preflight and the owner join. `check-pi-durable-carrier` holds the
 carrier's relocation grammar, resolver and maintainer emitter (its `--check` reads only the owned
 in-repo source, #141; the overlay patch is retired, and `--origin <clone>` checks provenance only)
@@ -525,7 +525,14 @@ the bootstrap's explicit `--native-module` ingress
 (#130 P2) with its paired `--native-module-dir` (#134). That ingress is driven through the packaged `main`'s own
 seams: initialization before the TUI and the open, named refusals, the identity and directory
 guards, the top-level `*.extension.mjs` filter and byte-wise order, cross-module name refusals, the
-contact-first order by reference, and the bridge spawn *spec* (not the child's inheritance). In
+contact-first order by reference, and the bridge spawn *spec* (not the child's inheritance).
+`check-pi-durable-codemode` (#189) runs the packaged bootstrap, carrier, SDK QuickJS sandbox and compiled contact in one
+sandboxed child with a faux model. It checks profile and project opt-in and opt-out, the `only` warning, nested tool
+calls, that a nested inbox read leaves mail unread while a direct read stamps the receipt, a same-id reopen after a normal close with and
+without Code Mode while a script waits, and the refusal of a contact built before Code Mode. The reopen covers one
+completed `bash` and one unsafe held call, not a crash or every tool. It is a wiring fixture, not an installed-consumer, real-model or TUI check.
+
+In
 `check-pi-durable-carrier`, the carrier's task footer (#134) is observed in ONE sandboxed child that loads the committed carrier
 through its own resolver: the real carrier runtime opened and closed with no model (graph observed
 for the session, `/tasks` toggling only the panel), then continued after one native background task
