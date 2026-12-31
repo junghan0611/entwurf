@@ -167,8 +167,7 @@ for (const [name, make] of [["failed", () => editorThat({ saves: "half", exits: 
 	await settle(100);
 	report.stopped = touched() - before;
 }
-console.log("\n" + JSON.stringify(report));
-process.exit(0);
+process.stdout.write("\n" + JSON.stringify(report) + "\n", () => process.exit(0));
 `;
 
 type Call = string[];

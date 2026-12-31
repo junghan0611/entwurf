@@ -240,8 +240,8 @@ profile({ defaultTools: ["+codemode"] });
 	const before = databases();
 	report.stale = { on: (await open("on", { defaultTools: ["+codemode"] })) ?? null, created: databases() - before, off: (await open("off", {})) ?? null };
 }
-console.log(JSON.stringify(report));
-process.exit(0);
+// Exit once the report is out: on Node 24.18 an exit right after a write this large cuts it off.
+process.stdout.write(JSON.stringify(report) + "\n", () => process.exit(0));
 `;
 
 interface Turn {

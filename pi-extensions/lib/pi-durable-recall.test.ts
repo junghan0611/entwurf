@@ -279,8 +279,7 @@ await launch("chosen", ["--resume", "--native-module-dir", modules], async ({ sa
 	await say("hello from the list");
 	report.chosen = tools();
 }, { pick: async (_title, items) => items[0].value });
-console.log(JSON.stringify(report));
-process.exit(0);
+process.stdout.write(JSON.stringify(report) + "\n", () => process.exit(0));
 `;
 
 interface Call {
