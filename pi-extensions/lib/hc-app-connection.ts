@@ -48,7 +48,8 @@ import {
 import os from "node:os";
 import path from "node:path";
 import { admitHcAppCaller, type HcAppDeps, type HcAppSeat, readHcCallerSeat } from "./hc-app-placement.ts";
-import type { HcCore } from "./hc-launch.ts";
+import { createHcRemoteAppCall, describeHcRemoteApp, HC_CORE_ID, type HcRemoteApp } from "./hc-app-remote.ts";
+import { createHcSocketCall, type HcCore, type HcSocketCall, resolveHcContext } from "./hc-launch.ts";
 
 export const HC_APP_CONNECTION_VERSION = 1;
 const MAX_RECORD_BYTES = 64 * 1024;
@@ -61,6 +62,13 @@ export type HcAppConnection =
 			readonly coreName: string;
 			readonly recordedAt: string;
 	  }
+	/** #170: the App runs on another machine this core is connected to. */
+	| ({
+			readonly mode: "remote-app";
+			readonly coreId: string;
+			readonly coreName: string;
+			readonly recordedAt: string;
+	  } & HcRemoteApp)
 	| { readonly mode: "standalone"; readonly coreId: string; readonly coreName: string; readonly recordedAt: string };
 
 export type HcAppConnectionRead =
@@ -118,6 +126,16 @@ function parseConnection(text: string, coreId: string): HcAppConnection | string
 			return "its App socket is not an absolute path";
 		}
 		return { mode: "app", appSocket: socket, coreId, coreName: raw.coreName, recordedAt: raw.recordedAt };
+	}
+	if (raw.mode === "remote-app") {
+		const { machineId, machineName, appCommand } = raw;
+		if (typeof machineId !== "string" || !HC_CORE_ID.test(machineId) || typeof machineName !== "string")
+			return "it names no machine";
+		if (typeof appCommand !== "string" || !path.isAbsolute(appCommand) || appCommand.includes("\0")) {
+			return "its App executable is not an absolute path";
+		}
+		const { coreName, recordedAt } = raw;
+		return { mode: "remote-app", machineId, machineName, appCommand, coreId, coreName, recordedAt };
 	}
 	return `unknown mode ${JSON.stringify(raw.mode ?? null)}`;
 }
@@ -199,7 +217,10 @@ export type HcAppConnectedDecision =
 	| { readonly kind: "standalone"; readonly why: "unseated" | "chosen" }
 	| {
 			readonly kind: "app";
+			/** The App asked, for a receipt: its socket path, or its executable and machine (#170). */
 			readonly socketPath: string;
+			/** #170: how an App on another machine is asked, for the whole of this launch. */
+			readonly call?: HcSocketCall;
 			readonly seat: HcAppSeat;
 			readonly labels: Readonly<Record<string, string>>;
 	  }
@@ -217,6 +238,8 @@ export interface HcAppConnectionDeps {
 	readonly read: (coreId: string) => HcAppConnectionRead;
 	/** Where `read` looks, for a person: the directory, or why there is none. Never parsed back. */
 	readonly where: string;
+	/** #170: the caller's own core, which runs the App's command on the machine the record names. */
+	readonly core?: HcSocketCall;
 }
 
 /** What a caller whose environment names no place shows for it. */
@@ -224,7 +247,9 @@ export const HC_APP_CONNECTION_NOWHERE = "nowhere: neither XDG_STATE_HOME nor a 
 
 export function hcAppConnectionProductionDeps(env: NodeJS.ProcessEnv): HcAppConnectionDeps {
 	const dir = hcAppConnectionDir(env);
+	const context = resolveHcContext(env);
 	return {
+		...(context.ok ? { core: createHcSocketCall(context.context.socketPath) } : {}),
 		read: (coreId) =>
 			dir === null ? { ok: false, reported: HC_APP_CONNECTION_NOWHERE } : readHcAppConnection(dir, coreId),
 		where: dir ?? HC_APP_CONNECTION_NOWHERE,
@@ -244,27 +269,43 @@ export async function decideHcAppConnected(
 	deps: HcAppConnectionDeps,
 	appDeps: Pick<HcAppDeps, "probe" | "appSocket">,
 ): Promise<HcAppConnectedDecision> {
-	if (readHcCallerSeat(input.callerRecord) === null) return { kind: "standalone", why: "unseated" };
+	const seated = readHcCallerSeat(input.callerRecord);
+	if (seated === null) return { kind: "standalone", why: "unseated" };
 	const read = deps.read(input.core.id);
 	const looked = `core ${input.core.name} (${input.core.id}), under ${deps.where}`;
 	if (!read.ok) return { kind: "reject", reason: "hc-app-connection-unreadable", reported: read.reported, looked };
 	const connection = read.connection;
 	if (connection === null) return { kind: "reject", reason: "hc-app-not-connected", looked };
 	if (connection.mode === "standalone") return { kind: "standalone", why: "chosen" };
-	const kind = appDeps.probe(connection.appSocket);
-	if (kind !== "socket") {
-		return {
-			kind: "reject",
-			reason: "hc-app-connected-unavailable",
-			reported: kind === "absent" ? "no such path" : "not a unix socket",
-		};
+	let call: HcSocketCall | undefined;
+	let socketPath: string;
+	if (connection.mode === "remote-app") {
+		if (deps.core === undefined) throw new Error("hc-app-connection: no core to reach a connected machine through");
+		call = createHcRemoteAppCall(deps.core, connection, {
+			core: input.core,
+			...seated,
+			terminal: input.callerTerminal,
+		});
+		socketPath = describeHcRemoteApp(connection);
+	} else {
+		socketPath = connection.appSocket;
+		const kind = appDeps.probe(socketPath);
+		if (kind !== "socket") {
+			return {
+				kind: "reject",
+				reason: "hc-app-connected-unavailable",
+				reported: kind === "absent" ? "no such path" : "not a unix socket",
+			};
+		}
 	}
+	const asked = call;
 	const admitted = await admitHcAppCaller(
-		{ socketPath: connection.appSocket, callerTerminal: input.callerTerminal, callerRecord: input.callerRecord },
-		appDeps,
+		{ socketPath, callerTerminal: input.callerTerminal, callerRecord: input.callerRecord },
+		asked === undefined ? appDeps : { appSocket: () => asked },
 	);
 	if (admitted.ok) {
-		return { kind: "app", socketPath: connection.appSocket, seat: admitted.seat, labels: admitted.labels };
+		const { seat, labels } = admitted;
+		return { kind: "app", socketPath, seat, labels, ...(asked === undefined ? {} : { call: asked }) };
 	}
 	switch (admitted.reason) {
 		case "hc-app-endpoint-unavailable":

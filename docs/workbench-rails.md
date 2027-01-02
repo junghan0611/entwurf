@@ -133,6 +133,8 @@ What #181 can claim today: a shared dispatch gate (the caller backend does not e
 
 #188 (since 0.85.0; [hc-launch-rail.md §3d](./hc-launch-rail.md#3d-herdr-app-placement-on-resume-pi-extensionslibhc-app-launchts-188)): `entwurf_resume_call` from an hc terminal takes the same App half through one shared module, for all three targets. It changes the same cell for a resume that #183 changed for a fresh call: a seated caller on a core with no record is refused (`hc-app-not-connected`). R + gate (`HCAL-*`, `FCD-RESUME-HC-APP-WIRED`, `V2RESUME-HC-APP-LAYER`). M n=1 per target with a Pi caller on a test-owned App and core ([hc-launch-rail.md §3d](./hc-launch-rail.md#3d-herdr-app-placement-on-resume-pi-extensionslibhc-app-launchts-188) `188L/`): the refusal, then Claude Code, Pi and pi-durable each `placed: adjacent` with the selected tab unchanged. Other callers: U.
 
+#170 (unreleased; [hc-launch-rail.md §3e](./hc-launch-rail.md#3e-an-app-on-a-connected-machine-pi-extensionslibhc-app-remotets-170)): the App a person connects may run on another machine this core is connected to. The terminal still opens on the caller's core and no row changes. Gate (`HCAR-*`) and one stub run on a test App with two cores on one host; between two real hosts only the App's listing was read, so a placed tab there is U.
+
 ## Table 2 — where a sibling is
 
 The question is where a sibling is, asked from each lister seat. CLI `peer-facts`, the MCP `entwurf_peers` view and the resume picker are separate surfaces.

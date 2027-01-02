@@ -1,5 +1,5 @@
 /**
- * `entwurf hc-app connect --socket <path> | off | check` (#183): a person's once-per-core declaration
+ * `entwurf hc-app connect --socket <path> | connect --on <machine> --app <path> | off | check` (#183, #170): a person's once-per-core declaration
  * of the Herdr App that shows this core's terminals, the explicit choice to launch standalone, and a
  * read-only look at what a fresh call from this terminal would do. The record and the decision live in
  * hc-app-connection.ts; this file is argv, the reads, the printout and the exit code.
@@ -18,6 +18,7 @@ import path from "node:path";
 import {
 	decideHcAppConnected,
 	HC_APP_CONNECTION_NOWHERE,
+	type HcAppConnection,
 	type HcAppConnectionRead,
 	hcAppConnectionDir,
 	readHcAppConnection,
@@ -31,18 +32,21 @@ import {
 	readHcCallerSeat,
 	resolveHcAppEndpoint,
 } from "./hc-app-placement.ts";
+import { createHcRemoteAppCall, describeHcRemoteApp, findHcAppMachine } from "./hc-app-remote.ts";
 import { HC_FRESH_HINT } from "./hc-fresh-call.ts";
 import {
 	HC_LAUNCH_PRODUCTION_DEPS,
+	HC_READ_TIMEOUT_MS,
 	HC_RESUME_HINT,
 	type HcCore,
 	type HcLaunchDeps,
+	type HcSocketCall,
 	hcReadCallerOnCore,
 	resolveHcContext,
 } from "./hc-launch.ts";
 
 export const HC_APP_CLI_USAGE =
-	"usage: entwurf hc-app connect --socket <absolute path of the App's control socket> | off | check";
+	"usage: entwurf hc-app connect --socket <absolute path of the App's control socket> | connect --on <machine> --app <absolute path of the App's executable there> | off | check";
 
 export interface HcAppCliDeps {
 	readonly socket: HcLaunchDeps["socket"];
@@ -65,6 +69,7 @@ export interface HcAppCliIo {
 
 type Verb =
 	| { readonly verb: "connect"; readonly socket: string }
+	| { readonly verb: "connect-remote"; readonly machine: string; readonly appCommand: string }
 	| { readonly verb: "off" }
 	| { readonly verb: "check" };
 
@@ -73,6 +78,9 @@ function parse(argv: readonly string[]): Verb | null {
 	if (argv.length === 1 && argv[0] === "check") return { verb: "check" };
 	if (argv.length === 3 && argv[0] === "connect" && argv[1] === "--socket" && argv[2] !== undefined) {
 		return { verb: "connect", socket: argv[2] };
+	}
+	if (argv.length === 5 && argv[0] === "connect" && argv[1] === "--on" && argv[3] === "--app" && argv[2] !== "") {
+		return { verb: "connect-remote", machine: argv[2], appCommand: argv[4] };
 	}
 	return null;
 }
@@ -96,6 +104,9 @@ function describeRecord(read: HcAppConnectionRead): string {
 	if (!read.ok) return `unreadable: ${read.reported}`;
 	const c = read.connection;
 	if (c === null) return "none";
+	if (c.mode === "remote-app") {
+		return `connected to the Herdr App ${describeHcRemoteApp(c)} (recorded ${c.recordedAt})`;
+	}
 	return c.mode === "app"
 		? `connected to the Herdr App at ${c.appSocket} (recorded ${c.recordedAt})`
 		: `standalone, chosen with \`entwurf hc-app off\` (recorded ${c.recordedAt})`;
@@ -134,13 +145,18 @@ export async function runHcAppCli(
 			);
 		}
 	}
-	const read = await hcReadCallerOnCore(callerTerminal, deps.socket(socketPath), "entwurf-hc-app");
+	if (parsed.verb === "connect-remote" && (!path.isAbsolute(parsed.appCommand) || parsed.appCommand.includes("\0"))) {
+		return refusal(io, `--app must be an absolute path on that machine: ${JSON.stringify(parsed.appCommand)}`);
+	}
+	const coreCall = deps.socket(socketPath);
+	const read = await hcReadCallerOnCore(callerTerminal, coreCall, "entwurf-hc-app");
 	if (!read.ok) return refusal(io, "this terminal's own core did not admit it", read.reason, read.reported);
 	const { core, callerRecord } = read;
 	const dir = deps.dir(env);
 	const coreLine = `core ${core.name} (${core.id}) on ${socketPath}`;
 
-	if (parsed.verb === "check") return check({ core, callerTerminal, callerRecord, dir, coreLine, env }, io, deps);
+	if (parsed.verb === "check")
+		return check({ core, coreCall, callerTerminal, callerRecord, dir, coreLine, env }, io, deps);
 	if (dir === null) return refusal(io, `the record is kept ${HC_APP_CONNECTION_NOWHERE}`);
 
 	if (parsed.verb === "off") {
@@ -153,40 +169,50 @@ export async function runHcAppCli(
 		io.out(
 			`standalone: ${coreLine}\n` +
 				"  `entwurf_fresh_call` and `entwurf_resume_call` now launch without asking the App on this core.\n" +
-				"  To re-enable placement, run `entwurf hc-app connect --socket <path>`.\n" +
+				"  To re-enable placement, run `entwurf hc-app connect` again.\n" +
 				`  record: ${file}${RESOLVED_HERE}\n` +
 				envNote(env),
 		);
 		return 0;
 	}
 
-	const appSocket = parsed.socket;
-	if (readHcCallerSeat(callerRecord) === null) {
+	const seated = readHcCallerSeat(callerRecord);
+	if (seated === null) {
 		return refusal(
 			io,
 			`this terminal (${callerTerminal}) is not in a Herdr App space: run connect from a tab of the App you are connecting`,
 		);
 	}
-	const admitted = await admitHcAppCaller({ socketPath: appSocket, callerTerminal, callerRecord }, deps.app);
+	const kept = { coreId: core.id, coreName: core.name, recordedAt: deps.now().toISOString() };
+	let connection: HcAppConnection;
+	let where: string;
+	let app: Pick<HcAppDeps, "appSocket"> = deps.app;
+	if (parsed.verb === "connect") {
+		connection = { mode: "app", appSocket: parsed.socket, ...kept };
+		where = parsed.socket;
+	} else {
+		const found = await findHcAppMachine(coreCall, core, parsed.machine, HC_READ_TIMEOUT_MS);
+		if (!found.ok) return refusal(io, `machine ${JSON.stringify(parsed.machine)} (${found.reported})`);
+		const remote = { machineId: found.machineId, machineName: found.machineName, appCommand: parsed.appCommand };
+		connection = { mode: "remote-app", ...remote, ...kept };
+		where = describeHcRemoteApp(remote);
+		const call = createHcRemoteAppCall(coreCall, remote, { core, ...seated, terminal: callerTerminal });
+		app = { appSocket: () => call };
+	}
+	const admitted = await admitHcAppCaller({ socketPath: where, callerTerminal, callerRecord }, app);
 	if (!admitted.ok) {
 		const what =
 			admitted.reason === "hc-app-endpoint-unavailable"
-				? `the Herdr App at ${appSocket} did not answer`
+				? `the Herdr App at ${where} did not answer`
 				: admitted.reason === "hc-app-caller-not-shown"
-					? `the Herdr App at ${appSocket} does not show this terminal (${callerTerminal}); run connect from a tab of the App that does`
-					: `the Herdr App at ${appSocket} shows this terminal (${callerTerminal}) in more than one tab`;
+					? `the Herdr App at ${where} does not show this terminal (${callerTerminal}); run connect from a tab of the App that does`
+					: `the Herdr App at ${where} shows this terminal (${callerTerminal}) in more than one tab`;
 		return refusal(io, admitted.reported === undefined ? what : `${what} (${admitted.reported})`);
 	}
-	const file = writeHcAppConnection(dir, {
-		mode: "app",
-		appSocket,
-		coreId: core.id,
-		coreName: core.name,
-		recordedAt: deps.now().toISOString(),
-	});
+	const file = writeHcAppConnection(dir, connection);
 	io.out(
 		`connected: ${coreLine}\n` +
-			`  Herdr App: ${appSocket}\n` +
+			`  Herdr App: ${where}\n` +
 			`  this terminal: ${callerTerminal}, in tab ${admitted.seat.tab} of space ${admitted.seat.space} (the App's view, not an address)\n` +
 			`  record: ${file}${RESOLVED_HERE}\n` +
 			"  From a tab in this App on this core, `entwurf_fresh_call` and `entwurf_resume_call` ask for the tab\n" +
@@ -210,6 +236,7 @@ function envNote(env: NodeJS.ProcessEnv): string {
 async function check(
 	input: {
 		readonly core: HcCore;
+		readonly coreCall: HcSocketCall;
 		readonly callerTerminal: string;
 		readonly callerRecord: Readonly<Record<string, unknown>>;
 		readonly dir: string | null;
@@ -219,7 +246,7 @@ async function check(
 	io: HcAppCliIo,
 	deps: HcAppCliDeps,
 ): Promise<number> {
-	const { core, callerTerminal, callerRecord, dir, coreLine, env } = input;
+	const { core, coreCall, callerTerminal, callerRecord, dir, coreLine, env } = input;
 	const seat = readHcCallerSeat(callerRecord);
 	const named = env[HC_APP_SOCKET_ENV] ?? "";
 	const record: HcAppConnectionRead =
@@ -256,7 +283,7 @@ async function check(
 	} else {
 		const decided = await decideHcAppConnected(
 			{ core, callerTerminal, callerRecord },
-			{ read: () => record, where: dir ?? HC_APP_CONNECTION_NOWHERE },
+			{ read: () => record, where: dir ?? HC_APP_CONNECTION_NOWHERE, core: coreCall },
 			deps.app,
 		);
 		verdict =

@@ -20,7 +20,7 @@ const CORE = { id: "0000000000000000000000000000c183", name: "oracle" };
 const SOCKET = "/run/user/1000/herdr-core/default.sock";
 const APP_SOCKET = "/run/user/1000/herdr-app-test/herdr-app.sock";
 const ENV: NodeJS.ProcessEnv = { HC_TERMINAL_ID: "t7", HC_TERMINAL_SOCKET: SOCKET };
-const SP = "sp-caller";
+const SP = `sp${"c183".repeat(8)}`;
 const NOW = new Date("2026-12-09T12:50:00.000Z");
 
 const reply = (id: string, result: unknown): HcSocketOutcome => ({
@@ -128,6 +128,78 @@ describe("hc-app-cli", () => {
 		const outside = harness([]);
 		expect(await runHcAppCli(["check"], {}, outside.io, outside.deps)).toBe(4);
 		expect(outside.coreMethods).toEqual([]);
+	});
+
+	it("[QK:HCAPP-CLI-CONNECT-REMOTE] connect --on records the machine's core id only after the App there shows this terminal; refusals write nothing", async () => {
+		const DESK = { name: "desk", id: "0000000000000000000000000000d170", state: "connected", target: "secret-target" };
+		const machines =
+			(...list: unknown[]) =>
+			(r: Record<string, unknown>) =>
+				reply(String(r.id), { machines: list });
+		const ran = (terminal: string) => (r: Record<string, unknown>) => {
+			const params = r.params as { on: string; argv: string[] };
+			expect([params.on, ...params.argv]).toEqual([DESK.id, "/opt/herdr-app", "ls"]);
+			const text = (showing(terminal) as { line: string }).line
+				.replace('"machine":null', '"machine":"here"')
+				.replace(`"id":"${SP}"`, `"id":"here/${SP}"`)
+				.replace('"id":"tb-a"', '"id":"here/tb-a"')
+				.replace(`"terminal":"${terminal}"`, `"terminal":"here/${terminal}"`);
+			const stdout = Buffer.from(text).toString("base64");
+			return reply(String(r.id), {
+				code: 0,
+				signal: null,
+				stdout,
+				stderr: "",
+				timed_out: false,
+				truncated: false,
+				ms: 1,
+			});
+		};
+		const argv = ["connect", "--on", "desk", "--app", "/opt/herdr-app"];
+		const h = harness([
+			...caller(SEATED),
+			machines(DESK),
+			machines(DESK),
+			ran("t7"),
+			...caller(SEATED),
+			machines(DESK),
+			ran("t7"),
+		]);
+		expect(await runHcAppCli(argv, ENV, h.io, h.deps), h.err.join("")).toBe(0);
+		expect(h.coreMethods).toEqual(["hello", "terminal.get", "machine.list", "machine.list", "machine.exec"]);
+		expect(readHcAppConnection(h.dir, CORE.id)).toEqual({
+			ok: true,
+			connection: {
+				mode: "remote-app",
+				machineId: DESK.id,
+				machineName: "desk",
+				appCommand: "/opt/herdr-app",
+				coreId: CORE.id,
+				coreName: CORE.name,
+				recordedAt: NOW.toISOString(),
+			},
+		});
+		// check asks the same App again, by the record alone.
+		expect(await runHcAppCli(["check"], ENV, h.io, h.deps)).toBe(0);
+		expect(h.appRequests).toEqual([]);
+
+		const refusals: [ReturnType<typeof harness>, string[], number][] = [
+			[harness([...caller(SEATED), machines(DESK), machines(DESK), ran("t9")]), argv, 4],
+			[harness([...caller(SEATED), machines()]), argv, 4],
+			[harness([...caller(SEATED), machines({ ...DESK, state: "unreachable" })]), argv, 4],
+			[harness([...caller(SEATED), machines({ ...DESK, id: CORE.id })]), argv, 4],
+			[harness([...caller(SEATED), machines(DESK, { ...DESK, id: "other" })]), argv, 4],
+			[harness([...caller(SEATED), machines(DESK, { ...DESK, id: "other", name: DESK.id })]), argv, 4],
+			[harness(caller()), argv, 4],
+			[harness([]), ["connect", "--on", "desk", "--app", "herdr-app"], 4],
+			[harness([]), ["connect", "--on", "desk"], 2],
+			[harness([]), ["connect", "--on", "desk", "--socket", APP_SOCKET], 2],
+		];
+		for (const [r, args, code] of refusals) {
+			expect(await runHcAppCli(args, ENV, r.io, r.deps), r.err.join("")).toBe(code);
+			expect(fs.existsSync(r.dir)).toBe(false);
+			expect(r.err.join("").includes("secret-target")).toBe(false);
+		}
 	});
 
 	it("[QK:HCAPP-CLI-OFF-CHECK] off records standalone; check reads only and says what a fresh call would do", async () => {

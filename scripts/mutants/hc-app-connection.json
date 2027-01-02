@@ -75,12 +75,12 @@
 			"title": "the record is read for a caller no App adopted, so a plain Core launch depends on, and can be refused by, a file it never needed",
 			"subject": "pi-extensions/lib/hc-app-connection.ts",
 			"find": [
-				"\tif (readHcCallerSeat(input.callerRecord) === null) return { kind: \"standalone\", why: \"unseated\" };",
+				"\tif (seated === null) return { kind: \"standalone\", why: \"unseated\" };",
 				"\tconst read = deps.read(input.core.id);"
 			],
 			"replace": [
 				"\tconst read = deps.read(input.core.id);",
-				"\tif (readHcCallerSeat(input.callerRecord) === null) return { kind: \"standalone\", why: \"unseated\" };"
+				"\tif (seated === null) return { kind: \"standalone\", why: \"unseated\" };"
 			],
 			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
 			"timeoutSeconds": 120,
@@ -156,6 +156,72 @@
 			"timeoutSeconds": 120,
 			"signature": "[QK:HCAPP-CLI-OFF-CHECK]",
 			"signatureSource": "pi-extensions/lib/hc-app-cli.test.ts"
+		},
+		{
+			"claim": "HCAR-BESIDE-CALLER",
+			"title": "the App is asked by the machine's name, so a renamed machine, or another that took the name, is asked instead of the one a person connected",
+			"subject": "pi-extensions/lib/hc-app-remote.ts",
+			"find": ["on: app.machineId,"],
+			"replace": ["on: app.machineName,"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCAR-BESIDE-CALLER]",
+			"signatureSource": "pi-extensions/lib/hc-app-remote.test.ts"
+		},
+		{
+			"claim": "HCAR-SAME-NAME-IS-NOT",
+			"title": "the name that App uses for this core is looked up again on every read, so a tab is moved under a name the launch was not admitted with",
+			"subject": "pi-extensions/lib/hc-app-remote.ts",
+			"find": ["\t\t\town === null\n"],
+			"replace": ["\t\t\town !== \"\"\n"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCAR-SAME-NAME-IS-NOT]",
+			"signatureSource": "pi-extensions/lib/hc-app-remote.test.ts"
+		},
+		{
+			"claim": "HCAR-UNKNOWN-READBACK",
+			"title": "a line that dropped after the command may have started is read as never sent, so the move is not read back",
+			"subject": "pi-extensions/lib/hc-app-remote.ts",
+			"find": ["\"machine_unknown\", \"needs_update\"]"],
+			"replace": ["\"machine_unknown\", \"needs_update\", \"unavailable\"]"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCAR-UNKNOWN-READBACK]",
+			"signatureSource": "pi-extensions/lib/hc-app-remote.test.ts"
+		},
+		{
+			"claim": "HCAR-TWO-COMMANDS",
+			"title": "any command of the App can be run on the connected machine through the placement call",
+			"subject": "pi-extensions/lib/hc-app-remote.ts",
+			"find": ["request.do === \"tab.move\""],
+			"replace": ["typeof request.do === \"string\""],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCAR-TWO-COMMANDS]",
+			"signatureSource": "pi-extensions/lib/hc-app-remote.test.ts"
+		},
+		{
+			"claim": "HCAPP-CLI-CONNECT-REMOTE",
+			"title": "connect --on accepts a machine this core is not connected to",
+			"subject": "pi-extensions/lib/hc-app-remote.ts",
+			"find": ["if (hit.state !== \"connected\") {"],
+			"replace": ["if (hit.state === \"\") {"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCAPP-CLI-CONNECT-REMOTE]",
+			"signatureSource": "pi-extensions/lib/hc-app-cli.test.ts"
+		},
+		{
+			"claim": "HCAR-ONE-MACHINE",
+			"title": "the recorded machine is gone and another is named by its id, and the App's command runs on that one",
+			"subject": "pi-extensions/lib/hc-app-remote.ts",
+			"find": ["if (machine.machineId !== app.machineId) {"],
+			"replace": ["if (machine.machineId === \"\") {"],
+			"gate": ["bash", "run.sh", "check-fresh-call-provider"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:HCAR-ONE-MACHINE]",
+			"signatureSource": "pi-extensions/lib/hc-app-remote.test.ts"
 		}
 	]
 }

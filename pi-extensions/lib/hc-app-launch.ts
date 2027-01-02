@@ -33,13 +33,14 @@ import {
 	observeHcAppPlacement,
 	resolveHcAppEndpoint,
 } from "./hc-app-placement.ts";
-import { boundHcDiagnostic, type HcCallerAdmission, type HcPrepareResumeApp } from "./hc-launch.ts";
+import { boundHcDiagnostic, type HcCallerAdmission, type HcPrepareResumeApp, type HcSocketCall } from "./hc-launch.ts";
 
 /** Why the App half refused a launch BEFORE the one write. Nothing was created by any of them. */
 export type HcAppLaunchRejectReason = HcAppRejectReason | HcAppConnectedRejectReason;
 
 /** The App layer of a receipt: which App was asked, the caller's seat in it, and what it was seen to do. */
 export interface HcAppLayer {
+	/** The App asked: its control socket here, or its executable and machine when it runs on another (#170). */
 	readonly socketPath: string;
 	/** How that App was named: `ENTWURF_HC_APP_SOCKET` (#182), or the record `entwurf hc-app connect`
 	 * left for this core (#183). */
@@ -80,6 +81,7 @@ export function prepareHcAppLaunch(
 	if (endpoint.mode === "reject") return { ok: false, reason: endpoint.reason, reported: endpoint.reported };
 	const connections = connectionDeps ?? hcAppConnectionProductionDeps(env);
 	let asked: Omit<HcAppLayer, "placement"> | undefined;
+	let remote: HcSocketCall | undefined;
 	let looked: string | undefined;
 	const admit: HcCallerAdmission<HcAppLaunchRejectReason> =
 		endpoint.mode === "app"
@@ -102,14 +104,17 @@ export function prepareHcAppLaunch(
 						};
 					}
 					if (decided.kind === "standalone") return { ok: true };
+					remote = decided.call;
 					asked = { socketPath: decided.socketPath, source: "connected", seat: decided.seat };
 					return { ok: true, labels: decided.labels };
 				};
 	const place = async (terminal: string, name: string): Promise<HcAppLayer | undefined> => {
 		if (asked === undefined) return undefined;
 		const { socketPath, seat } = asked;
+		const call = remote;
+		const deps = call === undefined ? appDeps : { ...appDeps, appSocket: () => call };
 		try {
-			const placement = await observeHcAppPlacement({ socketPath, seat, callerTerminal, terminal, name }, appDeps);
+			const placement = await observeHcAppPlacement({ socketPath, seat, callerTerminal, terminal, name }, deps);
 			return { ...asked, placement };
 		} catch (err) {
 			// The terminal exists: throwing here would take its receipt, and a resume's observation, with it.
@@ -128,13 +133,13 @@ export const HC_APP_LAUNCH_HINT: Readonly<Record<HcAppLaunchRejectReason, string
 		"this caller's own terminal carries no Herdr App space label, so there is no tab to open beside; a terminal the App made or adopted has one",
 	"hc-app-caller-not-shown": `the Herdr App named by ${HC_APP_SOCKET_ENV} does not show this caller's terminal in the space (and tab) its labels name, so it is not this caller's App, or not on this core`,
 	"hc-app-caller-ambiguous": `the Herdr App named by ${HC_APP_SOCKET_ENV} shows this caller's terminal in more than one tab; no tab is chosen`,
-	"hc-app-not-connected": `this caller's terminal sits in a Herdr App space (its core record carries herdr.space), but no Herdr App is connected for this core and ${HC_APP_SOCKET_ENV} is unset. A person connects it once, from a tab of that App: \`entwurf hc-app connect --socket <that App's control socket>\`; or chooses standalone launches on this core: \`entwurf hc-app off\`. Report this to the person; do not retry`,
+	"hc-app-not-connected": `this caller's terminal sits in a Herdr App space (its core record carries herdr.space), but no Herdr App is connected for this core and ${HC_APP_SOCKET_ENV} is unset. A person connects it once, from a tab of that App: \`entwurf hc-app connect --socket <that App's control socket>\`, or \`entwurf hc-app connect --on <machine> --app <absolute path of that App's executable there>\` when the App runs on another machine; or chooses standalone launches on this core: \`entwurf hc-app off\`. Report this to the person; do not retry`,
 	"hc-app-connection-unreadable":
-		"the Herdr App connection recorded for this core cannot be read, so nothing falls back to a standalone launch; a person rewrites it with `entwurf hc-app connect --socket <path>` or `entwurf hc-app off`, and `entwurf hc-app check` shows what is there",
+		"the Herdr App connection recorded for this core cannot be read, so nothing falls back to a standalone launch; a person rewrites it with `entwurf hc-app connect --socket <path>`, `entwurf hc-app connect --on <machine> --app <path>` or `entwurf hc-app off`, and `entwurf hc-app check` shows what is there",
 	"hc-app-connected-unavailable":
-		"the Herdr App connected for this core did not answer, or its socket is gone; nothing falls back to a standalone launch — open that App, reconnect if its socket moved (`entwurf hc-app connect --socket <path>`), or choose standalone launches on this core (`entwurf hc-app off`)",
+		"the Herdr App connected for this core could not be reached, so nothing falls back to a standalone launch — open that App (on another machine: check that `hc machine ls` shows it connected, and the recorded App path), reconnect if it moved (`entwurf hc-app connect --socket <path>` or `entwurf hc-app connect --on <machine> --app <path>`), or choose standalone launches on this core (`entwurf hc-app off`)",
 	"hc-app-connected-not-shown":
-		"the Herdr App connected for this core does not show this caller's terminal in the space (and tab) its labels name, so it is another App, or not this terminal's — connect from a tab of the App that shows it, or choose standalone launches on this core (`entwurf hc-app off`)",
+		"the Herdr App connected for this core does not show this caller's terminal in the space (and tab) its labels name — connect from a tab of the App that shows it, or choose standalone launches on this core (`entwurf hc-app off`)",
 	"hc-app-connected-ambiguous":
 		"the Herdr App connected for this core shows this caller's terminal in more than one tab; no tab is chosen",
 };

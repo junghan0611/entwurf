@@ -296,6 +296,10 @@
 		// under an explicit `.ts` extension. Receiving include: scripts/tsconfig.json
 		// (`../pi-extensions/lib/**/*.ts`); its beside test takes the existing test fence.
 		"pi-extensions/lib/hc-app-connection.ts",
+		// hc-app-remote.ts is the #170 call to a Herdr App on a connected machine — a lib→lib VALUE
+		// importer of hc-app-placement.ts and hc-launch.ts under explicit `.ts`. Receiving include:
+		// scripts/tsconfig.json, as for the two beside it.
+		"pi-extensions/lib/hc-app-remote.ts",
 		// hc-app-launch.ts is the App half one hc launch takes, fresh call or resume (#188) — a lib→lib
 		// VALUE importer of hc-app-connection.ts and hc-app-placement.ts under explicit `.ts`. Receiving
 		// include: scripts/tsconfig.json (`../pi-extensions/lib/**/*.ts`); its beside test takes the

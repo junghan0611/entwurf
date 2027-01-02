@@ -496,6 +496,11 @@ const operatorCmds = [...targets].filter(([cmd, ts]) => !isDevGate(cmd) && ts.le
 			old: "  entwurf resume [<garden-id>]        reopen one dormant sibling; no id shows a list\n",
 			next: "  entwurf resume [<garden-id>]        reopen one dormant sibling; no id shows a list\n\nHerdr App beside the caller (in a Herdr Core terminal):\n  entwurf hc-app connect --socket <path> | off | check  connect once per core, or off\n",
 		},
+		// #170 (GLG, 2027-01-02): connect also takes an App on a connected machine — receipt: hc-app-cli.ts `parse`.
+		{
+			old: "  entwurf hc-app connect --socket <path> | off | check  connect once per core, or off\n",
+			next: "  entwurf hc-app connect (--socket <path> | --on <machine> --app <path>) | off | check  connect once per core, or off\n",
+		},
 	];
 	let expectedCompact = compact153;
 	for (const a of ROOT_AMENDMENTS_157) {
@@ -503,9 +508,9 @@ const operatorCmds = [...targets].filter(([cmd, ts]) => !isDevGate(cmd) && ts.le
 		expectedCompact = expectedCompact.replace(a.old, a.next);
 	}
 	// 24d41fb4… was the #157 page, 362da2c0… the #173 one, e0104cf2… the #178 one, d3fc2cd6… the #180 one and
-	// f98a154d… the #180 follow-up; the #183 hc-app section moves it. Taken from the amended literal.
-	if (sha256(expectedCompact) !== "55e3e5046bc7b91698facc8656cdd120624e4309c30f34ed3e83ecea0f2db230") {
-		throw new Error("S9: the amended root page is not the reviewed #157 + #173 + #178 + #180 + #183 page");
+	// f98a154d… the #180 follow-up, 55e3e504… the #183 one; the #170 synopsis moves it. Taken from the amended literal.
+	if (sha256(expectedCompact) !== "7ea0fb3f18c1afb1784d69a425f068617fd38d8dad44f8b1809fa3bd8c95ae43") {
+		throw new Error("S9: the amended root page is not the reviewed #157 + #173 + #178 + #180 + #183 + #170 page");
 	}
 	// The guide topics' oracles: reviewed literals, pinned, written before the data and never
 	// generated from it. Each names the package files it sends the reader to (S9w checks they ship).
@@ -772,7 +777,7 @@ const operatorCmds = [...targets].filter(([cmd, ts]) => !isDevGate(cmd) && ts.le
 		// resume — receipt: the run.sh `hc-app)` arm.
 		{
 			after: "  entwurf resume [<garden-id>]        # ",
-			line: "  entwurf hc-app connect --socket <path> | off | check  # #183: the Herdr App placement of a fresh call or entwurf_resume_call, set once per Herdr Core. Run it in a Core terminal. connect --socket <path>: from a tab of that App, names the App's control socket by its absolute path; the App must answer and show this terminal in exactly one tab, by the same admission a fresh call uses, and only then is one host-local record written for this core (keyed by the core's hello id, under $XDG_STATE_HOME/entwurf/hc-app/, else ~/.local/state/entwurf/hc-app/). From then on a fresh call or entwurf_resume_call from a terminal that App shows on this core asks it to open the new terminal in the tab right after the caller's, and checks that on the call itself: nothing to restart, and no agent runs this first. off: records that this core launches standalone; no App is asked. check: read-only; prints the core, this terminal's App seat, ENTWURF_HC_APP_SOCKET, the record and the App placement decision for a fresh call or entwurf_resume_call from here. A set ENTWURF_HC_APP_SOCKET still decides first (#182). With neither, either call from a terminal an App adopted is refused before anything starts (hc-app-not-connected) and names connect and off; a terminal no App adopted launches standalone as before. Nothing here finds an App, starts or restarts anything, or edits an environment. EXIT: 0 done (check: App placement admitted or standalone, not proof that a launch or resume is possible), 3 check: the App placement would be refused, 4 refused and nothing written, 2 usage, 1 thrown.",
+			line: "  entwurf hc-app connect (--socket <path> | --on <machine> --app <path>) | off | check  # #183: the Herdr App placement of a fresh call or entwurf_resume_call, set once per Herdr Core. Run it in a Core terminal. connect --socket <path>: from a tab of that App, names the App's control socket by its absolute path; connect --on <machine> --app <path>: for an App on another machine (#170): --on names a machine this core is connected to (`hc machine ls`), and --app the absolute path of the App's executable there, not its socket, which this core runs on that machine only to list and to move one tab; the new terminal still opens on the caller's core. Either way the App must answer and show this terminal in exactly one tab, by the same admission a fresh call uses, and only then is one host-local record written for this core (keyed by the core's hello id, under $XDG_STATE_HOME/entwurf/hc-app/, else ~/.local/state/entwurf/hc-app/). From then on a fresh call or entwurf_resume_call from a terminal that App shows on this core asks it to open the new terminal in the tab right after the caller's, and checks that on the call itself: nothing to restart, and no agent runs this first. off: records that this core launches standalone; no App is asked. check: read-only; prints the core, this terminal's App seat, ENTWURF_HC_APP_SOCKET, the record and the App placement decision for a fresh call or entwurf_resume_call from here. A set ENTWURF_HC_APP_SOCKET still decides first (#182). With neither, either call from a terminal an App adopted is refused before anything starts (hc-app-not-connected) and names connect and off; a terminal no App adopted launches standalone as before. Nothing here finds an App, starts or restarts anything, or edits an environment. EXIT: 0 done (check: App placement admitted or standalone, not proof that a launch or resume is possible), 3 check: the App placement would be refused, 4 refused and nothing written, 2 usage, 1 thrown.",
 			receipt:
 				"run.sh `hc-app)` arm -> scripts/hc-app.ts -> pi-extensions/lib/hc-app-cli.ts runHcAppCli (argv shape exit 2; connect admission and record, off, read-only check) over pi-extensions/lib/hc-app-connection.ts (#183)",
 		},

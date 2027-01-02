@@ -211,7 +211,8 @@ Install Entwurf as in the direct route on the host that runs the core. Pi starte
 and Claude Code with its installed hooks, become citizens there; the
 [Herdr Core guide](./plugins/herdr-core/README.md#5-scope-and-unmeasured) says which paths were
 measured. To place a new or reopened sibling in the tab
-immediately after yours, [connect the App once per core](./plugins/herdr-core/README.md#connect-it-and-check-it).
+immediately after yours, [connect the App once per core](./plugins/herdr-core/README.md#connect-it-and-check-it),
+also when the App runs on another machine.
 From an App tab with no App configured and no standalone choice, both `entwurf_fresh_call` and
 `entwurf_resume_call` stop before opening anything. To launch without asking the App, run
 `entwurf hc-app off`.
