@@ -181,9 +181,10 @@ set it came from. Work done since the backup is not in it. What each move change
 [1.8.0 → 1.10.0](./docs/durable-native-support.md#sdk-1100-boundary-184) ·
 [1.7.0 → 1.8.0](./docs/durable-native-support.md#sdk-180-boundary).
 
-**An optional native module is not restored by a garden-id reopen.** `entwurf resume` and
-`entwurf_resume_call` bring back the sibling without it; to keep one,
-[name it again with `--native-module`](./docs/setup-clean-host.md#reopening-with-a-native-module).
+**Use your own native module on reopen.** Before running `entwurf resume` for a pi-durable sibling, set
+`export ENTWURF_RESUME_NATIVE_MODULE="/absolute/path/to/module.mjs"`. If it is unset or empty, no module of
+yours is loaded. The `entwurf_resume_call` tool ignores the variable. See
+[reopening with a native module](./docs/setup-clean-host.md#reopening-with-a-native-module).
 
 **Already using `+codemode`?** It takes effect on the first pi-durable launch or reopen after the upgrade
 unless the project disables it. Scripts can call `bash`, `edit` and `write` without a separate approval step;

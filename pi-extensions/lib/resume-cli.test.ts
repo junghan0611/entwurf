@@ -20,6 +20,8 @@
  *                                  failed at the launch step 5
  *   RESUMECLI-REFUSAL-ON-STDERR    a refusal is a diagnostic on stderr with an empty stdout; a
  *                                  receipt is the product on stdout
+ *   RESUMECLI-UNADOPTED-NOT-OPENED a pi-durable child that ended without adopting is not reported as opened,
+ *                                  and one whose adoption was never read is reported as not confirmed
  *   RESUMECLI-THROW-IS-EXIT-ONE    a leaf throw — the deferred one included — is printed as written and is
  *                                  exit 1, not a refusal
  *   RESUMECLI-SAME-TERMINAL-LEAF   production is the same-terminal leaf over the shared deps and the
@@ -298,6 +300,26 @@ describe("entwurf resume <garden-id>", () => {
 				failed.stderr.startsWith("entwurf resume failed at the launch step: ") &&
 				failed.stderr.includes("[reservation: withdrawn-none-created]"),
 		);
+	});
+
+	it("[QK:RESUMECLI-UNADOPTED-NOT-OPENED] a pi-durable child that ended with its reservation unadopted — a native module that threw, for one — is reported as a citizen that did not open, whatever the withdrawal did; an adopted one opened here; with no adoption read at all it is not confirmed", async () => {
+		const text = async (afterExit: typeof OPENED_OK.afterExit): Promise<string> =>
+			(await runResumeCli([GID], recording({ ...OPENED_OK, afterExit }).deps)).stdout;
+		for (const unadopted of ["withdrawn-after-child-ended", "withdraw-failed"] as const) {
+			const out = await text(unadopted);
+			ok(`${unadopted}: did not open`, out.includes(`${GID} did not open: `) && !out.includes("opened here"));
+		}
+		ok("kept-adopted: opened here", (await text("kept-adopted")).includes(`${GID} opened here in /project`));
+		// The last read failed or found another claim: an adoption seen during the wait still counts; without one nothing does.
+		for (const afterExit of ["kept-unobserved", "kept-lost"] as const) {
+			const gone = { ...OPENED_OK, afterExit, adoption: { kind: "child-exited", waitedMs: 262 } as const };
+			const unseen = (await runResumeCli([GID], recording(gone).deps)).stdout;
+			ok(
+				`${afterExit} with no adoption read: not confirmed`,
+				unseen.includes(`${GID} is not confirmed to have opened: `) && !unseen.includes("opened here"),
+			);
+			ok(`${afterExit} after an adoption was read: opened here`, (await text(afterExit)).includes("opened here in"));
+		}
 	});
 
 	it("[QK:RESUMECLI-THROW-IS-EXIT-ONE] a leaf throw is exit 1 with the leaf's own message on stderr — its cause-rich record errors are not refusals there, and the error it held back until the child ended arrives the same way, with the child's status inside it", async () => {

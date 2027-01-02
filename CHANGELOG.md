@@ -4,6 +4,14 @@ All notable changes to this project will be documented here. Format follows [Kee
 
 ## Unreleased
 
+### Added
+
+- **`entwurf resume` can open pi-durable siblings with your native module.** Export `ENTWURF_RESUME_NATIVE_MODULE` with the module's absolute path; the command and its list stay the same, and pi and Claude Code siblings ignore it. A relative path, a missing file or a directory is refused before launch, and if the module fails to load, Entwurf does not retry without it. `entwurf_resume_call` does not read it.
+
+### Fixed
+
+- **`entwurf resume` no longer says a pi-durable sibling "opened here" when its process ended before it could reopen the session.** The receipt now says it did not open, or that this could not be confirmed.
+
 ## 0.85.0 — 2027-01-01
 
 **Every pi-durable session now includes `entwurf_recall`.** No setup is needed. The model can look up and quote earlier user and assistant messages in the current conversation, even after compaction has taken that text out of context. It matches literal text, not meaning.

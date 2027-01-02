@@ -45,15 +45,17 @@
  * receipt below is printed only after the child has ended and the terminal is this process's again.
  *
  * EXIT CONTRACT:
- *   the child's — the citizen opened here and ended: this process ends with the SAME status (its exit
+ *   the child's — a child was started here and ended: this process ends with the SAME status (its exit
  *       code, or 128 + the signal's number), and a one-line receipt on stdout says what the bounded
  *       observation saw and, for pi-durable, what the claim said afterwards (adopted and kept; or
- *       ended without adopting and withdrawn).
+ *       ended without adopting and withdrawn — that receipt says the citizen did not open; neither
+ *       read says it is not confirmed).
  *   4 — refused: nothing was opened. The text names the leaf's reason: no terminal on one of the three
  *       streams, the backend's runtime (`entwurf`, `pi`, `claude`) not on PATH, a malformed id, a held
  *       lock, a citizen of a backend with no same-id resume, a live or not provably dormant citizen
  *       (pi-durable holder, pi control socket, Claude Code receiver marker and binding), an uncurated
- *       ACP model, a record mid-/renew.
+ *       ACP model, a record mid-/renew, or — for pi-durable — an `ENTWURF_RESUME_NATIVE_MODULE` that is not
+ *       an absolute regular file (the leaf reads that variable; this entry reads no environment).
  *   5 — failed AT THE LAUNCH STEP: the child could not be started (the exec failed) or the record moved
  *       under the lock. The text says what a reservation became (withdrawn, or not; none for pi and
  *       Claude Code).
@@ -92,6 +94,20 @@ export function resumeCliExitCode(result: ResumeInPlaceResult): number {
 	return result.reason === "launch-failed" ? RESUME_CLI_EXIT.launchFailed : RESUME_CLI_EXIT.refused;
 }
 
+/**
+ * What the receipt may say about opening. `ok` means a child was started, not that the citizen came back: a
+ * pi-durable child held the session only if an adoption was read, during the wait or after the child ended.
+ * A reservation still unadopted at that last read never opened; with neither read, nothing is claimed.
+ */
+function openedWords(result: Extract<ResumeInPlaceResult, { ok: true }>): string {
+	if (result.backend !== "pi-durable") return "opened here in";
+	if (result.afterExit === "withdrawn-after-child-ended" || result.afterExit === "withdraw-failed") {
+		return "did not open: its process started here in";
+	}
+	if (result.adoption.kind === "adopted" || result.afterExit === "kept-adopted") return "opened here in";
+	return "is not confirmed to have opened: its process started here in";
+}
+
 /** The one-line text of a result. A receipt is the command's product; a refusal or a failure is a diagnostic. */
 export function renderResumeInPlace(result: ResumeInPlaceResult): string {
 	if (result.ok) {
@@ -102,7 +118,7 @@ export function renderResumeInPlace(result: ResumeInPlaceResult): string {
 			result.backend === "pi-durable"
 				? `adoption ${result.adoption.kind}`
 				: `${result.backend === "pi" ? "control socket" : "receiver"} ${result.observation.kind}`;
-		return `entwurf resume: ${result.targetGardenId} opened here in ${result.cwd} and ended (${ended}); ${observed}; ${result.detail}`;
+		return `entwurf resume: ${result.targetGardenId} ${openedWords(result)} ${result.cwd} and ended (${ended}); ${observed}; ${result.detail}`;
 	}
 	if (result.reason === "launch-failed") {
 		return `entwurf resume failed at the launch step: ${result.detail} [reservation: ${result.reservation}]`;

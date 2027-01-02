@@ -48,6 +48,11 @@
  *                                  returns, and no text claims "released" before the release happened (B2)
  *   RIP-MIRROR-EXIT                the exit code is the child's code, or 128 + the signal's number from
  *                                  os.constants.signals
+ *   RIP-NATIVE-MODULE-DURABLE-ONLY `ENTWURF_RESUME_NATIVE_MODULE` reaches a pi-durable child as the
+ *                                  bootstrap's `--native-module <file>`, unchanged, after the shared adopt argv;
+ *                                  unset or empty adds nothing; a pi or Claude Code launch never looks at it
+ *   RIP-NATIVE-MODULE-REFUSED-FIRST a value that is not an absolute regular file refuses by name before the
+ *                                  runtime lookup, the reservation and the spawn, and the lock is released
  *   RIP-SILENT-MODULE              the module writes to no stream and the child's bytes are the rail's own
  *                                  (argv, scrubbed names, adopt five, record cwd, stdio inherited in production)
  */
@@ -66,6 +71,8 @@ import type { PiDurableReservation, PiDurableReservationObservation } from "./pi
 import {
 	IN_PLACE_RUNTIME,
 	mirroredExitCode,
+	productionInPlaceSeams,
+	RESUME_NATIVE_MODULE_ENV,
 	RESUME_NO_TTY,
 	RESUME_SAME_TERMINAL_UNSUPPORTED_BACKEND,
 	ResumeInPlaceDeferredError,
@@ -173,6 +180,10 @@ interface Script {
 	reserve?: PiDurableReservation | Error;
 	/** The observation reads, in order; the last one repeats. */
 	observe?: PiDurableReservationObservation[];
+	/** Names added to the caller's environment. */
+	env?: Record<string, string>;
+	/** What looking at the operator's module path answers. */
+	regularFile?: boolean;
 	/** What `withdraw` does. */
 	withdraw?: Error;
 	/** The identity reads, in order; the last one repeats. An Error is thrown. */
@@ -228,7 +239,7 @@ function rig(script: Script = {}): Rig {
 			return next(script.receiver ?? [marker("dead")], "receiver");
 		},
 		isTTY: { stdin: true, stdout: true, stderr: true, ...script.tty },
-		env: { PATH: "/bin", PI_SESSION_ID: "scrub-me", PI_AGENT_ID: "scrub-me", KEEP: "yes" },
+		env: { PATH: "/bin", PI_SESSION_ID: "scrub-me", PI_AGENT_ID: "scrub-me", KEEP: "yes", ...script.env },
 		acquireLock: (gid) => {
 			calls.push(`lock:${gid}`);
 			return script.lock ?? { ok: true, claim: CLAIM };
@@ -246,6 +257,10 @@ function rig(script: Script = {}): Rig {
 			calls.push(command === "entwurf" ? "runtime" : `runtime:${command}`);
 			if (script.runtime instanceof Error) throw script.runtime;
 			return script.runtime ?? `/bin/${command}`;
+		},
+		isRegularFile: (file) => {
+			calls.push(`module:${file}`);
+			return script.regularFile ?? true;
 		},
 		reservePiDurable: async (gid) => {
 			calls.push(`reserve:${gid}`);
@@ -395,6 +410,94 @@ describe("resume-in-place: the order", () => {
 		expect(r.calls).toEqual([`lock:${GID}`, `classify:${GID}`, "runtime", `unlock:${GID}`]);
 		// The table is the placement rails' own, plus the managed pi-durable verb.
 		expect(IN_PLACE_RUNTIME).toEqual({ pi: "pi", "claude-code": "claude", "pi-durable": "entwurf" });
+	});
+});
+
+describe("resume-in-place: the operator's native module", () => {
+	const ADOPT = JSON.stringify({
+		v: 1,
+		gardenId: GID,
+		metaRoot: "/meta",
+		sourceGeneration: RESERVATION.generation,
+	});
+	const spawned = (r: Rig): { args: readonly string[] } => (r.child as any).lastInput;
+
+	it("[QK:RIP-NATIVE-MODULE-DURABLE-ONLY] the named file follows the shared adopt argv as the bootstrap's own flag, as written; unset or empty is the bare argv; a pi or Claude Code launch never looks at the value, a broken one included", async () => {
+		expect(RESUME_NATIVE_MODULE_ENV).toBe("ENTWURF_RESUME_NATIVE_MODULE");
+		const file = "/mods/my module.mjs";
+		for (const [value, tail] of [
+			[file, ["--native-module", file]],
+			["", []],
+			[undefined, []],
+		] as const) {
+			const r = rig(value === undefined ? {} : { env: { [RESUME_NATIVE_MODULE_ENV]: value } });
+			const pending = resumeInPlace(GID, r.deps);
+			await tick();
+			r.child.start();
+			await tick();
+			r.child.end(0);
+			const result = await pending;
+			ok(`${JSON.stringify(value)}: opened`, result.ok);
+			expect(spawned(r).args).toEqual(["pi-durable", "--entwurf-adopt", ADOPT, ...tail]);
+			expect(r.calls.filter((c) => c.startsWith("module:"))).toEqual(value === file ? [`module:${file}`] : []);
+		}
+		for (const script of [
+			{ backend: "pi", socket: [{ kind: "absent", socketPath: SOCK }] },
+			{ backend: "claude-code", identity: [CLAUDE_IDENTITY] },
+		] as Script[]) {
+			const r = rig({ ...script, env: { [RESUME_NATIVE_MODULE_ENV]: "not/absolute" }, regularFile: false });
+			const pending = resumeInPlace(GID, r.deps);
+			await tick();
+			r.child.start();
+			await tick();
+			r.child.end(0);
+			r.wakeSleep();
+			const result = await pending;
+			ok(`${script.backend}: opened as without the variable`, result.ok);
+			ok(
+				`${script.backend}: no module argv and no look at the path`,
+				!spawned(r).args.includes("--native-module") && !r.calls.some((c) => c.startsWith("module:")),
+			);
+		}
+		// The placement leaf the bridge uses does not know the variable.
+		const leaf = fs.readFileSync(
+			path.join(path.dirname(fileURLToPath(import.meta.url)), "entwurf-v2-visible-resume.ts"),
+			"utf8",
+		);
+		ok("the placement leaf never names it", !leaf.includes(RESUME_NATIVE_MODULE_ENV));
+	});
+
+	it("[QK:RIP-NATIVE-MODULE-REFUSED-FIRST] a relative path, a missing file or a directory refuses by name before the runtime lookup, the reservation and the spawn; the lock is released and nothing opens without the module instead", async () => {
+		for (const [value, reason] of [
+			["mods/m.mjs", "native-module-path-not-absolute"],
+			["~/m.mjs", "native-module-path-not-absolute"],
+			["/mods/gone.mjs", "native-module-path-invalid"],
+		] as const) {
+			const r = rig({ env: { [RESUME_NATIVE_MODULE_ENV]: value }, regularFile: false });
+			const result = await resumeInPlace(GID, r.deps);
+			ok(`${value} → ${reason}`, !result.ok && result.reason === reason && result.reservation === "none");
+			ok(
+				`${value}: the answer names the variable and its value`,
+				!result.ok && result.detail.includes(`${RESUME_NATIVE_MODULE_ENV}=${JSON.stringify(value)}`),
+			);
+			expect(r.calls.filter((c) => !c.startsWith("module:"))).toEqual([
+				`lock:${GID}`,
+				`classify:${GID}`,
+				`unlock:${GID}`,
+			]);
+		}
+		// Production's own look at the disk: a file through a link is one; a directory and a missing path are not.
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "rip-module-"));
+		try {
+			const real = path.join(dir, "m.mjs");
+			const link = path.join(dir, "link.mjs");
+			fs.writeFileSync(real, "");
+			fs.symlinkSync(real, link);
+			const { isRegularFile } = productionInPlaceSeams();
+			expect([real, link, dir, path.join(dir, "gone.mjs")].map(isRegularFile)).toEqual([true, true, false, false]);
+		} finally {
+			fs.rmSync(dir, { recursive: true, force: true });
+		}
 	});
 });
 

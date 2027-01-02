@@ -14,7 +14,7 @@
  * mode: a small process that adopts the reservation through the real fence (the same calls
  * `pi/pi-durable/bootstrap.mjs` makes), prints only `STUB:<event>` lines to the terminal, records its facts
  * beside, and follows barrier commands from a control file so each cell's order is fixed, not raced. The
- * real `entwurf pi-durable` child is a LIVE cell this gate does not run.
+ * real `entwurf pi-durable` bootstrap is the child only in M13c and M13d, without a model or a turn.
  *
  * WHAT IS ASSERTED (A) AND WHAT IS ONLY RECORDED (R), by cell:
  *   M7   A: no terminal on a stream (all three piped; stdout piped; stderr redirected) → `resume-no-tty`, exit 4,
@@ -25,6 +25,12 @@
  *   M3   A: the child exits before adopting → exit mirrors its code; the receipt says `child-exited` and the
  *           withdrawal after the child ended; donor row back; a following resume adopts and exits 0. The
  *           terminal bytes between the typed command and bash's status line are the allowlist only.
+ *   M13  A: `ENTWURF_RESUME_NATIVE_MODULE`: the path reaches the child as `--native-module` beside the same
+ *           adopt context; a missing file is `native-module-path-invalid`, exit 4, no child, claim bytes
+ *           unchanged; and — two cells whose child is this checkout's REAL `entwurf pi-durable` bootstrap (a built
+ *           bridge is needed), no model configured — a module that throws is evaluated once, the receipt says
+ *           the citizen did not open and the reservation is withdrawn; one that loads is evaluated once by the
+ *           process that adopts the session, whose TUI shows the same garden id. No turn is sent in either.
  *   M4   A: a second resume inside the observation window → `target-locked`, exit 4, no second child; after the
  *           window (lock released, reservation standing, child alive) → `target-live`, exit 4; the first then
  *           adopts late, closes, exits 0.
@@ -65,9 +71,10 @@
  *
  * CHECKOUT, NOT INSTALLED; STUB, NOT SDK. The pi and Claude Code stubs do the one write each observation
  * reads; that a real `claude` (whatever is on PATH — a wrapper that does not exec included) arms the marker
- * under THIS command's direct child is a LIVE fact no cell here settles. Every cell runs this checkout's run.sh and TypeScript sources with
- * a stub child. It says nothing about the installed package's compiled entry, about a real `entwurf
- * pi-durable` child (the SDK's TUI, its raw mode, its own exit codes) or about a LIVE citizen: those are
+ * under THIS command's direct child is a LIVE fact no cell here settles. Every cell runs this checkout's run.sh and TypeScript sources,
+ * all but M13c and M13d with a stub child; those two run the real bootstrap and, in M13d, the SDK's TUI, with
+ * no model and no turn. It says nothing about the installed package's compiled entry, a turn in a resumed
+ * pi-durable session or a LIVE citizen: those are
  * separate claims with their own gates and LIVE cells, and this gate's green must not be read as theirs.
  *
  * Receipts (every cell's pty log, events and claim) go to a fresh temp dir named on stdout; invoked directly
@@ -181,7 +188,12 @@ async function stubMain(argv: readonly string[]): Promise<never> {
 			ENTWURF_META_RECEIVERS_DIR: env.ENTWURF_META_RECEIVERS_DIR,
 		},
 	});
-	if (argv[0] !== "pi-durable" || argv[1] !== "--entwurf-adopt" || typeof argv[2] !== "string" || argv.length !== 3) {
+	if (
+		argv[0] !== "pi-durable" ||
+		argv[1] !== "--entwurf-adopt" ||
+		typeof argv[2] !== "string" ||
+		(argv.length !== 3 && argv[3] !== "--native-module")
+	) {
 		say("bad-argv");
 		process.exit(65);
 	}
@@ -525,7 +537,7 @@ function listableProjectRoot(): string {
 async function makeCell(
 	receipts: string,
 	name: string,
-	stubKind: "node" | "badexec" | "none" = "node",
+	stubKind: "node" | "badexec" | "none" | "checkout" = "node",
 	projectRoot?: string,
 ): Promise<Cell> {
 	const dir = path.join(receipts, name);
@@ -587,6 +599,11 @@ async function makeCell(
 			`#!/bin/sh\nexec ${JSON.stringify(process.execPath)} --experimental-strip-types ${JSON.stringify(THIS_FILE)} --stub "$@"\n`,
 			{ mode: 0o755 },
 		);
+	} else if (stubKind === "checkout") {
+		// Not a stub: this checkout's own `entwurf pi-durable`, so the packaged bootstrap is the child.
+		fs.writeFileSync(path.join(bin, "entwurf"), `#!/bin/sh\nexec bash ${JSON.stringify(RUN_SH)} "$@"\n`, {
+			mode: 0o755,
+		});
 	} else if (stubKind === "badexec") {
 		fs.writeFileSync(path.join(bin, "entwurf"), "#!/nonexistent/interpreter\n", { mode: 0o755 });
 	}
@@ -819,7 +836,7 @@ const ALLOW = [
 	/^\^Z?\s*$/,
 	/^\[\d+\]\+\s+(Stopped|Killed|Interrupt)/,
 	/^fg$/,
-	/^entwurf resume: \S+ opened here in /,
+	/^entwurf resume: \S+ (opened here|did not open: its process started here|is not confirmed to have opened: its process started here) in /,
 ];
 function allowlisted(lines: string[], extra: RegExp[] = []): string[] {
 	return lines.filter((l) => ![...ALLOW, ...extra].some((re) => re.test(l)));
@@ -828,7 +845,7 @@ function allowlisted(lines: string[], extra: RegExp[] = []): string[] {
 const receiptOf = (log: string): string | null =>
 	plainText(log)
 		.split("\n")
-		.filter((l) => l.startsWith("entwurf resume: ") && l.includes(" opened here in "))
+		.filter((l) => l.startsWith("entwurf resume: ") && / (opened|started) here in /.test(l))
 		.at(-1) ?? null;
 const promptsAfterExit = (log: string): number => {
 	const plain = plainText(log);
@@ -1010,6 +1027,119 @@ async function gateMain(argv: readonly string[]): Promise<void> {
 		bash2.send("exit\n");
 		await bash2.exitCode();
 		await bash2.quit();
+	}
+
+	// ── M13 (the operator's native module, from the environment) ───────────────────────────────
+	{
+		const cell = await makeCell(receipts, "M13");
+		const module = path.join(cell.dir, "my module.mjs");
+		fs.writeFileSync(module, "export default { name: 'm13' };\n");
+		const env = runEnv(cell, "p1", "adopt", { ENTWURF_RESUME_NATIVE_MODULE: module });
+		const bash = await underBash(cell, env);
+		const started = await waitEvent(env, "started");
+		await waitEvent(env, "ready");
+		control(env, "close");
+		const m = await bash.waitFor(/RIP_EXIT=(\d+)/);
+		ok(
+			"M13a the exported path, a space in it, reaches the child as --native-module after the same adopt context; it adopts that id and exits 0",
+			m[1] === "0" &&
+				started.argv.length === 5 &&
+				started.argv[3] === "--native-module" &&
+				started.argv[4] === module &&
+				JSON.parse(started.argv[2]).gardenId === cell.gid,
+			JSON.stringify(started.argv),
+		);
+		const before = claimBytes(cell);
+		const env2 = runEnv(cell, "p2", "adopt", { ENTWURF_RESUME_NATIVE_MODULE: path.join(cell.dir, "gone.mjs") });
+		const bash2 = await underBash(cell, env2);
+		const m2 = await bash2.waitFor(/RIP_EXIT=(\d+)/);
+		ok(
+			"M13b a missing file: native-module-path-invalid, exit 4, claim bytes unchanged, no child, no lock left",
+			m2[1] === "4" &&
+				/entwurf resume refused: native-module-path-invalid — /.test(plainText(bash2.text())) &&
+				claimBytes(cell).equals(before) &&
+				events(env2).length === 0 &&
+				lockFiles(cell).length === 0,
+			plainText(bash2.text()),
+		);
+		for (const b of [bash, bash2]) {
+			b.send("exit\n");
+			await b.exitCode();
+			await b.quit();
+		}
+	}
+	{
+		// The child is this checkout's real `entwurf pi-durable` bootstrap; its module throws before anything opens.
+		const cell = await makeCell(receipts, "M13-throws", "checkout");
+		const ran = path.join(cell.dir, "ran");
+		const module = path.join(cell.dir, "throws.mjs");
+		fs.writeFileSync(
+			module,
+			`import fs from "node:fs";\nfs.appendFileSync(${JSON.stringify(ran)}, "x");\nthrow new Error("m13 module failed");\n`,
+		);
+		const env = runEnv(cell, "p1", "real", { ENTWURF_RESUME_NATIVE_MODULE: module });
+		const bash = await underBash(cell, env);
+		const m = await bash.waitFor(/RIP_EXIT=(\d+)/, 40_000);
+		const claim = readClaim(cell);
+		const receipt = receiptOf(bash.text()) ?? "";
+		ok(
+			"M13c a module that throws in the real bootstrap: evaluated once, its named refusal on the terminal, the child's status 1, and no second launch without it",
+			m[1] === "1" &&
+				fs.readFileSync(ran, "utf8") === "x" &&
+				/native-module-import-failed/.test(plainText(bash.text())),
+			`${m[0]} ${plainText(bash.text())}`,
+		);
+		ok(
+			"M13c the receipt says the citizen did not open and the reservation was withdrawn; the donor row is back, no lock left",
+			receipt.includes(`${cell.gid} did not open: `) &&
+				/withdrawn after the child ended/.test(receipt) &&
+				claim.state === "closed" &&
+				claim.owner.pid === cell.donor.pid &&
+				!("reservation" in claim) &&
+				lockFiles(cell).length === 0,
+			`${receipt} ${JSON.stringify(claim)}`,
+		);
+		bash.send("exit\n");
+		await bash.exitCode();
+		await bash.quit();
+	}
+
+	{
+		// The same real bootstrap with a module that loads: the SDK's TUI opens the reserved citizen's own session.
+		const cell = await makeCell(receipts, "M13-opens", "checkout");
+		const ran = path.join(cell.dir, "ran");
+		const module = path.join(cell.dir, "good.mjs");
+		fs.writeFileSync(
+			module,
+			`import fs from "node:fs";\nfs.appendFileSync(${JSON.stringify(ran)}, process.pid + ";");\nexport default { name: "m13-good" };\n`,
+		);
+		const env = runEnv(cell, "p1", "real", { ENTWURF_RESUME_NATIVE_MODULE: module, PI_OFFLINE: "1" });
+		const bash = await underBash(cell, env);
+		await bash.waitFor(/ctrl\+c exit/, 40_000);
+		const open = readClaim(cell);
+		ok(
+			"M13d the real TUI is up under the same garden id; the process that adopted the session is the one that evaluated the module, once",
+			plainText(bash.text()).includes(cell.gid) &&
+				open.state === "storage-open" &&
+				fs.readFileSync(ran, "utf8") === `${open.owner.pid};`,
+			`${JSON.stringify(open)} ${fs.readFileSync(ran, "utf8")}`,
+		);
+		bash.send("\x03");
+		const m = await bash.waitFor(/RIP_EXIT=(\d+)/);
+		const claim = readClaim(cell);
+		ok(
+			"M13d Ctrl-C ends it: status 0, opened here, adoption adopted, the claim closed under that child, no second record, no lock left",
+			m[1] === "0" &&
+				/ opened here in .*adoption adopted;/.test(receiptOf(bash.text()) ?? "") &&
+				claim.state === "closed" &&
+				claim.owner.pid === open.owner.pid &&
+				fs.readdirSync(cell.roots.sessionsDir).join() === `${cell.gid}.meta.json` &&
+				lockFiles(cell).length === 0,
+			`${m[0]} ${receiptOf(bash.text())} ${JSON.stringify(claim)}`,
+		);
+		bash.send("exit\n");
+		await bash.exitCode();
+		await bash.quit();
 	}
 
 	// ── M4 ─────────────────────────────────────────────────────────────────────────────────────

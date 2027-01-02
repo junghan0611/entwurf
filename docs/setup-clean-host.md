@@ -325,6 +325,8 @@ a Herdr Core terminal).
 - **Any shell works.** Inside tmux, Herdr, a Herdr Core terminal or none of them; it needs a terminal
   on all three streams and the sibling's own runtime on PATH (`pi`, `entwurf` for pi-durable,
   `claude`).
+- **Your native module for pi-durable siblings** comes from `ENTWURF_RESUME_NATIVE_MODULE`, not from an
+  argument: see [Reopening with a native module](#reopening-with-a-native-module).
 - **Only dormant siblings reopen**, each by its own rail's proof: a pi sibling's control socket is
   dead, a pi-durable session can be reserved, a Claude Code sibling's last hook-armed owner is gone.
   One that is live, reserved by another process, of another backend or not provably dormant is
@@ -473,8 +475,9 @@ tree (for example an override that binds pi-durable's `pi-ai` to an older publis
   registry's to judge), and a module whose initialization changes
   `PI_SESSION_ID`, `PI_CODING_AGENT_DIR`, `HOME` or any `ENTWURF_*` (`native-module-env-identity-changed`)
   or the process directory (`native-module-cwd-changed`). Your module is trusted code; those
-  checks catch mistakes, they do not sandbox it. Nothing else names a module — no default
-  directory, setting or profile — and a sibling opened by `entwurf_fresh_call` starts without one.
+  checks catch mistakes, they do not sandbox it. No default directory, setting or profile names a
+  module; the one variable that does is read by `entwurf resume` alone
+  ([below](#reopening-with-a-native-module)). A sibling opened by `entwurf_fresh_call` starts without one.
 
 - **A module directory instead (#134, after 0.33.0).** `--native-module-dir
   <absolute directory>` replaces `--native-module` (naming both is `native-module-ingress-exclusive`).
@@ -560,10 +563,23 @@ proof ([#130](https://github.com/junghan0611/entwurf/issues/130)).
 
 ### Reopening with a native module
 
-The garden-id reopens — the `entwurf resume` command and the `entwurf_resume_call` tool — are
-bridge-only: they restore neither a native module nor the old seat. To keep a module, close the old
-owner, confirm it has exited, and use one of these from the session's own project directory, under the
-same Pi profile:
+Entwurf does not remember which module a session used. To use a module when you run `entwurf resume`,
+export its absolute path in your shell:
+
+```bash
+export ENTWURF_RESUME_NATIVE_MODULE="/absolute/path/to/module.mjs"
+entwurf resume
+```
+
+The list and the command stay the same. A pi-durable sibling opens with that module; pi and Claude Code
+siblings ignore it. Unset or empty means no module, so `ENTWURF_RESUME_NATIVE_MODULE= entwurf resume` opens
+without it once. A value that is not an absolute regular file is refused before anything opens
+(`native-module-path-not-absolute`, `native-module-path-invalid`). If the module fails to load, Entwurf does not
+retry without it, and the receipt says whether the reservation was withdrawn. Only `entwurf resume` reads the variable: the `entwurf_resume_call` tool stays bridge-only and
+restores neither a module nor the old seat.
+
+To pass the module on the command line instead, use `entwurf pi-durable`. Close the old owner, confirm it has exited, and use one of these from the
+session's own project directory, under the same Pi profile:
 
 ```bash
 # choose the session from a list
@@ -1357,7 +1373,7 @@ An already-running process keeps the modules it loaded, whatever is on disk. So,
 
 1. Build once from the checkout (`pnpm run build-bridge`, or its body `bash scripts/with-dist-lock.sh bash scripts/build-bridge.sh` when no package lifecycle should run).
 2. Compare the whole compiled output with the accepted candidate's, as a file-set and hash manifest. A hash of the selected entry alone is not enough: the entry can stay identical while a helper it loads differs. Check the pinned SDK set separately, and that the new process started after the build.
-3. Close the visible session and reopen it with its own native same-id resume. Closing a working sibling is an operator decision for that session, not something an agent does because new bytes landed. For a pi-durable session launched with an operator module, reopen the intended native session with its original explicit CLI and module after verifying the installation; garden-id resume does not restore modules.
+3. Close the visible session and reopen it with its own native same-id resume. Closing a working sibling is an operator decision for that session, not something an agent does because new bytes landed. For a pi-durable session launched with an operator module, reopen the intended native session with its module named again after verifying the installation ([how](#reopening-with-a-native-module)); no resume remembers it.
 4. Confirm `entwurf_self` names the same garden id, and that the receiver/owner join points at the new process, whose bridge child started after the build.
 
 A per-component setup PASS or a `git pull` does not show which bytes a running bridge loaded. On 2026-10-20 one host of the #107 pair still selected a pre-feature dist after a pull and a green setup. The cause was not traced. A hash check caught it before the first message, and a manual build and visible resume fixed it. Entwurf adds no auto-build, reload or watcher for this.

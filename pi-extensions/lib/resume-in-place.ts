@@ -25,6 +25,14 @@
  * needs no lock handoff. A citizen of any other backend is the named refusal
  * `resume-same-terminal-unsupported-backend`: it has no same-id resume on any surface.
  *
+ * THE OPERATOR'S NATIVE MODULE. `ENTWURF_RESUME_NATIVE_MODULE` names one absolute file (GLG, 2027-01-02). This
+ * module is its only reader: a pi-durable child is started with the bootstrap's own `--native-module <file>`
+ * after the shared adopt argv. Unset or empty is no module. A pi or Claude Code launch never looks at it, the
+ * bridge's `entwurf_resume_call` never reads it, and a value that is not an absolute regular file refuses
+ * before the reservation instead of opening the session without it. What the file exports, and whether its
+ * evaluation succeeds, is the bootstrap's to judge, before the child adopts: a module that throws ends the
+ * child unadopted and step 9 withdraws the reservation.
+ *
  * ORDER (each question once, the first that applies wins):
  *   1. stdin, stdout AND stderr are terminals, else `resume-no-tty` — before any read, lock or write.
  *   2. the id's grammar (`target-invalid`), then the per-gid v2 lock (`target-locked` when held).
@@ -34,7 +42,9 @@
  *   4. pi and Claude Code only: the record-authoritative launch identity (`resolveResumeLaunchIdentity`).
  *      Its cause-rich throws stay throws; an uncurated ACP model and a record mid-/renew are named
  *      refusals, matched on the error's own field.
- *   5. the backend's fixed runtime resolves on PATH (`entwurf`, `pi`, `claude`), else
+ *   5. pi-durable only: the operator's native module, when one is named, is an absolute regular file, else
+ *      `native-module-path-not-absolute` / `native-module-path-invalid`. Then
+ *      the backend's fixed runtime resolves on PATH (`entwurf`, `pi`, `claude`), else
  *      `runtime-unresolved` — a launch that cannot start must not reserve anything, and the dormancy
  *      answer below is then as fresh as it can be at the spawn.
  *   6. dormancy, by the backend's own contract above. pi-durable: reserve D (a live holder — a
@@ -47,7 +57,8 @@
  *   7. spawn with stdio INHERITED, the cwd the contract names, and this process's environment minus
  *      `PI_SESSION_ID`/`PI_AGENT_ID` (plus, for pi-durable, the fixed five adopt names) — the SAME
  *      argv the placement rails pass (`buildPiDurableAdoptLaunch`, `buildResumePiArgs`,
- *      `claudeCodeResumeArgs`, `SCRUBBED_INHERITED_ENV`), rebuilt nowhere. The `spawn`, `error` and
+ *      `claudeCodeResumeArgs`, `SCRUBBED_INHERITED_ENV`), rebuilt nowhere; the operator's native module is
+ *      the one thing appended to it, for pi-durable. The `spawn`, `error` and
  *      `exit` listeners are attached synchronously, inside the spawn seam's return, and the signal
  *      shield goes up at once. Whether a child was CREATED is the `spawn` event (or `error` before
  *      it), never a pid guess or a tick's wait: an exec that failed created nothing, so a pi-durable
@@ -98,7 +109,9 @@
  */
 
 import { spawn as nodeSpawn } from "node:child_process";
+import fs from "node:fs";
 import os from "node:os";
+import path from "node:path";
 import { ACP_MODEL_NOT_CURATED_HINT, AcpModelNotCuratedError } from "./acp/model-ids.js";
 import { buildResumePiArgs } from "./entwurf-resume-args.ts";
 import {
@@ -135,6 +148,8 @@ import {
 import { isValidSessionId } from "./session-id.js";
 
 export const RESUME_NO_TTY = "resume-no-tty" as const;
+/** The operator's native module for a pi-durable citizen opened by `entwurf resume`: one absolute file. */
+export const RESUME_NATIVE_MODULE_ENV = "ENTWURF_RESUME_NATIVE_MODULE" as const;
 /** The fixed runtime each backend this mode opens is started with: the placement rails' own table plus
  * the managed pi-durable verb. A closed table keyed by the resume domain, never a command input. */
 export const IN_PLACE_RUNTIME: Readonly<Record<ResumeBackend, string>> = {
@@ -184,6 +199,8 @@ export interface ResumeInPlaceDeps
 	readonly classifyRecordBackend: (gardenId: string) => string;
 	/** Where the backend's fixed runtime (`IN_PLACE_RUNTIME`) is on PATH; throws `LaunchPreconditionError` when it is not. */
 	readonly resolveRuntime: (command: string, env: NodeJS.ProcessEnv) => string;
+	/** Is this path a regular file, symlinks followed? An unreadable or missing path is `false`. */
+	readonly isRegularFile: (file: string) => boolean;
 	/** The foreground spawn, stdio inherited. Production: `child_process.spawn(file, args, {stdio:"inherit", cwd, env})`. */
 	readonly spawn: (input: SpawnInPlaceInput) => SpawnedChild;
 	/** Ignore SIGINT/SIGQUIT in this process while the child lives; returns the restore. */
@@ -206,6 +223,8 @@ export type InPlaceAdoptionReceipt = PiDurableAdoptionObservationReceipt | Child
 export type ResumeInPlaceRefusal =
 	| typeof RESUME_NO_TTY
 	| typeof RESUME_SAME_TERMINAL_UNSUPPORTED_BACKEND
+	| "native-module-path-not-absolute"
+	| "native-module-path-invalid"
 	| "runtime-unresolved"
 	| "target-invalid"
 	| "target-locked"
@@ -624,6 +643,24 @@ function runtimeOf(backend: ResumeBackend, deps: Pick<ResumeInPlaceDeps, "resolv
 	}
 }
 
+/**
+ * Step 5, pi-durable only: the bootstrap argv for the operator's native module, or the named refusal (the
+ * bootstrap's own words for the same two mistakes). The path is handed over as it was written.
+ */
+function nativeModuleArgs(deps: Pick<ResumeInPlaceDeps, "env" | "isRegularFile">): readonly string[] | Refused {
+	const file = deps.env[RESUME_NATIVE_MODULE_ENV];
+	if (file === undefined || file === "") return [];
+	const named = `${RESUME_NATIVE_MODULE_ENV}=${JSON.stringify(file)}`;
+	const nothing = "Nothing was reserved or opened; correct it, or empty it to reopen without a module";
+	if (!path.isAbsolute(file)) {
+		return refused("native-module-path-not-absolute", `${named} is not an absolute path. ${nothing}`);
+	}
+	if (!deps.isRegularFile(file)) {
+		return refused("native-module-path-invalid", `${named} does not resolve to a regular file. ${nothing}`);
+	}
+	return ["--native-module", file];
+}
+
 /** Steps 4-6 for one backend: identity, runtime, dormancy — a launch ready to spawn, or the named refusal. */
 async function prepare(
 	targetGardenId: string,
@@ -631,6 +668,8 @@ async function prepare(
 	deps: ResumeInPlaceDeps,
 ): Promise<Prepared | Refused> {
 	if (backend === "pi-durable") {
+		const moduleArgs = nativeModuleArgs(deps);
+		if ("refused" in moduleArgs) return moduleArgs;
 		const runtime = runtimeOf(backend, deps);
 		if (typeof runtime !== "string") return runtime;
 		// Reserve D for one child; its under-arm re-read of the record is the authority for the launch.
@@ -659,7 +698,7 @@ async function prepare(
 			reservation,
 			launch: {
 				file: runtime,
-				args: adopt.runtimeArgs,
+				args: [...adopt.runtimeArgs, ...moduleArgs],
 				cwd: adopt.cwd,
 				env: childEnvironment(deps.env, adopt.piDurableAdoptEnv),
 			},
@@ -862,7 +901,7 @@ async function disposeAfterExit(
 /** The production seams this mode owns; the shared ones come from `makeVisibleResumeDeps`. */
 export function productionInPlaceSeams(): Pick<
 	ResumeInPlaceDeps,
-	"isTTY" | "env" | "classifyRecordBackend" | "resolveRuntime" | "spawn" | "shieldSignals"
+	"isTTY" | "env" | "classifyRecordBackend" | "resolveRuntime" | "isRegularFile" | "spawn" | "shieldSignals"
 > {
 	return {
 		isTTY: {
@@ -873,6 +912,14 @@ export function productionInPlaceSeams(): Pick<
 		env: process.env,
 		classifyRecordBackend: (gid) => readAddressableMetaIdentity(gid).backend,
 		resolveRuntime: (command, env) => resolveRuntimeOnPath(command, env),
+		isRegularFile: (file) => {
+			try {
+				return fs.statSync(file).isFile();
+			} catch {
+				// Bounded environment probe: a path that cannot be looked at is not a file this mode hands over.
+				return false;
+			}
+		},
 		spawn: ({ file, args, cwd, env }) => nodeSpawn(file, [...args], { stdio: "inherit", cwd, env }),
 		shieldSignals: () => {
 			const ignore = (): void => {};

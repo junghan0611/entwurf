@@ -206,6 +206,28 @@
 			"timeoutSeconds": 120,
 			"signature": "[QK:RIP-UNSEEN-KEEPS-LOCK]",
 			"signatureSource": "pi-extensions/lib/resume-in-place.test.ts"
+		},
+		{
+			"claim": "RIP-NATIVE-MODULE-DURABLE-ONLY",
+			"title": "the operator's module is checked but left out of the child's argv, so a pi-durable citizen opens without it and nothing says so",
+			"subject": "pi-extensions/lib/resume-in-place.ts",
+			"find": ["\t\t\t\targs: [...adopt.runtimeArgs, ...moduleArgs],"],
+			"replace": ["\t\t\t\targs: adopt.runtimeArgs,"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:RIP-NATIVE-MODULE-DURABLE-ONLY]",
+			"signatureSource": "pi-extensions/lib/resume-in-place.test.ts"
+		},
+		{
+			"claim": "RIP-NATIVE-MODULE-REFUSED-FIRST",
+			"title": "a path that is not a regular file is treated as no module, so a typo opens the citizen without the module the operator named",
+			"subject": "pi-extensions/lib/resume-in-place.ts",
+			"find": ["\tif (!deps.isRegularFile(file)) {"],
+			"replace": ["\tif (!deps.isRegularFile(file)) return [];\n\tif (file === \"\") {"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:RIP-NATIVE-MODULE-REFUSED-FIRST]",
+			"signatureSource": "pi-extensions/lib/resume-in-place.test.ts"
 		}
 	]
 }

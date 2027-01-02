@@ -773,6 +773,17 @@
 			"timeoutSeconds": 120,
 			"signature": "[QK:RESUMECLI-NO-CONTEXT-QUESTION]",
 			"signatureSource": "pi-extensions/lib/resume-cli.test.ts"
+		},
+		{
+			"claim": "RESUMECLI-UNADOPTED-NOT-OPENED",
+			"title": "a pi-durable child that ended before adopting is reported as a citizen that opened here",
+			"subject": "pi-extensions/lib/resume-cli.ts",
+			"find": ["\t\treturn \"did not open: its process started here in\";"],
+			"replace": ["\t\treturn \"opened here in\";"],
+			"gate": ["bash", "run.sh", "check-entwurf-v2-visible-resume"],
+			"timeoutSeconds": 120,
+			"signature": "[QK:RESUMECLI-UNADOPTED-NOT-OPENED]",
+			"signatureSource": "pi-extensions/lib/resume-cli.test.ts"
 		}
 	]
 }

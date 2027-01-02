@@ -18,7 +18,10 @@
  * locates the bookmark file; it is never a launch directory. Typed by hand it lands after that pair,
  * where it is a dash word and a usage error.
  *
- * EXIT: the child's own status once the citizen opened here (its exit code, or 128 + its signal) ·
+ * A pi-durable citizen opens with the operator's native module when `ENTWURF_RESUME_NATIVE_MODULE` names
+ * one; resume-in-place.ts reads it, and it is not an argument of this command.
+ *
+ * EXIT: the child's own status once its process started here (its exit code, or 128 + its signal) ·
  * 4 refused, nothing opened (no terminal on a stream, the runtime not on PATH, a held lock, another
  * backend, a live or not provably dormant citizen) · 5 failed at the launch step (the text says what the
  * reservation became) · 6 the list was shown and nothing was chosen · 7 the list could not be shown
