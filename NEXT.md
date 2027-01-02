@@ -1,4 +1,4 @@
-# NEXT — 0.86.0 준비: 내가 보는 옆 탭으로
+# NEXT — 0.86.0 출하 완료: 내가 보는 옆 탭으로
 
 # RAIL — 현재 좌표
 
@@ -11,14 +11,16 @@
 - [x] **7. [#185](https://github.com/junghan0611/entwurf/issues/185) 완료.** Pi 1.11.0 운영 전환 및 0.81.0 출하, 출하 후 README와 doctor 교정 착지.
 - [x] **8. [#186](https://github.com/junghan0611/entwurf/issues/186) 운영 전환·0.82.0 출하 완료.** Pi 1.12.0 · Claude ACP 0.119.2와 Opus/Sonnet 5.6. [종결 기록](https://github.com/junghan0611/entwurf/issues/186#issuecomment-8117270121), CLOSED/COMPLETED.
 - [x] **9. 0.85.0 출하 완료.** `v0.85.0`=`f53a8c1f`, npm `latest=0.85.0` 및 설치 검증 완료. Code Mode·내장 회상·Ctrl+G·App 옆 탭 재개·Pi 모델 표시 갱신. [#188](https://github.com/junghan0611/entwurf/issues/188)·[#189](https://github.com/junghan0611/entwurf/issues/189)·[#190](https://github.com/junghan0611/entwurf/issues/190) 완료로 닫힘.
-- [x] **10. [#170](https://github.com/junghan0611/entwurf/issues/170) 원격 작업대 가시성 실측.** Oracle의 Claude Code가 부른 Pi Luna가 Cyborg App의 옆 탭에 붙고, 같은 ID로 다시 부를 때도 옆 탭에 붙음(각 1회).
+- [x] **10. [#170](https://github.com/junghan0611/entwurf/issues/170#issuecomment-8305088188) 완료.** Oracle의 Claude Code가 부른 Pi Luna가 Cyborg App의 옆 탭에 붙고, 같은 ID로 다시 부를 때도 옆 탭에 붙음(각 1회). 출하 후 GLG 승인으로 종료.
 - [x] **11. [#156](https://github.com/junghan0611/entwurf/issues/156) 종료.** GLG는 모바일 Herdr 입력창으로 전환했고 줄별 제출 문제가 더 이상 재현되지 않는다. 일반 tmux 입력은 고치지 않았다.
 - [x] **12. 사람의 `entwurf resume`에서 pi-durable 모듈 지정.** `2d55af82`; 새 플래그 없이 pi-durable을 고를 때만 `ENTWURF_RESUME_NATIVE_MODULE` 적용.
-- [ ] **13. 0.86.0 준비.** ← CURRENT: 구현·실측 문서 브랜치 `feat/hc-app-remote`의 `a89dde35` 이후 착지·출하 검증. 검증 자료와 발표 단계는 별도로 확인한다.
+- [x] **13. 0.86.0 태그·GitHub 릴리즈.** `v0.86.0`=`4277d38d`, exact-SHA CI 4/4, FULL·P5 및 Linux/Windows 후보 수용 완료.
+- [x] **14. 0.86.0 npm 게시·게시 후 검증.** GLG 게시, registry TGZ 일치·격리 설치·모델 목록 확인.
+- [ ] **15. 다음 작업 선택.** ← CURRENT: 출하 인계만 마무리. #150·#179·#191은 각자의 재개 조건을 유지하고 자동 착수하지 않는다.
 
 # NOW
 
-- **Current:** 0.86.0 출하 준비, 태그·게시 아직 없음. npm `latest=0.85.0`, `repair=0.12.8-repair.1` 유지. Pi SDK 1.12.0·Claude ACP 0.119.2는 그대로. 실행 중인 운영 코디의 Code Mode 도구 목록에서는 `entwurf_recall` 1개, `durable_recall` 0개를 관측했다(원문 호출은 하지 않음). 다른 호스트 설치는 별도 확인.
+- **Current:** [v0.86.0](https://github.com/junghan0611/entwurf/releases/tag/v0.86.0) 태그·GitHub 릴리즈·npm 게시 완료. registry 직접 조회: `latest=0.86.0`, `repair=0.12.8-repair.1` 유지. registry 바이트 일치·격리 소비자 검증은 Opus 영수증 `~/.local/share/entwurf-lab/086/{HANDOFF-0.86.0.md,u3.log}`. Pi SDK 1.12.0·Claude ACP 0.119.2는 그대로. 실행 중인 운영 코디의 Code Mode 도구 목록에서는 `entwurf_recall` 1개, `durable_recall` 0개를 관측했다(원문 호출은 하지 않음). 다른 호스트 설치는 별도 확인.
 - **후속 경계:** agent-config의 옛 회상 구현 정리는 해당 코디 몫이고, 업그레이드되지 않은 호스트는 기존 동작을 먼저 잃지 않게 한다. 런처에 새 플래그는 없다. [#191](https://github.com/junghan0611/entwurf/issues/191) ACP 0.120.1은 보류. Ctrl+G는 출하됐고 GLG가 Cyborg Emacs에서 직접 확인했다.
 - **재현 대기 — Pi provider 전환 뒤 재개:** [#190 후속 보고](https://github.com/junghan0611/entwurf/issues/190#issuecomment-8247414397)는 Terra에서 Claude provider로 바꾼 Pi의 `entwurf resume` 실패를 말한다. 이번 모델 표시 수정과 별개이며, 거절 문구와 재현 없음. 다시 나오면 그때 런타임·원문 거절을 붙여 새 이슈로 판단한다.
 - **#170 실제 Oracle→Cyborg:** [작업대 계약과 실측](docs/hc-launch-rail.md). Claude Code 호출의 Pi Luna fresh는 콜백 일치와 `placed: adjacent`, 같은 ID resume은 소켓 응답과 `placed: adjacent`(각 n=1, GLG 화면 확인, 소스 브리지 `d26474e1`, Opus 영수증 `~/.local/share/entwurf-lab/170/remote-path/live-two-hosts.json`). 복귀 뒤 회상, 다른 caller·target 조합, 출하 설치본은 이 증거에 포함하지 않는다. 옛 브리지는 원격 연결 기록을 못 읽어 실행 전에 거절할 수 있다. MCP 재연결로 갱신한 Claude Code 경로와 이미 떠 있는 pi-durable의 compiled bridge 갱신은 별개다.
@@ -31,7 +33,7 @@
 
 # RECENT
 
-- **2027-01-02 · 0.86.0 준비:** `2d55af82` 사람 CLI 모듈, `d26474e1` 원격 App 옆 탭, `a89dde35` 두 호스트 실측 기록. 시험용 단일 호스트 대조와 실제 Oracle→Cyborg n=1은 별개다. 최종 착지·출하 검증은 진행 전후 영수증으로 확인한다.
+- **2027-01-02 · 0.86.0 출하:** `4277d38d`, [준비 SHA CI 4/4](https://github.com/junghan0611/entwurf/actions/runs/53282546328), FULL 2회 및 P5 MUST 23/0/0·BEHAVIOR 1/0/0, 수용 TGZ `abc2dd1b66a9…`(Opus `086/HANDOFF-0.86.0.md`). `2d55af82` 사람 CLI 모듈, `d26474e1` 원격 App 옆 탭, `a89dde35` 두 호스트 실측 기록. GLG npm 게시 후 Opus가 registry 파일과 수용 후보의 일치 및 격리 설치·모델 목록을 확인했다.
 - **2027-01-01 · 0.85.0 출하:** `v0.85.0`=`f53a8c1f`, [준비 SHA CI 4/4](https://github.com/junghan0611/entwurf/actions/runs/53019595876), P5 MUST 23/0/0·BEHAVIOR 1/0/0, Windows·Linux 수용 TGZ `7225c60751cf…`. GLG 게시, registry 바이트 일치와 격리 설치·모델 목록은 Opus 검증(`~/.local/share/entwurf-lab/085/HANDOFF-0.85.0.md`), dist-tag는 코디 재확인. [릴리즈 노트](https://github.com/junghan0611/entwurf/releases/tag/v0.85.0).
 - **2026-12-27 · 네이티브 Claude Code 설정:** `7570bac2`가 Entwurf가 추가한 `Monitor`·`TaskOutput`·`TaskStop` 거부만 다음 setup에서 걷는다. 기존 사용자 거부, `Agent`, Claude ACP 도구 4종은 그대로. npm 0.82.0 이후 변경(`CHANGELOG` 0.85.0 Changed). 기본 턴/Gmail 커넥터는 유지하기로 했다는 Opus 보고가 있어 작업 레일에서 뺐다. P5에서 관측한 비용 차이는 `082/HANDOFF-0.82.0.md` 참조. 대화형은 미측정.
 - **2026-12-27 · 0.82.0 출하(#186):** 착지 `c36ec343` CI 4/4 → `v0.82.0`=`ba8a34b7` CI 4/4. P5 1차 BLOCKED(Claude 비용·Codex 용량), 승인된 2차 MUST 23/0/0·BEHAVIOR 1/0/0; Windows/Linux 수용 TGZ `270e1c4c…`. GLG npm 게시, Opus registry·격리 설치 검증(`~/.local/share/entwurf-lab/082/u3.log`). ACP 5.5와 0.64.0~0.77.0 Fable의 `/new` 경계는 [릴리즈 노트](https://github.com/junghan0611/entwurf/releases/tag/v0.82.0). 네이티브 Claude Code는 별개.
