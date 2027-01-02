@@ -1,4 +1,4 @@
-# NEXT — 0.85.0 출하 완료 → #170 복귀·전달
+# NEXT — 0.86.0 준비: 내가 보는 옆 탭으로
 
 # RAIL — 현재 좌표
 
@@ -11,29 +11,27 @@
 - [x] **7. [#185](https://github.com/junghan0611/entwurf/issues/185) 완료.** Pi 1.11.0 운영 전환 및 0.81.0 출하, 출하 후 README와 doctor 교정 착지.
 - [x] **8. [#186](https://github.com/junghan0611/entwurf/issues/186) 운영 전환·0.82.0 출하 완료.** Pi 1.12.0 · Claude ACP 0.119.2와 Opus/Sonnet 5.6. [종결 기록](https://github.com/junghan0611/entwurf/issues/186#issuecomment-8117270121), CLOSED/COMPLETED.
 - [x] **9. 0.85.0 출하 완료.** `v0.85.0`=`f53a8c1f`, npm `latest=0.85.0` 및 설치 검증 완료. Code Mode·내장 회상·Ctrl+G·App 옆 탭 재개·Pi 모델 표시 갱신. [#188](https://github.com/junghan0611/entwurf/issues/188)·[#189](https://github.com/junghan0611/entwurf/issues/189)·[#190](https://github.com/junghan0611/entwurf/issues/190) 완료로 닫힘.
-- [ ] **10. [#170](https://github.com/junghan0611/entwurf/issues/170) 복귀·전달.** ← CURRENT: 첫 왕복 실측으로 돌아가 결과를 닫을지, 복귀 뒤 두 번째 왕복을 따로 잴지 정한다.
-- [ ] **11. [#156](https://github.com/junghan0611/entwurf/issues/156) 입력 UX.** 휴대폰 여러 줄 붙여넣기 실측부터. #170과 인수·완료 조건을 묶지 않는다.
+- [x] **10. [#170](https://github.com/junghan0611/entwurf/issues/170) 원격 작업대 가시성 실측.** Oracle의 Claude Code가 부른 Pi Luna가 Cyborg App의 옆 탭에 붙고, 같은 ID로 다시 부를 때도 옆 탭에 붙음(각 1회).
+- [x] **11. [#156](https://github.com/junghan0611/entwurf/issues/156) 종료.** GLG는 모바일 Herdr 입력창으로 전환했고 줄별 제출 문제가 더 이상 재현되지 않는다. 일반 tmux 입력은 고치지 않았다.
+- [x] **12. 사람의 `entwurf resume`에서 pi-durable 모듈 지정.** `2d55af82`; 새 플래그 없이 pi-durable을 고를 때만 `ENTWURF_RESUME_NATIVE_MODULE` 적용.
+- [ ] **13. 0.86.0 준비.** ← CURRENT: 구현·실측 문서 브랜치 `feat/hc-app-remote`의 `a89dde35` 이후 착지·출하 검증. 검증 자료와 발표 단계는 별도로 확인한다.
 
 # NOW
 
-- **Current:** npm `latest=0.85.0`, `repair=0.12.8-repair.1` 유지. Pi SDK 1.12.0·Claude ACP 0.119.2는 그대로. 실행 중인 운영 코디의 Code Mode 도구 목록에서는 `entwurf_recall` 1개, `durable_recall` 0개를 관측했다(원문 호출은 하지 않음). 다른 호스트 설치는 별도 확인.
-- **후속 경계:** agent-config의 옛 회상 구현 정리는 해당 코디 몫이고, 업그레이드되지 않은 호스트는 기존 동작을 먼저 잃지 않게 한다. 런처에 새 플래그는 없다. [#191](https://github.com/junghan0611/entwurf/issues/191) ACP 0.120.1은 보류. Ctrl+G는 출하됐고 #156의 휴대폰 여러 줄 붙여넣기·제출 원문 복사는 별개다.
+- **Current:** 0.86.0 출하 준비, 태그·게시 아직 없음. npm `latest=0.85.0`, `repair=0.12.8-repair.1` 유지. Pi SDK 1.12.0·Claude ACP 0.119.2는 그대로. 실행 중인 운영 코디의 Code Mode 도구 목록에서는 `entwurf_recall` 1개, `durable_recall` 0개를 관측했다(원문 호출은 하지 않음). 다른 호스트 설치는 별도 확인.
+- **후속 경계:** agent-config의 옛 회상 구현 정리는 해당 코디 몫이고, 업그레이드되지 않은 호스트는 기존 동작을 먼저 잃지 않게 한다. 런처에 새 플래그는 없다. [#191](https://github.com/junghan0611/entwurf/issues/191) ACP 0.120.1은 보류. Ctrl+G는 출하됐고 GLG가 Cyborg Emacs에서 직접 확인했다.
 - **재현 대기 — Pi provider 전환 뒤 재개:** [#190 후속 보고](https://github.com/junghan0611/entwurf/issues/190#issuecomment-8247414397)는 Terra에서 Claude provider로 바꾼 Pi의 `entwurf resume` 실패를 말한다. 이번 모델 표시 수정과 별개이며, 거절 문구와 재현 없음. 다시 나오면 그때 런타임·원문 거절을 붙여 새 이슈로 판단한다.
-- **pi-durable native module 경계:** garden ID로 다시 여는 `entwurf resume` 명령과 `entwurf_resume_call` 도구는 bridge-only라 `--native-module`을 복원하지 않는다(`pi-extensions/lib/resume-in-place.ts:48-49`, README pi-durable 절). 운영 pi-durable을 기존 agent-config 모듈과 함께 다시 열 때는, 필요할 때만, old owner 종료를 확인한 뒤 `entwurf pi-durable --session <native id> --native-module <absolute path>`로 연다. 어떤 운영 방식을 쓸지, 모듈 자동 복원을 둘지는 후속 고민이다. 모듈 자체는 agent-config 소유다. 다음 레인 순서 #170 → #156은 그대로다.
-- **Next:** [#170 첫 실측](https://github.com/junghan0611/entwurf/issues/170#issuecomment-8240857957)(`a91dc8ee`, 모의 모델이지만 실제 호스트·브리지, CLI 1회와 호스트 API 20회 구분)에서 무재시작 대조와 idle 복귀 후 첫 왕복을 이미 확인했다. 그 결과로 #170을 닫을지, 첫·두 번째 왕복을 분리하는 한 비교를 더 볼지 GLG와 정한다. 다음 #156은 휴대폰 여러 줄 텍스트부터. #179 Orca는 자동 복원 중복 소유 한 셀을 잴 때, #150 Cloudflare는 승인된 기존 endpoint와 접수/회신 계약이 올 때 재개. agy ACP 비활성화와 Herdr npm re-pin은 별도.
+- **#170 실제 Oracle→Cyborg:** [작업대 계약과 실측](docs/hc-launch-rail.md). Claude Code 호출의 Pi Luna fresh는 콜백 일치와 `placed: adjacent`, 같은 ID resume은 소켓 응답과 `placed: adjacent`(각 n=1, GLG 화면 확인, 소스 브리지 `d26474e1`, Opus 영수증 `~/.local/share/entwurf-lab/170/remote-path/live-two-hosts.json`). 복귀 뒤 회상, 다른 caller·target 조합, 출하 설치본은 이 증거에 포함하지 않는다. 옛 브리지는 원격 연결 기록을 못 읽어 실행 전에 거절할 수 있다. MCP 재연결로 갱신한 Claude Code 경로와 이미 떠 있는 pi-durable의 compiled bridge 갱신은 별개다.
+- **사람의 `entwurf resume` — pi-durable:** 명시적으로 export한 `ENTWURF_RESUME_NATIVE_MODULE` 절대 파일을 해당 대상에만 넘긴다. 목록·새 플래그 없음; Pi·Claude Code, 기본 복귀, 형제의 재개 도구와 fresh에 영향 없음. 기존 인자 추론·기록 복원 없음. Codex 재개는 이번 범위 밖이고 별개로 쓴다. #179 Orca·#150 Cloudflare·#191 ACP는 기존 조건 유지.
 - **#181 남은 것:** 나머지 6쌍 U, hc 안 retire는 GLG가 대상을 지명할 때만, pi-durable retire는 backend gap(Table 1a).
 - **#182 사용 기록(1–2주, upstream 이월):** 이슈는 닫고, opt-in App 배치를 평소 일에 1–2주 써 본 뒤 upstream(Herdr 쪽) 제안 여부를 정한다. 기록할 것: 배치 결과(`placed:` 값), 탭을 건드려 어긋난 경우, 닫기·전환에서 놀란 일. 실제 셀은 Pi → Claude Code 한 쌍 n=1. 다른 caller×target, 설치본 bridge, pane·space 닫기, detach, 원격 core, App 창 둘은 미측정([workbench](docs/workbench-rails.md) #182 단락). 셀 뒤 시험 탭들은 core 기록상 `killed`(N은 exit 129, 나머지 SIGHUP)로 끝났고 App도 종료됐다. 누가 어떤 동작으로 닫았는지는 기록 밖이다. 시험 core `t182R`(herdr-core serve)은 남아 있고 정리는 GLG 몫이다.
 - **다른 레일:** [#179 후속 댓글](https://github.com/junghan0611/entwurf/issues/179#issuecomment-7253795398)은 첫 Core/App 지원에서 미검증인 칸의 인계다. [작업대 대칭 표](docs/workbench-rails.md)를 따른다. 현재 Herdr lock은 `herdr-checkout` 검증용이며 마지막 npm pin은 0.70.0(아래 RECENT).
-- **별도 레일 / [#156](https://github.com/junghan0611/entwurf/issues/156)·[#170](https://github.com/junghan0611/entwurf/issues/170):** SDK 기준선만 공유한다. #156의 입력별 검증은 Entwurf SHA/패키지·SDK 버전 세트·carrier·OS를 고정하고 `SDK 제공 → 셸 연결 → 실제 키 조작 성공`을 구분한다. #170의 복귀 벤치마크와 순서·인수·완료 조건을 묶지 않는다.
-- **#156 휴대폰 텍스트:** GLG 보고: 휴대폰에서 여러 줄을 Oracle 세션에 붙이면 Claude Code는 한 덩어리로 받지만 일반 Pi는 줄별로 제출한다. agent-config의 `pi-extensions/raw-paste.ts`가 일반 Pi에서 명시적으로 켜는 우회이고 durable에는 없다. 그 구현에는 마커 없는 여러 줄의 버퍼링과 tmux 개행 재인코딩 처리가 있다(소스, 현 증상 재현 아님). 같은 경로에서 합성 본문으로 `Claude Code / 일반 Pi 기본·rawpaste / durable`을 비교한다. 성공은 여러 줄이 초안 하나, 명시 Enter 전 제출 0, Enter 후 정확히 한 번. 표준 paste나 확인된 셸 결함은 Entwurf; 마커 없는 기기별 입력 추정·개인 토글은 agent-config 우선. 추정기를 기본으로 켜거나 기존 prototype patch를 복제하지 않는다. 현재 seam으로 durable에 이식할 수 있는지는 별도 확인.
-- **#156 원문 회수:** 저장된 제출 원문을 사용자가 읽고 복사하는 동작도 별도로 검토. 초안 유지, 읽기만, 재제출·모델 턴 없음. SDK 소유의 정식 조회를 우선하고 외부 라이브 SQLite·새 transcript 권위는 금지. 저장 본문의 여러 줄·코드펜스 정확성, active/이전 페이지 범위, 출처 불명 항목을 구분한다. 이슈의 완료점은 세 동작 대조와 첫 leaf·완료 기준·검증/설치 게이트에 대한 GLG 합의다. `/inputs`는 후보일 뿐 확정 아님. [이월된 U4/U16](https://github.com/junghan0611/entwurf/issues/156#issuecomment-7069232824)은 일반 Pi의 ACP 별도 실측이며 durable ACP 통합은 PAUSED.
 - **#170 첫 관측:** [실측 기록](https://github.com/junghan0611/entwurf/issues/170#issuecomment-8240857957): 짧은/긴 이력, 무재시작 대조와 idle 수신자 정상 재개 후 첫 nonce 왕복. 준비, 수신자 모델 입력, 원 발신자에게 답 도착을 분리했다. CLI 1회와 호스트 API 20회는 합산하지 않는다. 강제종료·멀티호스트·복구 중 전달은 미측정, 압축 전 원문을 찾아 판단을 고치는지는 별도 질문이다.
-- **실무코디 인수 / #156 텍스트 worker:** 1.6.1 durable의 Alt+Enter에서 확인했던 `getText()`는 현 소스에서 `getExpandedText().trim()`으로 바뀌었다(`pi/pi-durable/src/experimental/durable/tui.ts`, `app.message.followUp`). 휴대폰의 마커 없는 paste는 별개다. 클라이언트·붙여넣기 방식(키/메뉴)·mux 유무를 받아 합성 텍스트가 어디서 끊기는지 확인한다. 운영 stdin·클립보드·대화 DB 수집 없음.
-- **#156 로컬 이미지:** 1.8.0 후보에 로컬 이미지 붙여넣기 연결이 들어갔다(`0762d69f`); 합성 PNG는 loopback에서 `image_url`로 확인했다(`pi-durable-image-paste.test.ts`). 노트북의 실제 클립보드·키 조작은 별도 확인이며 휴대폰 이미지→Oracle은 범위 밖이다. 경로 삽입만으로 모델에 이미지가 전달됐다고 세지 않는다. 개인별 Emacs/Org 내보내기·키 편의는 agent-config. SQLite나 모델 도구로 우회하지 않는다.
 - **Do not touch:** 운영 세션·profile, SDK pin·설치, 출하 바이트, commit/push는 이 계획 정리로 승인된 것이 아니다.
 
 # RECENT
 
+- **2027-01-02 · 0.86.0 준비:** `2d55af82` 사람 CLI 모듈, `d26474e1` 원격 App 옆 탭, `a89dde35` 두 호스트 실측 기록. 시험용 단일 호스트 대조와 실제 Oracle→Cyborg n=1은 별개다. 최종 착지·출하 검증은 진행 전후 영수증으로 확인한다.
 - **2027-01-01 · 0.85.0 출하:** `v0.85.0`=`f53a8c1f`, [준비 SHA CI 4/4](https://github.com/junghan0611/entwurf/actions/runs/53019595876), P5 MUST 23/0/0·BEHAVIOR 1/0/0, Windows·Linux 수용 TGZ `7225c60751cf…`. GLG 게시, registry 바이트 일치와 격리 설치·모델 목록은 Opus 검증(`~/.local/share/entwurf-lab/085/HANDOFF-0.85.0.md`), dist-tag는 코디 재확인. [릴리즈 노트](https://github.com/junghan0611/entwurf/releases/tag/v0.85.0).
 - **2026-12-27 · 네이티브 Claude Code 설정:** `7570bac2`가 Entwurf가 추가한 `Monitor`·`TaskOutput`·`TaskStop` 거부만 다음 setup에서 걷는다. 기존 사용자 거부, `Agent`, Claude ACP 도구 4종은 그대로. npm 0.82.0 이후 변경(`CHANGELOG` 0.85.0 Changed). 기본 턴/Gmail 커넥터는 유지하기로 했다는 Opus 보고가 있어 작업 레일에서 뺐다. P5에서 관측한 비용 차이는 `082/HANDOFF-0.82.0.md` 참조. 대화형은 미측정.
 - **2026-12-27 · 0.82.0 출하(#186):** 착지 `c36ec343` CI 4/4 → `v0.82.0`=`ba8a34b7` CI 4/4. P5 1차 BLOCKED(Claude 비용·Codex 용량), 승인된 2차 MUST 23/0/0·BEHAVIOR 1/0/0; Windows/Linux 수용 TGZ `270e1c4c…`. GLG npm 게시, Opus registry·격리 설치 검증(`~/.local/share/entwurf-lab/082/u3.log`). ACP 5.5와 0.64.0~0.77.0 Fable의 `/new` 경계는 [릴리즈 노트](https://github.com/junghan0611/entwurf/releases/tag/v0.82.0). 네이티브 Claude Code는 별개.

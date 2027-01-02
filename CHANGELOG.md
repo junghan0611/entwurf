@@ -4,14 +4,33 @@ All notable changes to this project will be documented here. Format follows [Kee
 
 ## Unreleased
 
+## 0.86.0 — 2027-01-02
+
+**The Herdr App can show new and reopened siblings right beside you, now also when the App runs on another machine. In your terminal, `entwurf resume` can now load your own pi-durable module.** Connect the App once. `entwurf_fresh_call` and `entwurf_resume_call` still open the sibling on your own core and only ask the App for the tab immediately after yours (#170).
+
+### Upgrade
+
+- **Keeping your local App connection or standalone setup? It needs no change.** To connect an App on another machine, first upgrade Entwurf on the Core where you call siblings. Then restart the open sessions on that Core that use fresh or resume calls from App tabs, or reconnect their Entwurf MCP servers, so they load the new bridge ([what each harness loads](./docs/setup-clean-host.md#applying-new-source-to-a-running-host); on a source checkout, build the bridge before restarting Pi or pi-durable). Finally, run the remote `entwurf hc-app connect` command below. Every session on the Core shares the connection; a caller still on the old bridge refuses it with `hc-app-connection-unreadable` and opens nothing. Messaging is unaffected.
+
 ### Added
 
 - **`entwurf resume` can open pi-durable siblings with your native module.** Export `ENTWURF_RESUME_NATIVE_MODULE` with the module's absolute path; the command and its list stay the same, and pi and Claude Code siblings ignore it. A relative path, a missing file or a directory is refused before launch, and if the module fails to load, Entwurf does not retry without it. `entwurf_resume_call` does not read it.
-- **Place a sibling beside you when the Herdr App runs on another machine (#170).** Once, from an App tab that shows this core's terminal, run `entwurf hc-app connect --on <machine> --app <absolute path of the App executable there>`; the machine must be connected in `hc machine ls`. Fresh calls and `entwurf_resume_call` still open on the caller's core; only tab placement goes to that App. If the App or the caller's tab cannot be verified before launch, no terminal opens. Measured between two hosts (n=1 each): a Claude Code caller on one machine opened a Pi sibling, and later reopened it under the same id, and both times its tab landed right after the caller's in the App on the other. Restart or reconnect a bridge started before this version: it refuses the new connection record and opens nothing.
+- **Place a sibling beside you when the Herdr App runs on another machine (#170).** Once, from an App tab that shows this core's terminal, run `entwurf hc-app connect --on <machine> --app <absolute path of the App executable there>`; the machine must be connected in `hc machine ls`. Fresh calls and `entwurf_resume_call` still open on the caller's core; only tab placement goes to that App. If the App or the caller's tab cannot be verified before launch, no terminal opens. Measured between two hosts (n=1 each): a Claude Code caller on one machine opened a Pi sibling, and later reopened it under the same id, and both times its tab landed right after the caller's in the App on the other.
 
 ### Fixed
 
 - **`entwurf resume` no longer says a pi-durable sibling "opened here" when its process ended before it could reopen the session.** The receipt now says it did not open, or that this could not be confirmed.
+
+### Release evidence
+
+- Two hosts (2027-01-02, source bridge at `d26474e1`, n=1 each): a Claude Code caller on oracle, seen in the App on cyborg, made one fresh call for Pi and, after that sibling was closed, one resume of the same garden ID. Both receipts read `placed: adjacent`; the caller matched the fresh call's callback nonce, and the resumed sibling's control socket answered. Not measured: other caller and target pairs between hosts, recall after that resume, an installed package on this path.
+- Native module on `entwurf resume`: tests and PTY runs in a sandbox; not a real operating session.
+- Kill-power re-measured at this shipped SHA: none (all 2415 committed claims not re-proved, #144).
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `ad916c2e1ec7` surface `e753a2bf6e92` -- check-entwurf-v2-visible-resume 282/282 receipt `08f8c159f38a`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `ad916c2e1ec7` surface `e753a2bf6e92` -- check-install-surface 44/44 receipt `94d374848611`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `2d55af82cad2` surface `81c7f2403784` -- check-fresh-call-provider 64/64 receipt `933fe3ba2a1d`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `2d55af82cad2` surface `23da1e561daa` -- check-install-surface 44/44 receipt `75335294c353`
+- Earlier-candidate PARTIAL (operator-attested, not this SHA): head `a89dde357e1a` surface `66cc7c7cd3ed` -- check-install-surface 44/44 receipt `7c84f4594c90`
 
 ## 0.85.0 — 2027-01-01
 

@@ -308,11 +308,15 @@ Pi's own `/new`, `/fork`, `/clone` and RPC replacement retain their native meani
 `session_start` attaches the replacement to its own record and drops the old
 control socket. Pi's native session id is not a garden address.
 
+Using the Herdr App rather than the Herdr TUI? [Connect the App](https://github.com/junghan0611/entwurf/blob/main/plugins/herdr-core/README.md#connect-it-and-check-it),
+on this machine or another, and fresh and resume tool calls ask it for the tab right after yours. The command
+below is different: it reopens the sibling in the terminal you type it in.
+
 ### Reopen a sibling from your terminal
 
 ```bash
-entwurf resume <garden-id>   # reopen exactly that sibling, here in this terminal
-entwurf resume               # choose it from a list
+entwurf resume "$GARDEN_ID"   # exactly that sibling, here in this terminal (put its garden id in GARDEN_ID)
+entwurf resume                # choose it from a list
 ```
 
 Both forms reopen one dormant pi, pi-durable or Claude Code sibling under its own garden id, **here,
@@ -1373,7 +1377,7 @@ An already-running process keeps the modules it loaded, whatever is on disk. So,
 
 1. Build once from the checkout (`pnpm run build-bridge`, or its body `bash scripts/with-dist-lock.sh bash scripts/build-bridge.sh` when no package lifecycle should run).
 2. Compare the whole compiled output with the accepted candidate's, as a file-set and hash manifest. A hash of the selected entry alone is not enough: the entry can stay identical while a helper it loads differs. Check the pinned SDK set separately, and that the new process started after the build.
-3. Close the visible session and reopen it with its own native same-id resume. Closing a working sibling is an operator decision for that session, not something an agent does because new bytes landed. For a pi-durable session launched with an operator module, reopen the intended native session with its module named again after verifying the installation ([how](#reopening-with-a-native-module)); no resume remembers it.
+3. Close the visible session and reopen it with its own native same-id resume. Closing a working sibling is an operator decision for that session, not something an agent does because new bytes landed. For a pi-durable session launched with an operator module, reopen the intended native session with its module named again after verifying the installation ([how](#reopening-with-a-native-module)); no resume remembers it, and `entwurf_resume_call` never loads one.
 4. Confirm `entwurf_self` names the same garden id, and that the receiver/owner join points at the new process, whose bridge child started after the build.
 
 A per-component setup PASS or a `git pull` does not show which bytes a running bridge loaded. On 2026-10-20 one host of the #107 pair still selected a pre-feature dist after a pull and a green setup. The cause was not traced. A hash check caught it before the first message, and a manual build and visible resume fixed it. Entwurf adds no auto-build, reload or watcher for this.

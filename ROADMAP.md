@@ -33,7 +33,7 @@ Pi native `/renew` 코드는 main에 착지했다(`b4971826`; 설계·결정 원
 
 - **A — Pi SDK 1.7.0:** `951afc42`로 착지(checkpoint; push/릴리스는 GLG 게이트). 운영 창(owner 정지, 백업 manifest, 미커밋 window 트리에서 native session id로 재개, 왕복 1회)의 요약은 [docs/durable-native-support.md](./docs/durable-native-support.md) "SDK 1.7.0 boundary (#177)"; 단계 로그는 위 blob의 "A — 운영 창 한 장".
 - **M — resume 모델 drift 가드:** `45fb08da`로 착지; 계약 문구는 AGENTS.md Citizen Identity.
-- **R — resume 표면 분리(사람 CLI "이 터미널" vs 도구 레일): 미착지.** 설계 메모, lock handoff 실험(exp1–exp4), E6 이중 launch 빈칸, H3 가용성 제한, `releaseLock` nonce/unlink 순서 후보는 위 blob의 "NOW" 절. GLG가 R을 다시 열 때만 재개하며, lab n=1 셀은 제품 계약이 아니다.
+- **R — resume 표면 분리(사람 CLI "이 터미널" vs 도구 레일): 미착지.** 설계 메모, lock handoff 실험(exp1–exp4), E6 이중 launch 빈칸, H3 가용성 제한, `releaseLock` nonce/unlink 순서 후보는 위 blob의 "NOW" 절. GLG가 R을 다시 열 때만 재개하며, lab n=1 셀은 제품 계약이 아니다. (여기까지 당시 상태) 현행: 후속 #180에서 사람 명령은 그 터미널에서 열고, 도구는 호출자의 작업대에서 따로 여는 것으로 나뉘어 착지했다. 연결된 Herdr App에는 도구만 옆 탭을 요청한다([사용법](./docs/setup-clean-host.md#reopen-a-sibling-from-your-terminal)).
 - **B — OSC 7577:** #177 본문대로 보류. 유일한 판독은 A 창의 "owner 환경에 토큰 0".
 - **O — OpenClaw `/entwurf` 조회:** #160 레인(`299080e5`, `60566d39`)에 착지 — 읽기 전용 주소 명령, 명시적 `openclaw-birth` 등록, send 전용 래퍼 미재사용. **`/entwurf link`(쓰기)와 "TUI 열기 = 자동 garden 바인딩"은 보류.** 독립 검수 메모는 위 blob의 "O" 절(mailbox id 포함). #177 GitHub 스레드에 대해서는 본문과 handoff가 인용한 댓글 1건 외 주장하지 않는다.
 - **관찰(#177 밖, 2a4beb 2026-11-30):** `run.sh setup <dir>`가 플래그 모양 둘째 인자를 대상 디렉터리로 쓴다. 실제로 걸릴 때만 이슈로.

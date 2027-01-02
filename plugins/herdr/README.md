@@ -57,9 +57,9 @@ Neither route installs a harness, a subscription, or a login (AGENTS.md Hard Rul
 **One thing worth knowing before you choose:** the ability to open a sibling *in a Herdr tab* is not
 owned by this plugin. `entwurf_fresh_call` is an Entwurf lifecycle surface that picks its rail from
 the **calling process's own context** — inside Herdr (`HERDR_ENV=1`) it opens a new tab in the
-caller's workspace; outside, it opens a visible tmux window, except in a Herdr Core terminal, where
-it opens a new terminal on that core (optional Herdr App placement is in the
-[Herdr Core rail](../../docs/hc-launch-rail.md)). A pi wired by the direct route, running
+caller's workspace; in a Herdr Core terminal it opens a new terminal on that core (optional Herdr App
+placement is in the [Herdr Core guide](../herdr-core/README.md)); otherwise, with a tmux
+context, it opens a visible tmux window. Herdr and Herdr Core markers together are refused. A pi wired by the direct route, running
 in a Herdr pane, selects the Herdr rail exactly the same way. This plugin makes that capability easy
 to *reach*; it does not own it and does not gate it.
 
@@ -98,7 +98,7 @@ is the correct behaviour for a workbench — persistent identity is not its job.
   refusal**. It never types into a pane and never starts a process.
 - **Named lifecycle verbs.** `entwurf_fresh_call` opens a sibling that does not exist yet;
   `entwurf_resume_call` reopens a dormant **pi**, **pi-durable** or **Claude Code** citizen under the
-  same id in a tmux window, with the record as the sole address authority: Pi uses its identity-checked recorded
+  same id beside the caller, on the caller's own workbench, with the record as the sole address authority: Pi uses its identity-checked recorded
   transcript's session-header cwd and the last `model_change` on its resume path (Pi's leaf→parentId
   chain, one native provider on the whole path — #177 M) through the launch resolver
   (no record/host cwd fallback); pi-durable's native session is reserved for one launched child to
@@ -429,7 +429,7 @@ shows you which ids exist, and `entwurf_v2` is what reaches them.
 outlives a pane exists elsewhere in this ecosystem; the part that differs is what you do when the
 runtime is gone. Where a durable logical identity is re-attached to a new runtime by an explicit
 adopt or rebind, a dormant pi, pi-durable or Claude Code citizen is reopened by `entwurf_resume_call {target}`
-(in tmux, or in a herdr tab) — the same id is the whole input; the record selects Pi's identity-checked native transcript for launch metadata, reserves pi-durable's native session for one launched child to adopt, or supplies Claude Code's session id/cwd, and the call submits no prompt.
+(beside the caller, on its own workbench) — the same id is the whole input; the record selects Pi's identity-checked native transcript for launch metadata, reserves pi-durable's native session for one launched child to adopt, or supplies Claude Code's session id/cwd, and the call submits no prompt.
 
 Where this plugin is genuinely *narrower* than its neighbours: it has no `[[actions]]`, no
 `[[events]]`, and no write surface at all. That is in the manifest with its reason — an action's

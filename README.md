@@ -9,8 +9,8 @@ delivery, receipts and named lifecycle verbs.
 
 [![npm](https://img.shields.io/npm/v/@junghanacs/entwurf?logo=npm)](https://www.npmjs.com/package/@junghanacs/entwurf) · maintained by [junghanacs.com](https://junghanacs.com/)
 
-**Built-in recall for pi-durable.** Every pi-durable session includes `entwurf_recall`, which lets the
-model search earlier messages in the current conversation by matching literal text. [How recall works](#native-durable-pi-durable).
+**Siblings beside you in the Herdr App.** Connect the App once, on this machine or another, and a sibling you
+open or reopen asks for the tab right after yours. [Connect the App](#herdr-app-and-core-terminals).
 
 **Upgrading with existing pi-durable sessions?** Close each session's owner, confirm it has
 exited, and back up its whole session directory before the first open under a new Pi SDK set: [what to back up, and why](#native-durable-pi-durable).
@@ -147,7 +147,7 @@ entwurf resume                # choose it from a list
 ```
 
 Both reopen one dormant pi, pi-durable or Claude Code sibling under its own garden id, in the
-interactive terminal you typed the command in, with that harness on `PATH`. One that is live or not
+interactive terminal you typed the command in, with `pi`, `entwurf` (for pi-durable) or `claude` on `PATH`. One that is live or not
 provably dormant is refused and nothing is opened. The list starts with this directory's siblings;
 `Ctrl-A` shows every directory. For one it leaves out, press `Esc` and run the command with its garden
 id: the same dormancy checks apply.
@@ -209,13 +209,13 @@ Recorded from a source checkout: Pi ↔ native Claude Code, callback → task �
 
 Install Entwurf as in the direct route on the host that runs the core. Pi started with `entwurf pi`,
 and Claude Code with its installed hooks, become citizens there; the
-[Herdr Core guide](./plugins/herdr-core/README.md#5-scope-and-unmeasured) says which paths were
+[Herdr Core guide](./plugins/herdr-core/README.md#5-what-was-measured) says which paths were
 measured. To place a new or reopened sibling in the tab
 immediately after yours, [connect the App once per core](./plugins/herdr-core/README.md#connect-it-and-check-it),
 also when the App runs on another machine.
 From an App tab with no App configured and no standalone choice, both `entwurf_fresh_call` and
-`entwurf_resume_call` stop before opening anything. To launch without asking the App, run
-`entwurf hc-app off`.
+`entwurf_resume_call` stop before opening anything. For standalone launches, run
+`entwurf hc-app off` on that core, and unset `ENTWURF_HC_APP_SOCKET` in the calling harness if you set it.
 
 ### Orca workbench
 
